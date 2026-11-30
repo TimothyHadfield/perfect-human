@@ -259,7 +259,7 @@ export function createSections(opts) {
     clearTimeout(timer);
     unmount();
     st.part = part; st.demos = null; st.i = -1; st.side = 0;
-    root.dataset.part = part;
+    root.dataset.section = part;   // not data-part: js/app.js treats a click inside [data-part] as a pick of that part
     root.classList.add('loading');
     el.part.textContent = byId.get(part).name;
     el.title.textContent = ''; el.cap.textContent = ''; el.from.textContent = ''; el.list.textContent = ''; el.dots.textContent = '';
@@ -289,8 +289,10 @@ export function createSections(opts) {
 
   function hide(now) {
     seq++;
-    clearTimeout(timer); timer = 0;
+    // Already closed or on the way out (Back fires both popstate and hashchange): leave the closing timer alone,
+    // or the faded-out section would stay mounted on top of the body.
     if (!root || (!st.open && !st.part)) { st.part = null; return; }
+    clearTimeout(timer); timer = 0;
     const wasOpen = st.open;
     st.open = false; st.part = null;
     opts.app.inert = false;

@@ -3,6 +3,10 @@
 // follows the contract in docs/v1-plan.md, and walks the page at 393x659 (iPhone Safari's real visible
 // size) and 1440x900: no page scroll, list -> detail -> back, 3D tap, help sheet, reload, and the page
 // without a working 3D module. Runs WebKit (Safari's engine) then Chromium, one browser at a time.
+// Sections (docs/sections-plan.md): this file answers sections/index.js with a fixed list in which only
+// Lungs has a section, so the text-panel checks below stay true however many sections get built. It checks
+// that a pick of Lungs opens the section and that the back arrow and the browser's Back return to the
+// body. Every real section and demo is checked by tests/sections-ui.mjs.
 // Playwright comes from ~/.claude/tools (or PLAYWRIGHT_DIR). Exits 1 if any check fails. Takes about a minute.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
@@ -22,6 +26,8 @@ const STAMP = 'test-stamp-7';
 const KEY = 'perfect-human:v1';
 const NOTE = "3D view isn't available on this device";
 const part = (id) => PARTS.find((p) => p.id === id);
+// The fixed list of sections for this file: Lungs only (its real module, sections/lungs.js, is served).
+const MANIFEST = 'export const SECTIONS = ' + JSON.stringify(Object.fromEntries(PARTS.map((p) => [p.id, p.id === 'lungs' ? 'lungs.js' : null]))) + ';';
 
 /* ---------- tiny static server ---------- */
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml' };
@@ -76,6 +82,7 @@ async function open(browser, size, mode, init) {
     : route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: stub(mode) })));
   // version.json is answered with a stamp found nowhere else, so the help sheet must really read that file
   await ctx.route('**/version.json*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version: STAMP }) }));
+  await ctx.route('**/sections/index.js*', (route) => route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: MANIFEST }));
   const page = await ctx.newPage();
   page.setDefaultTimeout(5000);
   const errs = [];
@@ -236,18 +243,52 @@ async function flow(browser, size) {
     const small = await page.$$eval('.part, .icon-btn', (bs) => bs.filter((b) => b.getClientRects().length && (b.getBoundingClientRect().height < 44 || b.getBoundingClientRect().width < 44)).length);
     ok(small === 0, small + ' controls under 44px');
 
-    // reload restores the last pick, and tells the scene
+    // a part with a section: the pick opens its section, not the text panel, and one back arrow returns to the body
+    const secState = () => page.evaluate(() => window.__sections.state());
+    const hash = () => page.evaluate(() => location.hash);
+    const gone = () => page.waitForSelector('#section', { state: 'hidden', timeout: 3000 });
+    const n0 = (await calls()).length;
     await page.click('#list [data-part="lungs"]');
-    await page.waitForSelector('[data-detail="lungs"]', { timeout: 3000 });
+    await page.waitForSelector('#section.in', { timeout: 3000 });   // it comes in once the camera has had time to reach the organ
+    await page.waitForFunction(() => window.__sections.state().ready, null, { timeout: 10000 });
+    await settle(page);
+    ok(await hash() === '#/lungs', 'section: the address is not #/lungs: ' + await hash());
+    ok(await page.evaluate(() => !document.querySelector('[data-detail]')), 'section: the text panel opened as well');
+    ok(JSON.stringify((await calls()).slice(n0)) === '["lungs"]', 'section: scene.select("lungs") not called once (the camera must go to the organ): ' + JSON.stringify((await calls()).slice(n0)));
+    ok((await page.textContent('#section .sec-part')).trim() === 'Lungs' && (await page.textContent('#section .sec-title')).trim() === part('lungs').perfect[0], 'section: part name or the change line from the notes is missing');
+    ok(await seen(page, '[data-sec="back"]') && await seen(page, '.sec-stage canvas'), 'section: back arrow or the visual is not on screen');
+    ok(await page.evaluate(() => { const r = document.querySelector('[data-sec="back"]').getBoundingClientRect(); return r.left < 20 && r.top < 20 && r.width >= 44 && r.height >= 44; }), 'section: the back arrow is not a 44px button at the top left');
+    await noScroll('with a section open');
+    await page.click('[data-sec="back"]');
+    await gone();
+    await settle(page);
+    const left = await calls();
+    ok(await hash() === '' && left[left.length - 1] === null && await page.evaluate(() => !document.querySelector('[data-detail]') && !document.querySelector('#list [aria-current]')), 'section: the back arrow did not return to the body with nothing picked');
+    ok(await seen(page, '#list [data-part="brain"]') && await boxOf(page, '.stage') === stage0, 'section: the body screen is not as it was after the back arrow');
+    ok(await page.evaluate(() => document.activeElement?.dataset?.part) === 'lungs', 'section: focus did not return to the name you were on');
+    const idle = await secState();
+    ok(idle.loops + idle.gl + idle.listeners + idle.canvases + idle.observers + idle.scopes === 0, 'section: something is still running after leaving: ' + JSON.stringify(idle));
+    // a tap on the organ in 3D opens it too, and the browser's own Back leaves it
+    await page.evaluate(() => window.__stub.tap('lungs'));
+    await page.waitForSelector('#section.in', { timeout: 3000 });
+    ok(await hash() === '#/lungs', 'section: a 3D tap did not open #/lungs');
+    await page.goBack();
+    await gone();
+    ok(await hash() === '' && await page.evaluate(() => window.__scene.selected()) === null && await seen(page, '#list [data-part="brain"]'), "section: the browser's Back did not return to the body");
+    await settle(page);
+
+    // reload restores the last pick, and tells the scene
+    await page.click('#list [data-part="throat"]');
+    await page.waitForSelector('[data-detail="throat"]', { timeout: 3000 });
     await page.reload();
     await page.waitForFunction(() => '__scene' in window, null, { timeout: 8000 });
     await settle(page);
-    ok(await seen(page, '[data-detail="lungs"]'), 'reload: Lungs not restored');
-    ok(JSON.stringify(await calls()) === '["lungs"]', 'reload: scene.select("lungs") not called once: ' + JSON.stringify(await calls()));
+    ok(await seen(page, '[data-detail="throat"]'), 'reload: Throat not restored');
+    ok(JSON.stringify(await calls()) === '["throat"]', 'reload: scene.select("throat") not called once: ' + JSON.stringify(await calls()));
     ok(await boxOf(page, '.stage') === stage0, '3D area differs after reload with a pick');
     await noScroll('after reload');
     ok(errs.length === 0, 'errors: ' + errs.join(' | '));
-  } catch (e) { fail.push('stopped: ' + String(e.message || e).split('\n')[0]); }
+  } catch (e) { fail.push('stopped: ' + String(e.message || e).split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 3).join(' / ')); }   // with what it was waiting for
   await ctx.close();
   return fail;
 }

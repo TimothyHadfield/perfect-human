@@ -100,8 +100,9 @@ export const font = (px, weight = 400) => `${weight} ${px}px system-ui, -apple-s
 const loops = new Set();
 let raf = 0, last = 0;
 const live = { gl: 0, listeners: 0, canvases: 0, observers: 0, scopes: 0, ticks: 0 };
+const STILL_FRAMES = 2;
 
-const wants = (l) => !l.paused && (!l.still || l.dirty);
+const wants = (l) => !l.paused && (!l.still || l.dirty > 0);
 function shouldRun() {
   if (typeof document !== 'undefined' && document.hidden) return false;
   for (const l of loops) if (wants(l)) return true;
@@ -115,7 +116,7 @@ function tick(now) {
   live.ticks++;
   for (const l of [...loops]) {
     if (!loops.has(l) || !wants(l)) continue;
-    if (l.still) l.dirty = false; else l.time += dt;
+    if (l.still) l.dirty--; else l.time += dt;
     try { l.fn(l.time, l.still ? 0 : dt); } catch (e) { console.error('section visual failed', e); loops.delete(l); }
     l.frames++;
   }
@@ -257,13 +258,15 @@ export function createScope({ stage, controls, side = 'original', split = false,
 
   /* -- loops -- */
   // fn(t, dt): t = seconds this demo has been running, dt = seconds since the last frame.
-  // With reduced motion the loop is "still": it draws one frame now and one per invalidate().
+  // With reduced motion the loop is "still": it draws now and again after every invalidate().
+  // A still picture is drawn twice (STILL_FRAMES): Safari's engine shows a WebGL canvas one draw late
+  // when nothing else is moving, so a single draw left the old picture on screen (measured 2026-11-30).
   scope.loop = (fn, { still = reducedMotion, stillAt = 0 } = {}) => {
-    const l = { fn, time: stillAt, still, dirty: true, paused: false, frames: 0 };
+    const l = { fn, time: stillAt, still, dirty: STILL_FRAMES, paused: false, frames: 0 };
     loops.add(l); mine.add(l); kick();
-    return { stop() { loops.delete(l); mine.delete(l); }, invalidate() { l.dirty = true; kick(); } };
+    return { stop() { loops.delete(l); mine.delete(l); }, invalidate() { l.dirty = STILL_FRAMES; kick(); } };
   };
-  scope.invalidate = () => { for (const l of mine) l.dirty = true; kick(); };
+  scope.invalidate = () => { for (const l of mine) l.dirty = STILL_FRAMES; kick(); };
   scope.pause = () => { for (const l of mine) l.paused = true; };
   scope.resume = () => { for (const l of mine) l.paused = false; kick(); };
 
