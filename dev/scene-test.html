@@ -4,13 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>scene dev page</title>
+<link rel="icon" href="data:,">
 <!--
   Dev tool for js/scene.js. This is NOT the site.
   Query options:
     ?w=393&h=300     size of the 3D container in CSS px (default: the whole window)
     ?select=lungs    select that part after load (for screenshots)
     ?accent=%23ff8a3d  accent colour passed to createScene
-  Exposes: window.__scene, window.__picked (ids from onSelect, in order), window.__PART_IDS.
+    ?nogl=1          pretend WebGL is missing
+    ?model=missing   point the scene at model files that do not exist (the load must fail cleanly)
+    ?theta=3.14      after load, put the camera on that side at once (0 = front, 3.14 = back)
+  Exposes: window.__scene, window.__picked (ids from onSelect, in order), window.__PART_IDS,
+  window.__ready (true once the model is on screen, or once it is known that there will be none),
+  window.__loaded (what scene.ready resolved to).
 -->
 <script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
 <style>
@@ -32,12 +38,16 @@
   if (w && h) { stage.style.width = w + 'px'; stage.style.height = h + 'px'; stage.classList.add('sized'); }
   window.__picked = [];
   window.__PART_IDS = PART_IDS;
-  const opts = { onSelect(id) { window.__picked.push(id); document.getElementById('last').textContent = id; } };
+  const last = document.getElementById('last');
+  const opts = { onSelect(id) { window.__picked.push(id); last.textContent = id; } };
   if (q.get('accent')) opts.accent = q.get('accent');
+  if (q.get('model') === 'missing') opts.models = ['../assets/model/no-such-file.glb'];
   if (q.has('nogl')) HTMLCanvasElement.prototype.getContext = () => null;   // pretend WebGL is missing
   window.__scene = createScene(stage, opts);
-  if (!window.__scene.ok) document.getElementById('last').textContent = 'no WebGL (ok is false)';
   if (q.get('select')) window.__scene.select(q.get('select'));
+  window.__loaded = await window.__scene.ready;
+  if (!window.__scene.ok) last.textContent = window.__loaded === false && !q.has('nogl') ? 'no model (ok is false)' : 'no WebGL (ok is false)';
+  if (window.__loaded && q.get('theta')) window.__scene._view(+q.get('theta'));
   window.__ready = true;
 </script>
 </body>

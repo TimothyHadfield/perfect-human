@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0f1117">
 <link rel="icon" href="data:,">
 <!-- Bump this stamp together with version.json on every change Tim will look at (js/app.js passes it on to data/parts.js and js/scene.js). -->
-<link rel="stylesheet" href="css/style.css?v=2026-11-29.1">
+<link rel="stylesheet" href="css/style.css?v=2026-11-30.1">
 <!-- three.js 0.170.0 is vendored (no CDN); js/scene.js imports it by the bare name. Must come before any module script. -->
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
@@ -25,6 +25,7 @@
 
   <section class="stage" aria-label="3D human">
     <div class="scene" id="scene"></div>
+    <div class="scene-load" id="sceneLoad" role="status" aria-label="Loading the 3D view" hidden></div>
     <p class="scene-note" id="sceneNote" hidden>3D view isn't available on this device</p>
   </section>
 
@@ -46,11 +47,13 @@
       <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/></svg>Tap a part or its name</li>
     </ul>
     <p class="about" id="helpAbout"></p>
+    <!-- The 3D model's licences require this credit (assets/model/LICENSE.txt). -->
+    <p class="credit">3D model: <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html" target="_blank" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC Attribution 4.0 International</a>; lungs under <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/" target="_blank" rel="noopener">CC Attribution-Share Alike 2.1 Japan</a>. Simplified.</p>
     <p class="build" id="helpBuild"></p>
   </div>
 </div>
 
 <noscript><p class="noscript">This page needs JavaScript.</p></noscript>
-<script type="module" src="js/app.js?v=2026-11-29.1"></script>
+<script type="module" src="js/app.js?v=2026-11-30.1"></script>
 </body>
 </html>

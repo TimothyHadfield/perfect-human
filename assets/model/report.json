@@ -1,0 +1,268 @@
+{
+ "built": "2026-11-30",
+ "triangles": 323175,
+ "pickTriangles": 8518,
+ "bytes": 1352176,
+ "files": {
+  "human.glb": 1283884,
+  "lungs.glb": 68292
+ },
+ "groups": [
+  {
+   "label": "part:brain.cortex",
+   "files": 38,
+   "raw": 115710,
+   "tris": 30000,
+   "verts": 15080,
+   "bounds": "-0.071,1.592,-0.110 .. 0.070,1.709,0.070"
+  },
+  {
+   "label": "part:brain.cerebellum",
+   "files": 2,
+   "raw": 47700,
+   "tris": 7000,
+   "verts": 3504,
+   "bounds": "-0.054,1.565,-0.088 .. 0.053,1.619,-0.032"
+  },
+  {
+   "label": "part:brain.stem",
+   "files": 6,
+   "raw": 45642,
+   "tris": 2998,
+   "verts": 1492,
+   "bounds": "-0.022,1.543,-0.049 .. 0.020,1.624,-0.003"
+  },
+  {
+   "label": "part:eyes.sclera",
+   "files": 2,
+   "raw": 79008,
+   "tris": 2400,
+   "verts": 1204,
+   "bounds": "-0.044,1.583,0.039 .. 0.042,1.609,0.063"
+  },
+  {
+   "label": "part:eyes.iris",
+   "files": 2,
+   "raw": 6534,
+   "tris": 900,
+   "verts": 450,
+   "bounds": "-0.037,1.589,0.060 .. 0.036,1.602,0.063"
+  },
+  {
+   "label": "part:eyes.cornea",
+   "files": 2,
+   "raw": 9180,
+   "tris": 700,
+   "verts": 354,
+   "bounds": "-0.038,1.589,0.061 .. 0.037,1.603,0.066"
+  },
+  {
+   "label": "part:senses.nose",
+   "files": 7,
+   "raw": 2948,
+   "tris": 2600,
+   "verts": 1314,
+   "bounds": "-0.015,1.554,0.065 .. 0.014,1.612,0.108"
+  },
+  {
+   "label": "part:ears.ear",
+   "files": 1,
+   "raw": 2910,
+   "tris": 2900,
+   "verts": 1448,
+   "bounds": "-0.084,1.558,-0.033 .. 0.083,1.615,0.004"
+  },
+  {
+   "label": "part:throat.cartilage",
+   "files": 6,
+   "raw": 10186,
+   "tris": 5000,
+   "verts": 2470,
+   "bounds": "-0.020,1.465,-0.008 .. 0.019,1.519,0.029"
+  },
+  {
+   "label": "part:throat.windpipe",
+   "files": 1,
+   "raw": 4996,
+   "tris": 2400,
+   "verts": 1202,
+   "bounds": "-0.013,1.363,-0.023 .. 0.013,1.473,0.010"
+  },
+  {
+   "label": "part:throat.foodpipe",
+   "files": 1,
+   "raw": 578,
+   "tris": 578,
+   "verts": 291,
+   "bounds": "-0.009,1.194,-0.034 .. 0.024,1.469,0.024"
+  },
+  {
+   "label": "part:lungs.lobes",
+   "files": 5,
+   "raw": 40860,
+   "tris": 15990,
+   "verts": 8000,
+   "bounds": "-0.128,1.193,-0.084 .. 0.125,1.452,0.097"
+  },
+  {
+   "label": "part:lungs.airways",
+   "files": 100,
+   "raw": 61450,
+   "tris": 11000,
+   "verts": 5699,
+   "bounds": "-0.117,1.203,-0.080 .. 0.123,1.431,0.078"
+  },
+  {
+   "label": "part:gut.stomach",
+   "files": 1,
+   "raw": 1810,
+   "tris": 1800,
+   "verts": 902,
+   "bounds": "-0.029,1.118,-0.019 .. 0.106,1.235,0.094"
+  },
+  {
+   "label": "part:gut.small",
+   "files": 56,
+   "raw": 16058,
+   "tris": 16000,
+   "verts": 8112,
+   "bounds": "-0.087,0.883,0.004 .. 0.107,1.155,0.083"
+  },
+  {
+   "label": "part:gut.large",
+   "files": 5,
+   "raw": 14930,
+   "tris": 11998,
+   "verts": 6009,
+   "bounds": "-0.127,0.835,-0.089 .. 0.117,1.143,0.097"
+  },
+  {
+   "label": "part:spine.bone",
+   "files": 24,
+   "raw": 60164,
+   "tris": 32000,
+   "verts": 15972,
+   "bounds": "-0.051,0.983,-0.100 .. 0.050,1.559,0.015"
+  },
+  {
+   "label": "part:spine.disc",
+   "files": 23,
+   "raw": 54034,
+   "tris": 4990,
+   "verts": 2540,
+   "bounds": "-0.025,0.973,-0.069 .. 0.024,1.529,0.016"
+  },
+  {
+   "label": "part:pelvis.bone",
+   "files": 3,
+   "raw": 14628,
+   "tris": 11000,
+   "verts": 5486,
+   "bounds": "-0.145,0.830,-0.107 .. 0.145,1.036,0.039"
+  },
+  {
+   "label": "part:knees.bone",
+   "files": 8,
+   "raw": 6014,
+   "tris": 4999,
+   "verts": 2554,
+   "bounds": "-0.120,0.375,-0.050 .. 0.120,0.545,0.023"
+  },
+  {
+   "label": "part:limbs.leg",
+   "files": 6,
+   "raw": 6950,
+   "tris": 6950,
+   "verts": 3586,
+   "bounds": "-0.150,0.053,-0.052 .. 0.150,0.912,0.011"
+  },
+  {
+   "label": "part:limbs.arm",
+   "files": 6,
+   "raw": 10590,
+   "tris": 9000,
+   "verts": 4512,
+   "bounds": "-0.280,0.883,-0.055 .. 0.279,1.415,0.027"
+  },
+  {
+   "label": "part:limbs.hand",
+   "files": 54,
+   "raw": 19948,
+   "tris": 9000,
+   "verts": 4608,
+   "bounds": "-0.324,0.731,0.011 .. 0.324,0.890,0.095"
+  },
+  {
+   "label": "part:limbs.foot",
+   "files": 52,
+   "raw": 30322,
+   "tris": 8000,
+   "verts": 4104,
+   "bounds": "-0.169,0.008,-0.076 .. 0.169,0.081,0.136"
+  },
+  {
+   "label": "part:skin.skin",
+   "files": 1,
+   "raw": 197042,
+   "tris": 40000,
+   "verts": 20000,
+   "bounds": "-0.334,0.000,-0.145 .. 0.333,1.719,0.147"
+  },
+  {
+   "label": "ctx:skull.bone",
+   "files": 12,
+   "raw": 90278,
+   "tris": 23986,
+   "verts": 11989,
+   "bounds": "-0.076,1.500,-0.118 .. 0.075,1.714,0.084"
+  },
+  {
+   "label": "ctx:skull.teeth",
+   "files": 28,
+   "raw": 39736,
+   "tris": 5000,
+   "verts": 2556,
+   "bounds": "-0.033,1.505,0.026 .. 0.032,1.563,0.083"
+  },
+  {
+   "label": "ctx:ribs.bone",
+   "files": 27,
+   "raw": 178876,
+   "tris": 26998,
+   "verts": 13541,
+   "bounds": "-0.137,1.086,-0.096 .. 0.136,1.449,0.114"
+  },
+  {
+   "label": "ctx:ribs.cartilage",
+   "files": 14,
+   "raw": 15230,
+   "tris": 3998,
+   "verts": 2027,
+   "bounds": "-0.110,1.181,0.022 .. 0.108,1.398,0.113"
+  },
+  {
+   "label": "ctx:girdle.bone",
+   "files": 4,
+   "raw": 56600,
+   "tris": 9000,
+   "verts": 4508,
+   "bounds": "-0.166,1.262,-0.105 .. 0.166,1.434,0.047"
+  },
+  {
+   "label": "ctx:organs.heart",
+   "files": 3,
+   "raw": 62662,
+   "tris": 6992,
+   "verts": 3489,
+   "bounds": "-0.036,1.252,-0.030 .. 0.079,1.358,0.077"
+  },
+  {
+   "label": "ctx:organs.liver",
+   "files": 10,
+   "raw": 137252,
+   "tris": 6998,
+   "verts": 3524,
+   "bounds": "-0.115,1.106,-0.057 .. 0.094,1.261,0.102"
+  }
+ ]
+}

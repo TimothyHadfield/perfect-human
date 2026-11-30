@@ -2,3 +2,8 @@
 node_modules/
 *.local.txt
 shots/
+# 3D model pipeline (dev-time only): packages and any raw BodyParts3D downloads never go in the repo
+tools/model/node_modules/
+tools/model/raw/
+*.obj
+*.zip
