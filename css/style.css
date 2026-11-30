@@ -1,0 +1,194 @@
+/* The Perfect Human. Dark, one accent, no page scroll (design-taste: "fit the layout to laptop AND
+   iPhone with no scrolling"). Phone: 3D on top, list or detail below. Laptop (>= 900px): list | 3D | detail. */
+
+:root {
+  color-scheme: dark;
+  --bg: #0f1117;
+  --panel: #1a1e2b;
+  --raised: #232838;
+  --text: #e8ebf2;
+  --muted: #9aa3b5;
+  --accent: #56c7b0;                       /* the one accent; js/app.js hands this same value to the 3D scene */
+  --accent-tint: rgba(86, 199, 176, .13);
+  --head: 48px;
+  --row: 44px;                             /* tap target */
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+button, input, select, textarea { font: inherit; color: inherit; }
+
+html { height: 100%; background: var(--bg); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  position: fixed; top: 0; left: 0; right: 0;
+  height: 100vh; height: 100dvh;
+  margin: 0; overflow: hidden; overflow-x: clip;
+  background: var(--bg); color: var(--text);
+  font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+h1, h2, h3, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.noscript { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); }
+
+/* ---------- layout: phone first ---------- */
+.app {
+  height: 100%;
+  display: grid;
+  /* the panel is exactly 7 rows of names tall, so the whole list shows without scrolling; the 3D view gets the rest */
+  grid-template-rows: var(--head) minmax(0, 1fr) min(calc(7 * var(--row) + 16px + var(--safe-b)), 60%);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "head" "stage" "panel";
+}
+.top { grid-area: head; }
+.stage { grid-area: stage; }
+.list, .panel { grid-area: panel; }
+/* phone: the bottom area is the list until a part is picked, then that part's detail. Same box, so nothing resizes. */
+.app.picked .list { display: none; }
+.app:not(.picked) .panel { display: none; }
+
+.top { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 0 16px; min-width: 0; }
+.top h1 { font-size: 17px; font-weight: 650; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.icon-btn {
+  width: var(--row); height: var(--row); flex: none;
+  display: inline-grid; place-items: center;
+  border: 0; border-radius: 12px; background: none; color: var(--muted);
+  cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  transition: transform .08s ease, color .12s ease, background-color .12s ease;
+}
+.icon-btn:active { transform: scale(.92); color: var(--text); }
+@media (hover: hover) { .icon-btn:hover { color: var(--text); background: var(--raised); } }
+
+/* ---------- 3D area ---------- */
+.stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.scene { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+.scene-note { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; color: var(--muted); font-size: 14px; }
+
+/* ---------- list of parts ---------- */
+.list {
+  display: grid; grid-auto-flow: column;
+  grid-template-rows: repeat(7, var(--row)); grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start; column-gap: 4px;
+  padding: 8px 8px calc(8px + var(--safe-b));
+  background: var(--panel); border-radius: 18px 18px 0 0;
+  overflow-y: auto; overscroll-behavior: contain; min-height: 0;
+}
+.part {
+  height: var(--row); min-width: 0;
+  display: flex; align-items: center; padding: 0 12px;
+  /* a 44px tap target that looks like a 40px row: the 2px see-through border is the gap */
+  border: 2px solid transparent; border-radius: 13px; background: var(--raised) padding-box;
+  color: var(--text); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  transition: transform .08s ease, background-color .12s ease, color .12s ease;
+}
+.part:active { transform: scale(.97); }
+.part:focus-visible { outline-offset: -2px; }
+.part[aria-current="true"] { background-color: var(--accent-tint); color: var(--accent); font-weight: 600; }
+
+/* ---------- detail panel ---------- */
+.panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); border-radius: 18px 18px 0 0; overflow: hidden; }
+.detail, .empty { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: slide-in .2s ease-out both; }
+.detail-head { flex: none; display: flex; align-items: center; gap: 2px; padding: 4px 16px 0 4px; }
+.detail-head h2 { font-size: 19px; font-weight: 650; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.detail-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px 16px calc(16px + var(--safe-b)); }
+
+.tiers { display: flex; flex-wrap: wrap; gap: 6px; }
+.tiers li { padding: 2px 9px; border-radius: 999px; background: var(--raised); color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.summary { margin-top: 8px; color: var(--text); }
+
+.detail h3 { font-size: 12.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.block { margin-top: 14px; }
+/* "Human today" next to "Perfect human" where two columns fit, stacked below that (a 320px phone) */
+.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; margin-top: 12px; }
+.col { min-width: 0; padding: 10px 10px 11px; border-radius: 13px; background: rgba(255, 255, 255, .035); }
+.col.perfect { background: var(--accent-tint); }
+.col.perfect h3 { color: var(--accent); }
+
+.bullets li { position: relative; padding-left: 12px; font-size: 14.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.bullets li + li { margin-top: 6px; }
+.bullets li::before { content: ""; position: absolute; left: 1px; top: .58em; width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: .45; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips li { max-width: 100%; padding: 5px 10px 6px; border-radius: 11px; background: var(--raised); font-size: 14px; line-height: 1.3; color: var(--muted); overflow-wrap: anywhere; }
+.chips b { font-weight: 600; color: var(--text); margin-right: 5px; }
+
+.empty { justify-content: center; gap: 14px; padding: 24px; }
+.empty .intro { color: var(--muted); }
+.empty .hint { color: var(--accent); font-weight: 600; }
+
+@keyframes slide-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes slide-back { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+/* phone: coming back from a detail, the list slides in from the other side ("visible motion instead of teleportation") */
+.app.went-back .list { animation: slide-back .2s ease-out both; }
+
+/* ---------- help sheet: bottom sheet on phone, centred card on laptop ---------- */
+.sheet-wrap { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; }
+.backdrop { position: absolute; inset: 0; background: rgba(4, 6, 10, .6); animation: fade-in .18s ease-out both; }
+.sheet {
+  position: relative; width: 100%; max-height: 90%; overflow-y: auto; overscroll-behavior: contain;
+  padding: 6px 8px calc(18px + var(--safe-b)) 20px;
+  background: var(--panel); border-radius: 18px 18px 0 0;
+  animation: sheet-up .22s ease-out both;
+}
+.sheet-head { display: flex; align-items: center; justify-content: space-between; }
+.sheet-head h2 { font-size: 18px; font-weight: 650; }
+.tips { margin-top: 4px; padding-right: 12px; }
+.tips li { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+.tips svg { color: var(--accent); }
+.about { margin-top: 12px; padding-right: 12px; color: var(--muted); font-size: 14.5px; }
+.build { margin-top: 12px; padding-right: 12px; color: var(--muted); font-size: 12.5px; opacity: .8; }
+.sheet-wrap.closing .backdrop { animation: fade-out .15s ease-in both; }
+.sheet-wrap.closing .sheet { animation: sheet-down .15s ease-in both; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes sheet-down { from { transform: none; } to { transform: translateY(100%); } }
+@keyframes card-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes card-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(10px) scale(.98); } }
+
+/* ---------- phone on its side: 3D left, list or detail right ---------- */
+@media (max-width: 899.98px) and (orientation: landscape) and (max-height: 520px) {
+  .app { grid-template-rows: var(--head) minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "head head" "stage panel"; }
+  .list, .panel { border-radius: 18px 0 0 0; }
+}
+
+/* ---------- laptop: list | 3D (biggest) | detail ---------- */
+@media (min-width: 900px) {
+  :root { --head: 52px; }
+  .app {
+    grid-template-rows: var(--head) minmax(0, 1fr);
+    grid-template-columns: clamp(170px, 16vw, 220px) minmax(0, 1fr) clamp(300px, 30vw, 440px);
+    grid-template-areas: "head head head" "list stage panel";
+  }
+  .list { grid-area: list; }
+  .panel { grid-area: panel; }
+  .app.picked .list { display: grid; }
+  .app:not(.picked) .panel { display: flex; }
+  .app.went-back .list { animation: none; }
+
+  .top { padding: 0 8px 0 20px; }
+  .top h1 { font-size: 18px; }
+
+  .list { grid-auto-flow: row; grid-template-rows: none; grid-auto-rows: var(--row); grid-template-columns: minmax(0, 1fr); padding: 8px; border-radius: 0 18px 0 0; }
+  .part { background-color: transparent; padding: 0 14px; }
+  .part:hover { background-color: var(--raised); }
+  .part[aria-current="true"] { background-color: var(--accent-tint); }
+  .panel { border-radius: 18px 0 0 0; }
+  .detail-head { padding-top: 8px; }
+  .detail-head h2 { font-size: 21px; }
+  .detail-body { padding: 4px 20px 20px; }
+  .empty { padding: 28px; }
+
+  .sheet-wrap { align-items: center; }
+  .sheet { width: min(450px, calc(100% - 32px)); border-radius: 18px; padding: 8px 10px 20px 22px; animation-name: card-in; }
+  .sheet-wrap.closing .sheet { animation-name: card-out; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Perfect Human</title>
+<meta name="description" content="A 3D human you can turn. Pick a body part and read how the perfect human would differ, and which animals it borrows from.">
+<meta name="theme-color" content="#0f1117">
+<link rel="icon" href="data:,">
+<!-- Bump this stamp together with version.json on every change Tim will look at (js/app.js passes it on to data/parts.js and js/scene.js). -->
+<link rel="stylesheet" href="css/style.css?v=2026-11-29.1">
+<!-- three.js 0.170.0 is vendored (no CDN); js/scene.js imports it by the bare name. Must come before any module script. -->
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <h1>The Perfect Human</h1>
+    <button type="button" class="icon-btn" data-action="help" aria-label="Help" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.7 2.2c-.8.5-1.3 1-1.3 1.9"/><path d="M12 16.9v.1"/></svg>
+    </button>
+  </header>
+
+  <nav class="list" id="list" aria-label="Body parts"></nav>
+
+  <section class="stage" aria-label="3D human">
+    <div class="scene" id="scene"></div>
+    <p class="scene-note" id="sceneNote" hidden>3D view isn't available on this device</p>
+  </section>
+
+  <section class="panel" id="panel" aria-label="About the part" aria-live="polite"></section>
+</div>
+
+<div class="sheet-wrap" id="help" hidden>
+  <div class="backdrop" data-action="close-help"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="sheet-head">
+      <h2 id="helpTitle">Help</h2>
+      <button type="button" class="icon-btn" data-action="close-help" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <ul class="tips">
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5V8h-4.5"/></svg>Drag to turn</li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M11 8.5v5M8.5 11h5"/></svg>Pinch or scroll to zoom</li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/></svg>Tap a part or its name</li>
+    </ul>
+    <p class="about" id="helpAbout"></p>
+    <p class="build" id="helpBuild"></p>
+  </div>
+</div>
+
+<noscript><p class="noscript">This page needs JavaScript.</p></noscript>
+<script type="module" src="js/app.js?v=2026-11-29.1"></script>
+</body>
+</html>

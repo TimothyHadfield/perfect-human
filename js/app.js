@@ -1,0 +1,201 @@
+// The Perfect Human: the page around the 3D figure (list of parts, detail panel, help sheet).
+// Contract with the 3D module and the content file: docs/v1-plan.md.
+//
+// 2026-11-29, Tim: "Just build the repository with the simple 3D human design that you can select the
+// specific parts of the body and it will talk to you about it." Read as: pick a part (in 3D or by name)
+// and the page shows text about it (direction.md), so both ways of picking end in the same state.
+
+// One build stamp: index.html puts ?v= on this file, and it is passed on so a new build never pairs
+// with a cached data or scene file.
+const V = new URL(import.meta.url).searchParams.get('v') || '';
+const Q = V ? '?v=' + encodeURIComponent(V) : '';
+const { PARTS, TIERS, INTRO } = await import('../data/parts.js' + Q);
+
+const KEY = 'perfect-human:v1';
+const byId = new Map(PARTS.map((p) => [p.id, p]));
+const $ = (id) => document.getElementById(id);
+const el = { app: $('app'), list: $('list'), panel: $('panel'), scene: $('scene'), note: $('sceneNote'), help: $('help'), about: $('helpAbout'), build: $('helpBuild') };
+const wide = matchMedia('(min-width: 900px)');
+
+const state = {
+  picked: null,        // part id or null
+  help: false,         // help sheet open
+  build: V,            // build stamp shown in the help sheet (version.json replaces it once fetched)
+  scene: 'loading',    // 'loading' | 'ok' | 'none'
+};
+let scene = null;      // the object js/scene.js returns, or null
+let shown;             // which part the panel currently shows (undefined = never rendered)
+let helpTimer = 0;
+
+/* ---------- helpers ---------- */
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+// esc() plus two no-break rules, so Tim's numbers never split across lines ("~2–" / "3x", "~60" / "Hz").
+function txt(s) {
+  return esc(s).replace(/(\d)–(?=\d)/g, '$1–⁠').replace(/(\d) (?=(?:Hz|cc|W|µm|billion)\b)/g, '$1 ');
+}
+function loadPick() {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || 'null');
+    return v && typeof v.picked === 'string' && byId.has(v.picked) ? v.picked : null; // an id that no longer exists is ignored
+  } catch { return null; }
+}
+function savePick() {
+  try { localStorage.setItem(KEY, JSON.stringify({ picked: state.picked })); } catch { /* storage blocked: the page still works */ }
+}
+// The 3D module may be missing or broken; nothing it does may break the page.
+function sceneCall(name, ...args) {
+  try { return scene && typeof scene[name] === 'function' ? scene[name](...args) : undefined; } catch { return undefined; }
+}
+const ICON_BACK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+
+/* ---------- render ---------- */
+function renderList() {
+  if (!el.list.childElementCount) { // built once, so a focused name is never re-created
+    el.list.innerHTML = PARTS.map((p) => `<button type="button" class="part" data-part="${esc(p.id)}">${esc(p.name)}</button>`).join('');
+  }
+  for (const b of el.list.children) {
+    if (b.dataset.part === state.picked) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+  }
+}
+
+const bullets = (items) => `<ul class="bullets">${items.map((t) => `<li>${txt(t)}</li>`).join('')}</ul>`;
+
+function renderPanel() {
+  el.app.classList.toggle('picked', !!state.picked);
+  if (shown === state.picked) return; // same part: nothing re-renders, nothing moves
+  shown = state.picked;
+  const p = byId.get(state.picked);
+  if (!p) { // laptop only (on a phone this area is the list)
+    el.panel.innerHTML = `<div class="empty"><p class="intro">${esc(INTRO)}</p><p class="hint">Pick a part</p></div>`;
+    return;
+  }
+  // Sections with nothing in them are left out: where Tim's notes are silent the page stays silent.
+  const today = p.today.length ? `<section class="col today"><h3>Human today</h3>${bullets(p.today)}</section>` : '';
+  const perfect = p.perfect.length ? `<section class="col perfect"><h3>Perfect human</h3>${bullets(p.perfect)}</section>` : '';
+  const borrowed = p.borrowed.length
+    ? `<section class="block"><h3>Borrowed from</h3><ul class="chips">${p.borrowed.map((b) => `<li><b>${esc(b.animal)}</b>${txt(b.what)}</li>`).join('')}</ul></section>` : '';
+  const trade = p.tradeoffs.length ? `<section class="block"><h3>Trade-offs</h3>${bullets(p.tradeoffs)}</section>` : '';
+  el.panel.innerHTML = `<div class="detail" data-detail="${esc(p.id)}">
+    <div class="detail-head">
+      <button type="button" class="icon-btn" data-action="back" aria-label="Back to all parts">${ICON_BACK}</button>
+      <h2>${esc(p.name)}</h2>
+    </div>
+    <div class="detail-body">
+      <ul class="tiers">${p.tiers.map((t) => `<li>${esc(TIERS[t] || '')}</li>`).join('')}</ul>
+      <p class="summary">${txt(p.summary)}</p>
+      ${today || perfect ? `<div class="compare">${today}${perfect}</div>` : ''}
+      ${borrowed}${trade}
+    </div>
+  </div>`;
+}
+
+function renderStage() {
+  el.note.hidden = state.scene !== 'none';
+}
+
+function renderHelp() {
+  el.about.textContent = INTRO;
+  el.build.textContent = state.build ? 'Build ' + state.build : '';
+  clearTimeout(helpTimer);
+  if (state.help) {
+    el.help.classList.remove('closing');
+    el.help.hidden = false;
+  } else if (!el.help.hidden) {
+    el.help.classList.add('closing'); // slides away, then leaves the page
+    helpTimer = setTimeout(() => { el.help.hidden = true; el.help.classList.remove('closing'); }, 160);
+  }
+}
+
+/* ---------- actions ---------- */
+// The one way a part gets picked, from the list (fromScene false) or from a tap in 3D (fromScene true).
+function pick(id, fromScene) {
+  if (id !== null && !byId.has(id)) return;
+  if (id === state.picked) return; // picking the picked part changes nothing
+  const before = state.picked;
+  state.picked = id;
+  savePick();
+  // A 3D tap has already highlighted the part itself; only tell the scene when it doesn't know yet.
+  if (!fromScene || sceneCall('selected') !== id) sceneCall('select', id);
+  el.app.classList.toggle('went-back', id === null);
+  renderList();
+  renderPanel();
+  if (id === null) {
+    // "When you click back on something it should always go to what you were on right before."
+    el.list.querySelector(`[data-part="${before}"]`)?.focus({ preventScroll: true });
+  } else if (!fromScene && !wide.matches) {
+    el.panel.querySelector('[data-action="back"]')?.focus({ preventScroll: true }); // phone: the list just left the screen
+  }
+}
+
+function setHelp(open) {
+  if (state.help === open) return;
+  state.help = open;
+  renderHelp();
+  if (open) el.help.querySelector('[data-action="close-help"].icon-btn')?.focus({ preventScroll: true });
+  else document.querySelector('[data-action="help"]')?.focus({ preventScroll: true });
+}
+
+/* ---------- events (delegated) ---------- */
+document.addEventListener('click', (e) => {
+  const t = e.target instanceof Element ? e.target : null;
+  if (!t) return;
+  const part = t.closest('[data-part]');
+  if (part) { pick(part.dataset.part, false); return; }
+  const act = t.closest('[data-action]')?.dataset.action;
+  if (act === 'back') pick(null, false);
+  else if (act === 'help') setHelp(true);
+  else if (act === 'close-help') setHelp(false);
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (state.help) setHelp(false);
+    else if (state.picked) pick(null, false);
+    return;
+  }
+  if (state.help && e.key === 'Tab') { // the sheet has one control; keep the keyboard inside it
+    e.preventDefault();
+    el.help.querySelector('.icon-btn')?.focus();
+    return;
+  }
+  const cur = document.activeElement;
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && cur instanceof HTMLElement && cur.parentElement === el.list) {
+    const next = e.key === 'ArrowDown' ? cur.nextElementSibling : cur.previousElementSibling;
+    if (next instanceof HTMLElement) { e.preventDefault(); next.focus(); }
+  }
+});
+
+addEventListener('resize', () => sceneCall('resize'));
+
+/* ---------- start ---------- */
+state.picked = loadPick();
+renderList();
+renderPanel();
+renderStage();
+renderHelp();
+
+// The stamp Tim reads to know his phone has the new build. Fetched once, never from a render.
+fetch(new URL('../version.json', import.meta.url).href + '?t=' + Date.now(), { cache: 'no-store' })
+  .then((r) => (r.ok ? r.json() : null))
+  .then((j) => { if (j && typeof j.version === 'string') { state.build = j.version; renderHelp(); } })
+  .catch(() => {});
+
+// The 3D figure. If the module is missing, throws, or reports no WebGL (ok === false), the 3D area
+// shows one quiet line and the list and detail keep working.
+const mod = await import('./scene.js' + Q).catch(() => null);
+try {
+  if (mod && typeof mod.createScene === 'function') {
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#56c7b0';
+    scene = mod.createScene(el.scene, { onSelect: (id) => pick(id, true), accent });
+  }
+} catch {
+  scene = null;
+  el.scene.replaceChildren();
+}
+state.scene = scene && scene.ok !== false ? 'ok' : 'none';
+window.__scene = scene; // for headless tests (plan: "The page sets window.__scene = scene")
+if (state.picked) sceneCall('select', state.picked); // the pick restored from last time
+sceneCall('resize');
+renderStage();
