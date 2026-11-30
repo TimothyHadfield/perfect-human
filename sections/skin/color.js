@@ -160,7 +160,7 @@ float sSac(vec2 p, float c, float amt, float seed, out float rays, out float glo
   /* the story */
   const X = (t) => lerp(0.12, 1.02, ease.inOut(clamp((t - 0.2) / 3.2))) + (1.98 - 1.02) * ease.inOut(clamp((t - 4.2) / 2));
   const T0 = 7.2, LEN = 5.2;
-  const A = [-1.0, -0.2], B = [1.1, -0.14];
+  const A = [-1.0, -0.08], B = [1.1, -0.1];
   const path = (t, i) => {
     const u = (t - T0) / LEN, calm = [lerp(A[0], B[0], u), lerp(A[1], B[1], u)];
     if (i || t < 9.1) return calm;
