@@ -205,7 +205,7 @@ export function createSections(opts) {
       if (my !== mountSeq) return;
       if (scope.pending === 0) {
         if (zeroAt < 0) { zeroAt = scope.frames; scope.invalidate(); }
-        else if (scope.frames > zeroAt || el.stage.dataset.nogl) { st.ready = true; el.stage.dataset.ready = '1'; return; }
+        else if (scope.frames > zeroAt || el.stage.dataset.nogl) { st.ready = true; scope.settled = true; scope.invalidate(); el.stage.dataset.ready = '1'; return; }
       }
       requestAnimationFrame(check);
     };
@@ -356,7 +356,8 @@ export function createSections(opts) {
     start: () => fromUrl(true),
     get open() { return st.open; },
     // for headless tests
-    state: () => ({ part: st.part, demo: st.demos && st.i >= 0 ? st.demos[st.i].id : null, i: st.i, count: st.demos ? st.demos.length : 0, side: SIDES[st.side], mix: st.scope ? st.scope.mix : null, split: st.split, open: st.open, ready: st.ready, ...kit.stats() }),
+    story: () => (st.scope && st.scope.storyState) || null,
+    state: () => ({ part: st.part, demo: st.demos && st.i >= 0 ? st.demos[st.i].id : null, i: st.i, count: st.demos ? st.demos.length : 0, side: SIDES[st.side], mix: st.scope ? st.scope.mix : null, split: st.split, open: st.open, ready: st.ready, story: (() => { const s = st.scope && st.scope.storyState; return s ? { t: s.t, beat: s.beat, playing: s.playing, total: s.total, starts: s.starts, still: s.still, labels: s.beats.map((b) => b.label) } : null; })(), ...kit.stats() }),
   };
   return api;
 }

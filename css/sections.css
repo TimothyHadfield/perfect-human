@@ -166,6 +166,33 @@
 .k-toggle[aria-checked="true"] .k-knob { background: var(--accent); }
 .k-toggle[aria-checked="true"] .k-knob::after { transform: translateX(18px); }
 
+/* ---------- the story bar (ctx.story) and the experiment button (ctx.action) ---------- */
+.k-veil { position: absolute; inset: 0; z-index: 1; background: var(--stage); opacity: 0; pointer-events: none; }
+.sec-stage.swap > .k-veil { animation: none; }
+.sec-controls > .k-story { flex: 3 1 0; display: flex; align-items: center; gap: 6px; min-width: 0; height: 52px; }
+.k-play { flex: none; width: 44px; height: 44px; margin-left: -8px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--text); cursor: pointer; touch-action: manipulation; }
+.k-play svg { width: 24px; height: 24px; fill: currentColor; }
+.k-beats { flex: 1 1 0; display: flex; gap: 5px; min-width: 0; }
+.k-beat { position: relative; flex: 1 1 0; min-width: 0; height: 44px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; text-align: left; touch-action: manipulation; }
+.k-beat-bar { position: absolute; left: 0; right: 0; top: 12px; height: 5px; border-radius: 3px; background: #323a4e; overflow: hidden; }
+.k-beat-fill { position: absolute; inset: 0; background: var(--muted); transform: scaleX(0); transform-origin: 0 50%; }
+.k-beat.turn .k-beat-bar { background: #2b5750; }
+.k-beat.turn .k-beat-fill { background: var(--accent); }
+.k-beat-name { position: absolute; left: 1px; right: 0; top: 21px; font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .2s ease; }
+.k-beat[aria-current="true"] { color: var(--text); }
+.k-beat.turn[aria-current="true"] { color: var(--accent); }
+.k-beat:focus-visible, .k-play:focus-visible { outline-offset: -4px; }
+.sec-controls > .k-action { flex: none; height: 44px; padding: 0 16px; border: 0; border-radius: 13px; background: var(--accent); color: #06231d; font: inherit; font-size: 14px; font-weight: 650; white-space: nowrap; cursor: pointer; touch-action: manipulation; transition: transform .08s ease, opacity .15s ease; }
+.k-action:active { transform: scale(.96); }
+.k-action:disabled { opacity: .4; cursor: default; }
+/* a story next to a slider or stepper on a phone: the beats shrink to one line along the top of the row */
+@media (max-width: 899px) {
+  .sec-controls:has(.k-story):has(.k-slider, .k-seg) { position: relative; gap: 4px; }
+  .sec-controls:has(.k-slider, .k-seg) > .k-story { flex: none; width: 40px; }
+  .sec-controls:has(.k-slider, .k-seg) > .k-story .k-beats { display: none; }
+  .sec-controls:has(.k-slider, .k-seg) > .k-story::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--accent); transform: scaleX(var(--all, 0)); transform-origin: 0 50%; }
+}
+
 /* ---------- laptop: the part's changes at the left, the visual wide ---------- */
 @media (min-width: 900px) {
   .sec {
