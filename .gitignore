@@ -1,0 +1,4 @@
+.claude/test/
+node_modules/
+*.local.txt
+shots/
