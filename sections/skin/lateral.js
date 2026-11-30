@@ -64,16 +64,16 @@ varying vec3 vRest; uniform float uP, uT, uPulse, uDim; uniform vec3 uO[${NO}]; 
       outgoingLight *= vec3(0.34, 0.46, 0.5); outgoingLight += vec3(0.03, 0.14, 0.18) * rimk;
       float wave = pow(0.5 + 0.5 * sin(along * 2.6 + uT * 11.0), 4.0);
       outgoingLight += uP * (vec3(0.2, 0.95, 0.85) * hot + vec3(0.06, 0.2, 0.22) * jelly + vec3(1.0, 0.72, 0.25) * nerve * uPulse * (0.25 + 1.3 * wave));
-      outgoingLight = mix(outgoingLight, vec3(0.008, 0.036, 0.05), smoothstep(1.08, 1.2, vRest.y) * 0.8); if (sHash(gl_FragCoord.xy * 0.37) < smoothstep(1.11, 1.235, vRest.y)) discard;
+      outgoingLight = mix(outgoingLight, vec3(0.008, 0.036, 0.05), smoothstep(1.06, 1.25, vRest.y) * 0.85); if (sHash(gl_FragCoord.xy * 0.37) < smoothstep(1.23, 1.28, vRest.y)) discard;
       if (vRest.x < 0.168 + 0.1 * max(0.0, vRest.y - 1.12) || vRest.y > 1.29) discard;
       outgoingLight *= 1.0 - 0.96 * uDim;`,
   });
   const arm = R.human(THREE, body.data, armMat, { keep: R.armKeep(1), split: 1 });
-  const hold = new THREE.Group(); hold.rotation.z = Math.PI / 2; hold.position.set(1.03, -0.37, 0); hold.add(arm.mesh); scene.add(hold);
+  const hold = new THREE.Group(); hold.rotation.z = Math.PI / 2; hold.position.set(1.13, -0.44, 0); hold.scale.setScalar(1.25); hold.add(arm.mesh); scene.add(hold);
   const P = arm.mesh.geometry.attributes.position;
   // a row of organs along the side that faces up and toward the viewer
   for (let k = 0; k < NO; k++) { const y = lerp(1.15, 0.82, k / (NO - 1)), ax = lerp(R.J.elbow[0], R.J.wrist[0], clamp((1.11 - y) / 0.25)), az = lerp(R.J.elbow[2], R.J.wrist[2], clamp((1.11 - y) / 0.25)); let b = -9, v = 0; for (let i = 0; i < P.count; i++) { if (Math.abs(P.getY(i) - y) > 0.008) continue; const e = (P.getX(i) - ax) * 0.5 + (P.getZ(i) - az) * 0.86; if (e > b) { b = e; v = i; } } U.uO.value.push(new THREE.Vector3(P.getX(v), P.getY(v), P.getZ(v))); }
-  const spot = new THREE.Vector3(1.03 - U.uO.value[3].y, U.uO.value[3].x - 0.37, U.uO.value[3].z + 0.0);
+  const spot = new THREE.Vector3(1.13 - 1.25 * U.uO.value[3].y, 1.25 * U.uO.value[3].x - 0.44, 1.25 * U.uO.value[3].z);
 
   /* the fish */
   const sw = R.swimMaterial(THREE, { top: 0x35505a, belly: 0x8fa8a8, spots: 1, rim: 0.55 });
@@ -212,16 +212,16 @@ varying vec3 vB; ${R.NOISE}`, vert: 'vB = position;', out: `float fr = pow(1.0 -
       block.scale.setScalar(S * Math.max(0.02, ease.out(b)));
       org.visible = !!i;
       const turn = i ? ease.inOut(clamp((s - 11.7) / 1.5)) : 0, sway = 0.02 * Math.sin(s * 1.1);
-      arm.bones.shoulderL.rotation.set(0, 0, 0.1 * turn + sway * 0.4);
-      arm.bones.elbowL.rotation.set(0.02, 0, 0.24 * turn + sway * 0.3);
+      arm.bones.shoulderL.rotation.set(0, 0, 0.07 * turn + sway * 0.4);
+      arm.bones.elbowL.rotation.set(0.02, 0, 0.2 * turn + sway * 0.3);
       arm.bones.wristL.rotation.set(0.1 * turn, 0, 0.36 * turn - 0.1 * (1 - turn) + sway);
       arm.bones.knuckleL.rotation.set(-0.28 * (1 - turn), 0, 0);
-      const x = fx(s) + 0.012 * Math.sin(s * 0.9), yf = FY + 0.006 * Math.sin(s * 1.4) + 0.03 * smooth(4, 6, s);
+      const x = fx(s) + 0.012 * Math.sin(s * 0.9), yf = FY + 0.006 * Math.sin(s * 1.4) + 0.04 * smooth(4, 6, s);
       fish.position.set(x, yf, 0.01); fish.rotation.set(0, 0.12 + 0.05 * Math.sin(s), 0.02);
       sw.u.uPh.value = -(s * 1.65); sw.u.uAmp.value = 0.06 - 0.03 * smooth(4, 5.5, s); sw.u.uDark.value = 0.5 * (1 - b);
       sw.u.uRim.value = 0.55 * (1 - b);
       const seq = smooth(10.7, 11, s);
-      for (let k = 0; k < NO; k++) { const q = U.uO.value[k], f = flow(1.03 - q.y, q.x - 0.37, tau(s)); U.uA.value[k] = i * Math.max(0.05, clamp((f - 0.035) * 8) * (s < 10 ? 1 : 0.4), seq * ease.out(clamp((s - 10.8 - k * 0.13) / 0.25)) * (0.75 + 0.25 * Math.sin(s * 6 - k))); }
+      for (let k = 0; k < NO; k++) { const q = U.uO.value[k], f = flow(1.13 - 1.25 * q.y, 1.25 * q.x - 0.44, tau(s)); U.uA.value[k] = i * Math.max(0.05, clamp((f - 0.035) * 8) * (s < 10 ? 1 : 0.4), seq * ease.out(clamp((s - 10.8 - k * 0.13) / 0.25)) * (0.75 + 0.25 * Math.sin(s * 6 - k))); }
       U.uPulse.value = i * Math.max(smooth(2, 4, s) * 0.5, seq);
       // close up: the jelly leans a little behind the water
       const be = sp(s - 0.16); U.uBend.value = be * 1.0; U.uSp.value = sp(s); U.uShift.value = tab[clamp(Math.round(s * 100), 0, 1700)];
