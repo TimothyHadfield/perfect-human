@@ -1,0 +1,322 @@
+// Extra senses: the cat righting reflex, shown on the site's own skeleton.
+// The bones are the BodyParts3D model the home screen already shows (assets/model/human.glb, CC BY 4.0,
+// credited in the site's "?" sheet). Each bone is found as a connected piece of that model and hung on a
+// joint, so the body can bend where a body bends. The motion and its sources: docs/visual-sources.md.
+// Part of sections/senses.js. Numbers in here drive the picture and are never printed.
+
+const HERE = new URL(import.meta.url);
+const KEEP = ['spine.bone', 'spine.disc', 'pelvis.bone', 'knees.bone', 'limbs.leg', 'limbs.arm', 'limbs.hand', 'limbs.foot', 'skull.bone', 'skull.teeth', 'ribs.bone', 'ribs.cartilage', 'girdle.bone'];
+// The joints. An arm is ARM + 3 * side (upper arm, then forearm, then hand); a leg is LEG + 3 * side (thigh, shank, foot).
+const LUMBAR = 1, THORAX = 6, NECK = 7, HEAD = 9, ARM = 10, LEG = 16, BONES = 22;
+const PARENT = [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 6, 10, 11, 6, 13, 14, 0, 16, 17, 0, 19, 20];
+
+// The model's bone meshes -> one skinned mesh, every bone piece riding on one joint.
+function buildBody(THREE, gltf) {
+  gltf.scene.updateMatrixWorld(true);
+  const parts = [], v = new THREE.Vector3();
+  gltf.scene.traverse((o) => {
+    const ud = o.userData || {}, key = ud.id + '.' + ud.sub;
+    if (!o.isMesh || ud.role === 'pick' || !KEEP.includes(key) || !o.geometry.index) return;
+    const pa = o.geometry.attributes.position, ca = o.geometry.attributes.color, idx = o.geometry.index.array, n = pa.count;
+    const pos = new Float32Array(n * 3), shade = new Float32Array(n), par = new Int32Array(n);
+    for (let i = 0; i < n; i++) {
+      v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld);
+      pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
+      shade[i] = ca ? ca.getX(i) : 1; par[i] = i;
+    }
+    // single bones: the connected pieces of the mesh
+    const find = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+    for (let t = 0; t < idx.length; t += 3) { const a = find(idx[t]); par[find(idx[t + 1])] = a; par[find(idx[t + 2])] = a; }
+    const map = new Map();
+    for (let i = 0; i < n; i++) {
+      const r = find(i);
+      let pc = map.get(r);
+      if (!pc) { pc = { verts: [], lo: [9, 9, 9], hi: [-9, -9, -9], bone: 0 }; map.set(r, pc); }
+      pc.verts.push(i);
+      for (let a = 0; a < 3; a++) { const x = pos[i * 3 + a]; if (x < pc.lo[a]) pc.lo[a] = x; if (x > pc.hi[a]) pc.hi[a] = x; }
+    }
+    parts.push({ key, pos, shade, idx, n, pieces: [...map.values()] });
+  });
+  const get = (key) => parts.find((p) => p.key === key);
+  if (KEEP.some((k) => !get(k))) return null;
+
+  const mid = (pc, a) => (pc.lo[a] + pc.hi[a]) / 2;
+  const centre = (pc) => [mid(pc, 0), mid(pc, 1), mid(pc, 2)];
+  const sideOf = (pc) => (mid(pc, 0) > 0 ? 0 : 1);
+  const avg = (part, list, pred) => {                           // the middle of the vertices that pass
+    let n = 0; const s = [0, 0, 0];
+    for (const pc of list) for (const i of pc.verts) {
+      const x = part.pos[i * 3], y = part.pos[i * 3 + 1], z = part.pos[i * 3 + 2];
+      if (pred(x, y, z)) { s[0] += x; s[1] += y; s[2] += z; n++; }
+    }
+    return n ? s.map((q) => q / n) : centre(list[0]);
+  };
+  const byHeight = (a, b) => mid(a, 1) - mid(b, 1);
+  const pivots = Array.from({ length: BONES }, () => [0, 0, 0]);
+
+  // the spine: 24 vertebrae from the lowest up, and the discs between them
+  const sp = get('spine.bone'), dc = get('spine.disc');
+  const vert = [...sp.pieces].sort(byHeight), disc = [...dc.pieces].sort(byHeight);
+  const spineBone = (i) => (i < 5 ? LUMBAR + i : i < 17 ? THORAX : i < 20 ? NECK : i < 23 ? NECK + 1 : HEAD);
+  vert.forEach((pc, i) => { pc.bone = spineBone(Math.round(i * 23 / Math.max(1, vert.length - 1))); });
+  disc.forEach((pc, i) => { pc.bone = spineBone(Math.round(i * 22 / Math.max(1, disc.length - 1))); });
+  const discAt = (i) => centre(disc[Math.min(disc.length - 1, i)]);
+  for (let i = 0; i < 5; i++) pivots[LUMBAR + i] = discAt(i);
+  pivots[THORAX] = discAt(5); pivots[NECK] = discAt(17); pivots[NECK + 1] = discAt(20);
+  const atlas = vert[vert.length - 1];
+  pivots[HEAD] = [0, atlas.lo[1], mid(atlas, 2)];
+  const pv = get('pelvis.bone');
+  const plo = Math.min(...pv.pieces.map((p) => p.lo[1])), phi = Math.max(...pv.pieces.map((p) => p.hi[1]));
+  pivots[0] = [0, (plo + phi) / 2, pivots[LUMBAR][2]];
+  for (const k of ['skull.bone', 'skull.teeth']) for (const pc of get(k).pieces) pc.bone = HEAD;
+  for (const k of ['ribs.bone', 'ribs.cartilage', 'girdle.bone']) for (const pc of get(k).pieces) pc.bone = THORAX;
+
+  // arms and legs: the long bone that starts highest is the upper one
+  const arm = get('limbs.arm'), leg = get('limbs.leg'), knee = get('knees.bone'), hand = get('limbs.hand'), foot = get('limbs.foot');
+  for (let s = 0; s < 2; s++) {
+    const mine = (part) => part.pieces.filter((pc) => sideOf(pc) === s);
+    const top = (list) => list.reduce((a, b) => (b.hi[1] > a.hi[1] ? b : a));
+    const a = ARM + 3 * s, l = LEG + 3 * s;
+    const arms = mine(arm), hum = top(arms), fore = arms.filter((pc) => pc !== hum);
+    hum.bone = a; for (const pc of fore) pc.bone = a + 1;
+    for (const pc of mine(hand)) pc.bone = a + 2;
+    pivots[a] = avg(arm, [hum], (x, y) => y > hum.hi[1] - 0.04);
+    pivots[a + 1] = avg(arm, [hum], (x, y) => y < hum.lo[1] + 0.03);
+    const wrist = Math.min(...fore.map((pc) => pc.lo[1]));
+    pivots[a + 2] = fore.length ? avg(arm, fore, (x, y) => y < wrist + 0.02) : pivots[a + 1];
+    const legs = mine(leg), fem = top(legs), shin = legs.filter((pc) => pc !== fem);
+    const knees = mine(knee), cap = top(knees);
+    fem.bone = l; cap.bone = l;
+    for (const pc of shin) pc.bone = l + 1;
+    for (const pc of knees) if (pc !== cap) pc.bone = l + 1;
+    for (const pc of mine(foot)) pc.bone = l + 2;
+    const inner = Math.min(Math.abs(fem.lo[0]), Math.abs(fem.hi[0]));
+    pivots[l] = avg(leg, [fem], (x, y) => y > fem.hi[1] - 0.05 && Math.abs(x) < inner + 0.045);
+    pivots[l + 1] = avg(knee, [cap], (x, y) => y < cap.lo[1] + 0.045);
+    const ankle = Math.min(...shin.map((pc) => pc.lo[1]));
+    pivots[l + 2] = shin.length ? avg(leg, shin, (x, y) => y < ankle + 0.03) : pivots[l + 1];
+  }
+
+  // one mesh
+  let total = 0, tris = 0;
+  for (const p of parts) { p.base = total; total += p.n; tris += p.idx.length; }
+  const position = new Float32Array(total * 3), color = new Float32Array(total * 3);
+  const skinIndex = new Uint16Array(total * 4), skinWeight = new Float32Array(total * 4), index = new Uint32Array(tris);
+  let at = 0;
+  for (const p of parts) {
+    position.set(p.pos, p.base * 3);
+    for (let i = 0; i < p.n; i++) { const f = 0.3 + 0.7 * Math.pow(p.shade[i], 1.25); color[(p.base + i) * 3] = f; color[(p.base + i) * 3 + 1] = f; color[(p.base + i) * 3 + 2] = f; }
+    for (const pc of p.pieces) for (const i of pc.verts) { skinIndex[(p.base + i) * 4] = pc.bone; skinWeight[(p.base + i) * 4] = 1; }
+    for (let i = 0; i < p.idx.length; i++) index[at++] = p.idx[i] + p.base;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(color, 3));
+  geo.setAttribute('skinIndex', new THREE.BufferAttribute(skinIndex, 4));
+  geo.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
+  geo.setIndex(new THREE.BufferAttribute(index, 1));
+  geo.computeVertexNormals();
+
+  const bones = pivots.map(() => new THREE.Bone());
+  bones.forEach((b, i) => {
+    const p = pivots[i], q = PARENT[i] < 0 ? [0, 0, 0] : pivots[PARENT[i]];
+    b.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    if (PARENT[i] >= 0) bones[PARENT[i]].add(b);
+  });
+  const mesh = new THREE.SkinnedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xe2d6bd, roughness: 0.6, metalness: 0, vertexColors: true }));
+  mesh.add(bones[0]);
+  mesh.updateMatrixWorld(true);
+  mesh.bind(new THREE.Skeleton(bones));
+  mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
+
+  // a thin sample of the surface, to find what touches the ground: [bone, x, y, z in that bone's own space]
+  const samples = [];
+  for (let i = 0; i < total; i += 23) { const b = skinIndex[i * 4], p = pivots[b]; samples.push(b, position[i * 3] - p[0], position[i * 3 + 1] - p[1], position[i * 3 + 2] - p[2]); }
+  return { mesh, bones, samples };
+}
+
+export async function righting(ctx) {
+  const { clamp, lerp, smooth, ease } = ctx.kit;
+  const s3 = await ctx.three({ fov: 30, near: 0.1, far: 60 });
+  if (!s3) return null;
+  const { THREE, renderer, scene, camera } = s3;
+  let gltf = null;
+  try {
+    const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import(new URL('../../vendor/GLTFLoader.js', HERE).href), import(new URL('../../vendor/meshopt_decoder.module.js', HERE).href)]);
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    const url = new URL('../../assets/model/human.glb', HERE), stamp = HERE.searchParams.get('v');
+    if (stamp) url.searchParams.set('v', stamp);          // the same address the home screen used: no second download
+    gltf = await loader.loadAsync(url.href);
+  } catch (e) { gltf = null; }
+  if (ctx.dead) return null;
+  const body = gltf && buildBody(THREE, gltf);
+  if (!body) { ctx.stage.dataset.nogl = '1'; return null; }
+  const { mesh, bones, samples } = body;
+  scene.add(mesh);
+
+  // the room: a dark floor that fades out, one key light with a shadow, a rim light from behind
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x1c2029, 1.0));
+  const key = new THREE.DirectionalLight(0xfff4e6, 2.4);
+  key.position.set(-1.6, 6, 3.4); key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.012;
+  Object.assign(key.shadow.camera, { left: -2.4, right: 2.4, top: 2.4, bottom: -2.4, near: 1, far: 12 });
+  scene.add(key, key.target);
+  const rim = new THREE.DirectionalLight(0xbfd4ff, 1.5);
+  rim.position.set(2.5, 2.2, -4); scene.add(rim);
+  const floorGeo = new THREE.CircleGeometry(3.4, 72), fc = new Float32Array(floorGeo.attributes.position.count * 4);
+  for (let i = 0; i < fc.length / 4; i++) { const edge = i === 0 ? 1 : 0; fc[i * 4] = 0.2; fc[i * 4 + 1] = 0.235; fc[i * 4 + 2] = 0.3; fc[i * 4 + 3] = edge; }
+  floorGeo.setAttribute('color', new THREE.BufferAttribute(fc, 4));
+  const floor = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0, vertexColors: true, transparent: true }));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: 0xcfd8e6, transparent: true, opacity: 0, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.006; scene.add(ring);
+
+  /* ---- the two falls ---- */
+  const DROP = 2.25, PULL = 0.4, TWIST = 2.4;          // start height of the hips (m), the slowed-down pull of gravity, how long the turn takes (s on screen)
+  const basis = (x, y, z) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...x), new THREE.Vector3(...y), new THREE.Vector3(...z)));
+  const BACK_DOWN = basis([0, 0, -1], [-1, 0, 0], [0, 1, 0]);     // lying level, belly up, head to the left
+  const SOLE = basis([0, 0, 1], [0, 1, 0], [-1, 0, 0]);           // a foot flat on the floor, toes toward the head end
+  const PALM = basis([0, 0, -1], [1, 0, 0], [0, -1, 0]);          // a hand flat on the floor, fingers toward the head end
+  const mk = () => ({ q: Array.from({ length: BONES }, () => new THREE.Quaternion()), y: 0 });
+  const A = mk(), B = mk(), t1 = new THREE.Quaternion(), t2 = new THREE.Quaternion(), w1 = new THREE.Quaternion(), ax = new THREE.Vector3();
+  const rot = (out, x, y, z, a) => out.setFromAxisAngle(ax.set(x, y, z), a);
+  const hit = [null, null];                                       // when each body meets the ground
+  let reach = 0.2;                                                // how far the trunk tips forward once the hands are down (solved below)
+
+  // Every joint's turn at time tau (seconds on screen) for one of the two bodies.
+  function pose(perfect, tau, P) {
+    for (const k of P.q) k.identity();
+    const h = hit[perfect ? 1 : 0], c = h == null ? 0 : smooth(h, h + 0.5, tau);     // 0 in the air ... 1 landed and settled
+    P.y = DROP - 0.5 * PULL * tau * tau;
+    if (!perfect) {
+      // No reflex: startled, limbs loose, and still back-down at the ground.
+      const loose = smooth(0, 0.7, tau) * (1 - c);
+      P.q[0].copy(BACK_DOWN).multiply(rot(t1, 1, 0, 0, -0.07 * smooth(0, 2.4, tau) * (1 - c))).multiply(rot(t2, 0, 1, 0, 0.11 * Math.sin(tau * 1.7) * (1 - c)));
+      for (let i = 0; i < 6; i++) P.q[LUMBAR + i].multiply(rot(t1, 1, 0, 0, 0.05 * loose));
+      for (let i = 0; i < 3; i++) P.q[NECK + i].multiply(rot(t1, 1, 0, 0, 0.15 * loose));
+      for (let s = 0; s < 2; s++) {
+        const a = ARM + 3 * s, l = LEG + 3 * s, sg = s ? -1 : 1;
+        P.q[a].multiply(rot(t1, 0, 0, 1, sg * (0.22 + 0.3 * c))).multiply(rot(t2, 1, 0, 0, -(0.6 + 0.3 * Math.sin(tau * 2.3 + s * 1.4)) * loose));
+        P.q[a + 1].multiply(rot(t1, 1, 0, 0, -(0.75 + 0.35 * Math.sin(tau * 2.9 + s)) * loose - 0.12 * c));
+        P.q[l].multiply(rot(t1, 0, 0, 1, sg * (0.06 + 0.1 * c))).multiply(rot(t2, 1, 0, 0, -(0.42 + 0.2 * Math.sin(tau * 2.1 + s * 2)) * loose));
+        P.q[l + 1].multiply(rot(t1, 1, 0, 0, (0.75 + 0.3 * Math.sin(tau * 2.6 + s * 1.1)) * loose));
+        P.q[l + 2].multiply(rot(t1, 1, 0, 0, 0.45 * c));
+      }
+      return;
+    }
+    // The reflex (bend and twist): fold in the middle, then turn each half about its own long axis.
+    // The fold keeps its direction in space while the body turns inside it, so the turn needs no push.
+    const s = clamp(tau / TWIST);
+    const psi = Math.PI * ease.inOut(clamp((s - 0.05) / 0.8));
+    const bend = 1.2 * smooth(0, 0.16, s) * Math.pow(Math.max(0, Math.cos(psi / 2)), 1.2);
+    const nx = Math.cos(psi), nz = Math.sin(psi);                 // the fold's axis, seen from inside the turning body
+    const k = smooth(0.64, 1, s), k2 = smooth(0.5, 0.95, s);      // getting the legs, then the arms, ready to land
+    const tuck = smooth(0.04, 0.28, s) * (1 - k2);                // arms pulled in while the front half turns
+    P.q[0].copy(BACK_DOWN).multiply(rot(t1, 1, 0, 0, 0.05 * bend + k * lerp(0.4, reach, c))).multiply(rot(t2, 0, 1, 0, psi));
+    for (let i = 0; i < 6; i++) P.q[LUMBAR + i].multiply(rot(t1, nx, 0, nz, 0.35 * bend / 6)).multiply(rot(t2, 1, 0, 0, -0.03 * k + 0.07 * c));
+    const lead = 0.8 * Math.sin(Math.PI * clamp(s / 0.62));       // the head turns first
+    for (let i = 0; i < 3; i++) P.q[NECK + i].multiply(rot(t1, 0, 1, 0, lead / 3)).multiply(rot(t2, 1, 0, 0, -(0.2 + 0.1 * c) * k));
+    w1.copy(P.q[0]);
+    for (let i = 0; i < 6; i++) w1.multiply(P.q[LUMBAR + i]);     // the chest's turn in the room
+    for (let sd = 0; sd < 2; sd++) {
+      const a = ARM + 3 * sd, l = LEG + 3 * sd, sg = sd ? -1 : 1;
+      P.q[a].multiply(rot(t1, 0, 0, 1, sg * 0.1 * k2)).multiply(rot(t2, 1, 0, 0, -lerp(0.2 + 1.0 * tuck, 1.55 - 0.2 * c, k2)));
+      P.q[a + 1].multiply(rot(t1, 1, 0, 0, -lerp(0.25 + 1.8 * tuck, 0.2 + 0.6 * c, k2)));
+      t2.copy(w1).multiply(P.q[a]).multiply(P.q[a + 1]).invert().multiply(PALM);
+      P.q[a + 2].slerp(t2, smooth(0.6, 1, s));
+      P.q[l].multiply(rot(t1, nx, 0, nz, -0.65 * bend)).multiply(rot(t2, 0, 0, 1, sg * 0.1 * k)).multiply(rot(t1, 1, 0, 0, -k * lerp(1.2, 2.05, c)));
+      P.q[l + 1].multiply(rot(t1, 1, 0, 0, k * lerp(0.8, 2.0, c)));
+      t2.copy(P.q[0]).multiply(P.q[l]).multiply(P.q[l + 1]).invert().multiply(SOLE);
+      P.q[l + 2].slerp(t2, smooth(0.7, 1, s));
+    }
+  }
+  // Put a pose on the bones and rest the body on the floor if it has reached it. Returns the lowest
+  // point of [everything, the hands, the feet] before the floor was applied.
+  const low = [0, 0, 0];
+  function place(P) {
+    for (let i = 0; i < BONES; i++) bones[i].quaternion.copy(P.q[i]);
+    bones[0].position.set(0.12, P.y, 0);
+    bones[0].updateMatrixWorld(true);
+    low[0] = low[1] = low[2] = 99;
+    for (let i = 0; i < samples.length; i += 4) {
+      const b = samples[i], e = bones[b].matrixWorld.elements;
+      const y = e[1] * samples[i + 1] + e[5] * samples[i + 2] + e[9] * samples[i + 3] + e[13];
+      if (y < low[0]) low[0] = y;
+      if ((b === ARM + 2 || b === ARM + 5) && y < low[1]) low[1] = y;
+      if ((b === LEG + 2 || b === LEG + 5) && y < low[2]) low[2] = y;
+    }
+    if (low[0] < 0) { bones[0].position.y -= low[0]; bones[0].updateMatrixWorld(true); }
+    return low;
+  }
+  // when does each body land?
+  for (const side of [0, 1]) {
+    let tau = 0;
+    for (; tau < 8; tau += 1 / 60) { pose(side === 1, tau, A); if (place(A)[0] < 0) break; }
+    hit[side] = tau;
+  }
+  // how far the trunk tips so that hands and feet both end on the floor
+  let lo = -0.7, hi = 0.7;
+  for (let i = 0; i < 14; i++) {
+    reach = (lo + hi) / 2;
+    pose(true, hit[1] + 2, A); place(A);
+    if (low[1] > low[2]) hi = reach; else lo = reach;
+  }
+  const END = Math.max(hit[0], hit[1]) + 1.0, HOLD = 1.5, TOTAL = END + HOLD;
+
+  /* ---- time: it plays by itself; the slider scrubs it ---- */
+  let tau = 0, manual = false, idle = 0, t0 = 0, yaw = 0.16, lift = 0.12, last = null;
+  const slide = ctx.slider({ label: 'Fall', min: 0, max: 1, value: 0, ends: ['Start', 'Landing'], onInput: (x) => { manual = true; idle = 0; tau = x * END; } });
+  ctx.tag('Slow motion');
+  ctx.drag(ctx.stage, {                                           // drag to walk around the fall
+    start: (p) => { last = p; },
+    move: (p) => { yaw = clamp(yaw - (p.x - last.x) * 0.008, -1.5, 1.5); lift = clamp(lift + (p.y - last.y) * 0.004, 0.02, 0.6); last = p; },
+  });
+  const eye = new THREE.Vector3(), look = new THREE.Vector3(0, 1.12, 0);
+  function shoot(side, mixed) {
+    if (mixed > 0.001 && mixed < 0.999) {                         // changing sides: one body eases into the other
+      pose(false, tau, A); pose(true, tau, B);
+      for (let i = 0; i < BONES; i++) A.q[i].slerp(B.q[i], mixed);
+      A.y = lerp(A.y, B.y, mixed);
+    } else pose(side === 1, tau, A);
+    place(A);
+    const h = hit[side], since = tau - h;
+    if (since > 0 && !side) bones[0].position.y += 0.05 * Math.exp(-since * 5) * Math.abs(Math.sin(since * 9));     // a hard landing bounces
+    ring.material.opacity = since > 0 ? (side ? 0.12 : 0.4) * Math.exp(-since * 3) : 0;
+    ring.scale.setScalar(0.25 + Math.max(0, since) * (side ? 0.9 : 1.7));
+    ring.position.x = 0.12 + (side ? -0.1 : -0.2);
+    const shake = since > 0 && !side ? 0.035 * Math.exp(-since * 7) * Math.sin(since * 42) : 0;
+    const dist = 7.2;
+    eye.set(Math.sin(yaw) * Math.cos(lift) * dist, look.y + Math.sin(lift) * dist + shake, Math.cos(yaw) * Math.cos(lift) * dist);
+    camera.position.copy(eye); camera.lookAt(look);
+  }
+  ctx.loop((t, dt) => {
+    if (manual) { idle += dt; if (idle > 6) { manual = false; t0 = t - tau; } }
+    let fade = 1;
+    if (!manual) {
+      const clock = (((t - t0) % TOTAL) + TOTAL) % TOTAL;
+      tau = Math.min(clock, END);
+      fade = ctx.reducedMotion ? 1 : clamp(Math.min(clock / 0.25, (TOTAL - clock) / 0.25));
+      slide.set(tau / END);
+    }
+    s3.el.style.opacity = fade;
+    const w = ctx.w, h = ctx.h;
+    if (ctx.split) {
+      renderer.setScissorTest(true);
+      for (const side of [0, 1]) {
+        shoot(side, side);
+        renderer.setViewport(side * w / 2, 0, w / 2, h); renderer.setScissor(side * w / 2, 0, w / 2, h);
+        camera.aspect = Math.max(0.01, w / 2 / Math.max(1, h)); camera.updateProjectionMatrix();
+        renderer.render(scene, camera);
+      }
+    } else {
+      renderer.setScissorTest(false); renderer.setViewport(0, 0, w, h);
+      camera.aspect = Math.max(0.01, w / Math.max(1, h)); camera.updateProjectionMatrix();
+      shoot(ctx.mix > 0.5 ? 1 : 0, ctx.mix);
+      renderer.render(scene, camera);
+    }
+  }, { stillAt: 1.5 });
+  return null;
+}
