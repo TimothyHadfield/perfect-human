@@ -5,6 +5,7 @@
 // Part of sections/senses.js. Numbers in here drive the picture and are never printed.
 
 const HERE = new URL(import.meta.url);
+const { story, tick } = await import('./story.js' + HERE.search);
 const KEEP = ['spine.bone', 'spine.disc', 'pelvis.bone', 'knees.bone', 'limbs.leg', 'limbs.arm', 'limbs.hand', 'limbs.foot', 'skull.bone', 'skull.teeth', 'ribs.bone', 'ribs.cartilage', 'girdle.bone'];
 // The joints. An arm is ARM + 3 * side (upper arm, then forearm, then hand); a leg is LEG + 3 * side (thigh, shank, foot).
 const LUMBAR = 1, THORAX = 6, NECK = 7, HEAD = 9, ARM = 10, LEG = 16, BONES = 22;
@@ -127,12 +128,108 @@ function buildBody(THREE, gltf) {
   mesh.add(bones[0]);
   mesh.updateMatrixWorld(true);
   mesh.bind(new THREE.Skeleton(bones));
-  mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true;
+  mesh.frustumCulled = false; mesh.receiveShadow = true;
+  const shell = buildShell(THREE, gltf, position, skinIndex, total, mesh);
+  mesh.castShadow = !shell;                                       // with its skin on, the body's own outline casts the shadow
 
   // a thin sample of the surface, to find what touches the ground: [bone, x, y, z in that bone's own space]
   const samples = [];
-  for (let i = 0; i < total; i += 23) { const b = skinIndex[i * 4], p = pivots[b]; samples.push(b, position[i * 3] - p[0], position[i * 3 + 1] - p[1], position[i * 3 + 2] - p[2]); }
-  return { mesh, bones, samples };
+  const from = shell ? { pos: shell.pos, n: shell.pos.length / 3, bone: (i) => shell.bone[i], every: 7 } : { pos: position, n: total, bone: (i) => skinIndex[i * 4], every: 23 };
+  for (let i = 0; i < from.n; i += from.every) { const b = from.bone(i), p = pivots[b]; samples.push(b, from.pos[i * 3] - p[0], from.pos[i * 3 + 1] - p[1], from.pos[i * 3 + 2] - p[2]); }
+  return { mesh, shell: shell && shell.mesh, bones, samples };
+}
+
+// The model's skin, hung on the same joints: the see-through shell of the home screen, here able to move.
+// Each point of skin follows the bone it lies over, and the hand-over between bones is smoothed so that
+// knees, hips and shoulders bend instead of tearing.
+const SHELL_VERT = `
+#include <common>
+#include <skinning_pars_vertex>
+varying vec3 vN; varying vec3 vV;
+void main() {
+  #include <skinbase_vertex>
+  #include <beginnormal_vertex>
+  #include <skinnormal_vertex>
+  #include <begin_vertex>
+  #include <skinning_vertex>
+  vec4 mv = modelViewMatrix * vec4(transformed, 1.0);
+  vN = normalMatrix * objectNormal; vV = -mv.xyz;
+  gl_Position = projectionMatrix * mv;
+}`;
+const SHELL_FRAG = `
+uniform vec3 uColor;
+varying vec3 vN; varying vec3 vV;
+void main() {
+  vec3 n = normalize(vN), v = normalize(vV);
+  float rim = pow(1.0 - abs(dot(n, v)), 1.7);
+  vec3 h = normalize(normalize(vec3(-0.45, 0.65, 0.6)) + v);
+  float spec = pow(max(dot(n, h), 0.0), 40.0) * 0.35;
+  gl_FragColor = vec4(uColor * (0.84 + 0.16 * n.y) + vec3(spec), clamp(0.13 + 0.72 * rim + spec, 0.0, 1.0));
+  #include <colorspace_fragment>
+}`;
+function buildShell(THREE, gltf, bonePos, boneIndex, boneCount, skeletonMesh) {
+  let node = null;
+  gltf.scene.traverse((o) => { const ud = o.userData || {}; if (o.isMesh && ud.role === 'part' && ud.id === 'skin' && o.geometry.index) node = o; });
+  if (!node) return null;
+  const pa = node.geometry.attributes.position, idx = node.geometry.index.array, n = pa.count, v = new THREE.Vector3();
+  const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(node.matrixWorld); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z; }
+  // the skeleton, thinned and sorted into slabs by height, so that the nearest bone is quick to find
+  const SLAB = 0.03, slabs = [], inner = new Float32Array(BONES).fill(9);
+  for (let i = 0; i < boneCount; i++) { const b = boneIndex[i * 4], ax = Math.abs(bonePos[i * 3]); if (ax < inner[b]) inner[b] = ax; }
+  for (let i = 0; i < boneCount; i += 4) { const k = Math.max(0, Math.floor(bonePos[i * 3 + 1] / SLAB)); (slabs[k] || (slabs[k] = [])).push(i); }
+  let w = new Float32Array(n * BONES), w2 = new Float32Array(n * BONES);
+  for (let i = 0; i < n; i++) {
+    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], k0 = Math.floor(y / SLAB);
+    let best = 1e9, bone = 0;
+    for (let k = Math.max(0, k0 - 4); k <= k0 + 4; k++) {
+      const list = slabs[k];
+      if (!list) continue;
+      for (let m = 0; m < list.length; m++) {
+        const j = list[m], b = boneIndex[j * 4];
+        // an arm hangs beside the hip: skin nearer the middle than the arm's own bones belongs to the trunk or the leg
+        if (b >= ARM && b < LEG && (Math.abs(x) < inner[b] - 0.035 || x * bonePos[j * 3] < 0)) continue;
+        const dx = bonePos[j * 3] - x, dy = bonePos[j * 3 + 1] - y, dz = bonePos[j * 3 + 2] - z, d = dx * dx + dy * dy + dz * dz;
+        if (d < best) { best = d; bone = b; }
+      }
+    }
+    w[i * BONES + bone] = 1;
+  }
+  const count = new Float32Array(n);
+  for (let t = 0; t < idx.length; t++) count[idx[t]] += 2;
+  for (let pass = 0; pass < 10; pass++) {
+    w2.fill(0);
+    for (let t = 0; t < idx.length; t += 3) {
+      for (let e = 0; e < 3; e++) {
+        const a = idx[t + e] * BONES, b = idx[t + (e + 1) % 3] * BONES, c = idx[t + (e + 2) % 3] * BONES;
+        for (let k = 0; k < BONES; k++) w2[a + k] += w[b + k] + w[c + k];
+      }
+    }
+    for (let i = 0; i < n; i++) { const c = count[i] || 1; for (let k = 0; k < BONES; k++) w2[i * BONES + k] = 0.4 * w[i * BONES + k] + 0.6 * w2[i * BONES + k] / c; }
+    const swap = w; w = w2; w2 = swap;
+  }
+  const skinIndex = new Uint16Array(n * 4), skinWeight = new Float32Array(n * 4), bone = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    let sum = 0;
+    for (let s = 0; s < 4; s++) {
+      let top = -1, at = 0;
+      for (let k = 0; k < BONES; k++) if (w[i * BONES + k] > top) { top = w[i * BONES + k]; at = k; }
+      skinIndex[i * 4 + s] = at; skinWeight[i * 4 + s] = top; sum += top; w[i * BONES + at] = -1;
+    }
+    for (let s = 0; s < 4; s++) skinWeight[i * 4 + s] /= sum || 1;
+    bone[i] = skinIndex[i * 4];
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos.slice(), 3));
+  geo.setAttribute('skinIndex', new THREE.BufferAttribute(skinIndex, 4));
+  geo.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
+  geo.setIndex(new THREE.BufferAttribute(idx.slice(), 1));
+  geo.computeVertexNormals();
+  const mat = new THREE.ShaderMaterial({ vertexShader: SHELL_VERT, fragmentShader: SHELL_FRAG, uniforms: { uColor: { value: new THREE.Color(0xc9d3e6) } }, transparent: true, depthWrite: false });
+  const mesh = new THREE.SkinnedMesh(geo, mat);
+  mesh.bind(skeletonMesh.skeleton, skeletonMesh.bindMatrix);
+  mesh.frustumCulled = false; mesh.castShadow = true; mesh.renderOrder = 2;
+  return { mesh, pos, bone };
 }
 
 export async function righting(ctx) {
@@ -152,8 +249,9 @@ export async function righting(ctx) {
   if (ctx.dead) return null;
   const body = gltf && buildBody(THREE, gltf);
   if (!body) { ctx.stage.dataset.nogl = '1'; return null; }
-  const { mesh, bones, samples } = body;
+  const { mesh, shell, bones, samples } = body;
   scene.add(mesh);
+  if (shell) scene.add(shell);
 
   // the room: a dark floor that fades out, one key light with a shadow, a rim light from behind
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -175,7 +273,7 @@ export async function righting(ctx) {
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.006; scene.add(ring);
 
   /* ---- the two falls ---- */
-  const DROP = 2.25, PULL = 0.4, TWIST = 2.4;          // start height of the hips (m), the slowed-down pull of gravity, how long the turn takes (s on screen)
+  const DROP = 2.25, PULL = 0.4, TWIST = 2.3, WAIT = 0.45;   // start height of the hips (m), the slowed-down pull of gravity, how long the turn takes, and how long both bodies fall alike before it starts
   const basis = (x, y, z) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...x), new THREE.Vector3(...y), new THREE.Vector3(...z)));
   const BACK_DOWN = basis([0, 0, -1], [-1, 0, 0], [0, 1, 0]);     // lying level, belly up, head to the left
   const SOLE = basis([0, 0, 1], [0, 1, 0], [-1, 0, 0]);           // a foot flat on the floor, toes toward the head end
@@ -209,7 +307,7 @@ export async function righting(ctx) {
     }
     // The reflex (bend and twist): fold in the middle, then turn each half about its own long axis.
     // The fold keeps its direction in space while the body turns inside it, so the turn needs no push.
-    const s = clamp(tau / TWIST);
+    const s = clamp((tau - WAIT) / TWIST);
     const psi = Math.PI * ease.inOut(clamp((s - 0.05) / 0.8));
     const bend = 1.2 * smooth(0, 0.16, s) * Math.pow(Math.max(0, Math.cos(psi / 2)), 1.2);
     const nx = Math.cos(psi), nz = Math.sin(psi);                 // the fold's axis, seen from inside the turning body
@@ -266,10 +364,11 @@ export async function righting(ctx) {
   }
   const END = Math.max(hit[0], hit[1]) + 1.0, HOLD = 1.5, TOTAL = END + HOLD;
 
-  /* ---- time: it plays by itself; the slider scrubs it ---- */
-  let tau = 0, manual = false, idle = 0, t0 = 0, yaw = 0.16, lift = 0.12, last = null;
-  const slide = ctx.slider({ label: 'Fall', min: 0, max: 1, value: 0, ends: ['Start', 'Landing'], onInput: (x) => { manual = true; idle = 0; tau = x * END; } });
+  /* ---- the story: one slip in slow motion; the turn in the air is the turning point ---- */
+  const RATE = 0.5;                                               // seconds of fall for each second of story
+  const st = story(ctx, [{ label: 'Slip', s: 1.2 }, { label: 'Twist', s: 4.4, turn: true }, { label: 'Landing', s: 3.4 }], { hold: 1.4, still: 3.7 });
   ctx.tag('Slow motion');
+  let tau = 0, yaw = 0.16, lift = 0.12, last = null;
   ctx.drag(ctx.stage, {                                           // drag to walk around the fall
     start: (p) => { last = p; },
     move: (p) => { yaw = clamp(yaw - (p.x - last.x) * 0.008, -1.5, 1.5); lift = clamp(lift + (p.y - last.y) * 0.004, 0.02, 0.6); last = p; },
@@ -288,20 +387,17 @@ export async function righting(ctx) {
     ring.scale.setScalar(0.25 + Math.max(0, since) * (side ? 0.9 : 1.7));
     ring.position.x = 0.12 + (side ? -0.1 : -0.2);
     const shake = since > 0 && !side ? 0.035 * Math.exp(-since * 7) * Math.sin(since * 42) : 0;
-    const dist = 7.2;
-    eye.set(Math.sin(yaw) * Math.cos(lift) * dist, look.y + Math.sin(lift) * dist + shake, Math.cos(yaw) * Math.cos(lift) * dist);
+    // the camera: the whole drop first, in close while the body turns, back out for the landing
+    const close = st.span(0.7, 2.6) - st.span(5.6, 7.2), dist = 7.4 - 2.3 * close - 0.9 * st.span(5.6, 7.2);
+    look.y = lerp(1.12, clamp(bones[0].position.y, 0.45, 2.3), 0.25 + 0.65 * close + 0.3 * st.span(5.6, 7.2));
+    const around = yaw + 0.22 * st.span(0.6, 6.5, ease.inOut);    // and it drifts round the body a little as it falls
+    eye.set(Math.sin(around) * Math.cos(lift) * dist, look.y + Math.sin(lift) * dist + shake, Math.cos(around) * Math.cos(lift) * dist);
     camera.position.copy(eye); camera.lookAt(look);
   }
-  ctx.loop((t, dt) => {
-    if (manual) { idle += dt; if (idle > 6) { manual = false; t0 = t - tau; } }
-    let fade = 1;
-    if (!manual) {
-      const clock = (((t - t0) % TOTAL) + TOTAL) % TOTAL;
-      tau = Math.min(clock, END);
-      fade = ctx.reducedMotion ? 1 : clamp(Math.min(clock / 0.25, (TOTAL - clock) / 0.25));
-      slide.set(tau / END);
-    }
-    s3.el.style.opacity = fade;
+  ctx.loop((t) => {
+    tick(st, t);
+    tau = st.t * RATE;
+    s3.el.style.opacity = ctx.reducedMotion ? 1 : clamp(st.t / 0.3);
     const w = ctx.w, h = ctx.h;
     if (ctx.split) {
       renderer.setScissorTest(true);
