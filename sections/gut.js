@@ -194,18 +194,45 @@ async function fat(ctx) {
   const load = (t) => smooth(0.5, 2.6, t);
 
   // the body swells where the store sits: belly, hips and thighs
-  const skin = body.mesh['skin.skin'], swell = { value: 0 }, glowing = { value: 0 };
+  // and it climbs: the legs and arms are bent in the shader, about the hip, the knee and the shoulder
+  const skin = body.mesh['skin.skin'], swell = { value: 0 }, glowing = { value: 0 }, legs = { value: new THREE.Vector4() }, arms = { value: 0 };
+  const P = body.data['skin.skin'].pos;
+  const middle = (y0, y1) => { let x = 0, z = 0, n = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] > y0 && P[i + 1] < y1 && P[i] > 0.03 && P[i] < 0.19) { x += P[i]; z += P[i + 2]; n++; } return n ? [x / n, z / n] : [0.09, 0]; };
+  const kn = middle(0.46, 0.54), hi = middle(0.86, 0.94);
+  const hip = { value: new THREE.Vector3(hi[0], 0.93, hi[1]) }, knee = { value: new THREE.Vector3(kn[0], 0.5, kn[1]) };
   skin.material.onBeforeCompile = (sh) => {
-    sh.uniforms.uSwell = swell; sh.uniforms.uGlowing = glowing;
-    sh.vertexShader = 'uniform float uSwell; varying float vStore;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+    Object.assign(sh.uniforms, { uSwell: swell, uGlowing: glowing, uLegs: legs, uArms: arms, uHip: hip, uKnee: knee });
+    sh.vertexShader = `uniform float uSwell; uniform vec4 uLegs; uniform float uArms; uniform vec3 uHip; uniform vec3 uKnee; varying float vStore;
+      vec3 rx(vec3 d, float a) { float c = cos(a), s = sin(a); return vec3(d.x, c * d.y - s * d.z, s * d.y + c * d.z); }
+      // v = a point of the resting body (pt 1) or a direction at it (pt 0), moved to where the stride puts it
+      vec3 pose(vec3 p, vec3 v, float pt) {
+        float sd = p.x < 0.0 ? -1.0 : 1.0;
+        vec2 bend = sd > 0.0 ? uLegs.xy : uLegs.zw;                              // this leg: thigh forward, knee folded
+        float arm = smoothstep(0.2, 0.25, abs(p.x)) * (1.0 - smoothstep(1.42, 1.5, p.y));
+        float leg = smoothstep(0.0, 0.04, abs(p.x)) * (1.0 - arm);
+        float wk = (1.0 - smoothstep(uKnee.y - 0.07, uKnee.y + 0.07, p.y)) * leg, wh = (1.0 - smoothstep(uHip.y - 0.1, uHip.y + 0.05, p.y)) * leg;
+        vec3 kp = pt * vec3(sd * uKnee.x, uKnee.y, uKnee.z), hp = pt * vec3(sd * uHip.x, uHip.y, uHip.z), sp = pt * vec3(sd * 0.19, 1.43, uHip.z);
+        v = kp + rx(v - kp, bend.y * wk);
+        v = hp + rx(v - hp, -bend.x * wh);
+        return sp + rx(v - sp, sd * uArms * arm);                                // the arms swing the other way
+      }
+` + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n objectNormal = pose(position, objectNormal, 0.0);').replace('#include <begin_vertex>',
       `#include <begin_vertex>
        float store = smoothstep(0.5, 0.85, position.y) * (1.0 - smoothstep(1.2, 1.42, position.y)) * (1.0 - smoothstep(0.17, 0.23, abs(position.x)));
-       vStore = store; transformed += normalize(vec3(objectNormal.x, 0.0, objectNormal.z) + 1e-4) * uSwell * store * (0.6 + 0.4 * step(0.0, position.z));`);
+       vStore = store; transformed += normalize(vec3(normal.x, 0.0, normal.z) + 1e-4) * uSwell * store * (0.6 + 0.4 * step(0.0, position.z));
+       transformed = pose(position, transformed, 1.0);`);
     sh.fragmentShader = 'uniform float uGlowing; varying float vStore;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.0, 0.62, 0.2) * vStore * uGlowing;');
   };
   const runner = new THREE.Group();
   scene.add(runner); runner.add(body.group);
+  // a leg as two bones: the thigh and knee angles that put the sole at (z forward, y up) from the hip
+  const THIGH = 0.43, SHIN = 0.5, LEG = THIGH + SHIN, bend = [0, 0, 0, 0];
+  const reach = (z, y, out, o) => {
+    const d = Math.min(LEG - 1e-3, Math.hypot(z, y));
+    out[o + 1] = Math.PI - Math.acos(clamp((THIGH * THIGH + SHIN * SHIN - d * d) / (2 * THIGH * SHIN), -1, 1));
+    out[o] = Math.atan2(z, -y) + Math.acos(clamp((THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * d), -1, 1));
+  };
 
   // the stairs, and the landing at the top
   const stone = new THREE.MeshStandardMaterial({ color: 0x55607a, roughness: 0.85 }), edge = new THREE.MeshStandardMaterial({ color: 0x9fb0d0, roughness: 0.6, emissive: 0x2a3a5c });
@@ -217,21 +244,27 @@ async function fat(ctx) {
 
   // the load: the same number of sparks of energy goes into each body
   const glow = M.glowTexture(THREE);
-  const sparks = Array.from({ length: 10 }, () => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffc45c, blending: THREE.AdditiveBlending, depthTest: false, transparent: true })); sp.renderOrder = 950; scene.add(sp); return sp; });
+  const sparks = Array.from({ length: 16 }, () => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffc45c, blending: THREE.AdditiveBlending, depthTest: false, transparent: true })); sp.renderOrder = 950; scene.add(sp); return sp; });
 
   const FAR = { pos: [3.5, 1.25, 2.4], look: [0, 0.92, 0.12] }, TORSO = { pos: [1.9, 1.2, 1.25], look: [0, 1.02, 0.05] }, SLOG = { pos: [2.55, 1.2, 1.7], look: [0, 0.95, 0.1] };
   const cams = [0, 1].map((i) => ctx.cam3(camera, [{ at: 0, ...FAR }, { at: 0.6, ...FAR }, { at: 2.2, ...TORSO }, { at: 3, ...TORSO }, { at: 4.6, ...FAR }, { at: 6.4, ...FAR }, { at: 8.4, ...(i ? FAR : SLOG) }, { at: 10.4, ...(i ? FAR : SLOG) }, { at: st.total, ...FAR }]));
   const over = ctx.canvas();
 
   function draw(i, aspect) {
-    const t = st.t, h = climbed[i](t), v = pace[i](t), k0 = Math.floor(h) - 5;
+    const t = st.t, h = climbed[i](t), k0 = Math.floor(h) - 5;
     cams[i].apply(t, aspect);
     swell.value = i ? 0.004 * load(t) : 0.05 * load(t);
     glowing.value = 0.5 * (smooth(0.5, 1.6, t) - smooth(2.4, 3.4, t)) + 0.05;
-    // the climber: a rise and a dip with every stair, leaning into the slope; the tired one sags
-    const sag = (1 - i) * smooth(6.6, 9, t);
-    runner.position.set(0, 0.035 * Math.abs(Math.sin(Math.PI * h)) * Math.min(1, v * 2) - 0.02 * sag, 0);
-    runner.rotation.set(0.1 * Math.min(1, v * 3) + 0.14 * sag, 0, 0.03 * Math.sin(Math.PI * h) * Math.min(1, v * 2));
+    // the climber. One foot is planted on the stair ahead and its leg straightens as the body comes up over
+    // it; the other leaves the stair behind and swings two stairs on. Left foot on the even stairs.
+    const n0 = Math.floor(h), u = h - n0, on = smooth(3, 3.5, t) * (1 - smooth(TOP - 0.6, TOP, h)), stand = (n0 + 1) % 2;
+    reach(STEP[1] * (1 - u), STEP[0] * (1 - u) - LEG, bend, stand * 2);
+    reach(STEP[1] * smooth(0.15, 1, u), STEP[0] * smooth(0, 0.55, u) + 0.06 * Math.sin(Math.PI * u) - LEG, bend, (1 - stand) * 2);
+    legs.value.set(bend[0] * on, bend[1] * on, bend[2] * on, bend[3] * on);
+    arms.value = 0.34 * on * Math.cos(Math.PI * u) * (stand ? -1 : 1);
+    const sag = (1 - i) * smooth(6.6, 9, t);                                     // the tired one stoops
+    runner.position.set(0, -0.015 * sag, 0);
+    runner.rotation.set(0.07 * on + 0.13 * sag, 0, 0.025 * on * Math.cos(Math.PI * u) * (stand ? -1 : 1));
     for (let n = 0; n < COUNT; n++) {
       const k = k0 + n, on = k <= TOP, y = on ? (k - h) * STEP[0] - STEP[0] / 2 : -50, z = (k - h) * STEP[1];
       m4.makeTranslation(0, y, z); steps.setMatrixAt(n, m4);
@@ -242,7 +275,7 @@ async function fat(ctx) {
     sparks.forEach((sp, n) => {
       const u = (t - 0.5 - n * 0.19) / 0.9;
       sp.visible = u > 0 && u < 1;
-      if (sp.visible) { const e = kit.ease.inOut(u), a = n * 2.4; sp.position.set((1 - e) * 0.9 * Math.cos(a), 1.05 + (1 - e) * (0.5 + 0.4 * Math.sin(a * 1.7)), 0.1 + (1 - e) * 0.9); sp.scale.setScalar(0.09 * (1 - 0.4 * e)); sp.material.opacity = Math.min(1, 5 * u, 3 * (1 - u)); }
+      if (sp.visible) { const e = kit.ease.inOut(u), a = n * 2.4; sp.position.set((1 - e) * 0.9 * Math.cos(a), 1.05 + (1 - e) * (0.5 + 0.4 * Math.sin(a * 1.7)), 0.1 + (1 - e) * 0.9); sp.scale.setScalar(0.15 * (1 - 0.4 * e)); sp.material.opacity = Math.min(1, 5 * u, 3 * (1 - u)); }
     });
   }
 
@@ -456,7 +489,7 @@ async function power(ctx) {
   const made = (t) => 0.1 + 0.9 * effort(t);                        // the notes: ten times the resting rate
   const shed = (t) => 0.1 + 0.45 * smooth(3, 6.4, t);               // what the skin and the breath can pass on
   const kept = running((t) => made(t) - shed(t), END), heat = (t) => clamp(kept(t) / kept(10.6));
-  const reach = (t) => 0.1 + 1.05 * smooth(2.8, 6.4, t);            // how far the heat has spread from the core
+  const reach = (t) => 0.04 + 0.78 * smooth(2.8, 6.4, t);           // how far the heat has spread from the core
   const breath = running((t) => 0.25 + 0.8 * effort(t), END), stroke = running((t) => 1.5 * effort(t), END);
 
   const skin = body.mesh['skin.skin'];
@@ -475,10 +508,10 @@ async function power(ctx) {
         float f = abs(dot(normalize(vN), normalize(vV)));
         float T = 0.2 + 0.27 * (1.0 - vAo) + 0.17 * f * f;                            // folds are warm; a surface seen edge-on reads cooler
         float d = length((vW - vec3(0.0, 1.28, 0.0)) * vec3(1.0, 0.72, 1.5));          // how far from the core
-        float front = 1.0 - smoothstep(uReach - 0.24, uReach, d);
-        T -= 0.1 * smoothstep(0.3, 0.75, d) * (1.0 - front);                           // hands and far skin run cool at rest
+        float front = 1.0 - smoothstep(uReach - 0.16, uReach, d);
+        T -= 0.1 * smoothstep(0.22, 0.5, d) * (1.0 - front);                           // hands and far skin run cool at rest
         T += uWork * front * (0.2 + 0.05 * sin(d * 46.0 - uTime * 7.0));               // hot blood pushed outward, beat by beat
-        T += uHeat * (0.2 + 0.26 * (1.0 - smoothstep(0.15, 0.95, d)));                 // and what cannot leave builds up, core first
+        T += uHeat * (0.1 + 0.3 * (1.0 - smoothstep(0.1, 0.5, d)));                    // and what cannot leave builds up, core first
         float fade = smoothstep(0.52, 0.82, vW.y);
         gl_FragColor = vec4(mix(vec3(0.024, 0.012, 0.1), iron(T), fade), 1.0);
       }`,
@@ -505,15 +538,15 @@ async function power(ctx) {
         vec3 p = position + away * (0.012 + life * 0.07) + vec3(0.02 * sin(aSeed.y * 40.0 + life * 5.0), life * (0.1 + 0.24 * aSeed.z), 0.0);
         vLife = life; vOn = step(aSeed.w, uShed);
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
-        gl_PointSize = uPx * (0.016 + 0.04 * life) / -mv.z; gl_Position = projectionMatrix * mv;
+        gl_PointSize = uPx * (0.02 + 0.05 * life) / -mv.z; gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `varying float vLife; varying float vOn;${IRON}
-      void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(1.0, 0.0, d) * sin(3.1416 * vLife) * 0.36 * vOn; gl_FragColor = vec4(iron(0.8 - 0.36 * vLife) * a, a); }`,
+      void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = (1.0 - smoothstep(0.0, 1.0, d)) * sin(3.1416 * vLife) * 0.7 * vOn; gl_FragColor = vec4(iron(0.82 - 0.34 * vLife) * a, a); }`,
   });
   const cloud = new THREE.Points(hazeGeo, haze); cloud.frustumCulled = false; body.group.add(cloud);
 
   // The camera: the body, then in close on the chest and head where the heat builds, then back out.
-  const FAR = { pos: [0.743, 1.33, 2.036], look: [0, 1.22, 0] }, NEAR = { pos: [0.4, 1.47, 1.26], look: [0, 1.37, 0.02] };
+  const FAR = { pos: [0.8, 1.3, 2.3], look: [0, 1.17, 0] }, NEAR = { pos: [0.46, 1.5, 1.44], look: [0, 1.4, 0.02] };
   const cam = ctx.cam3(camera, [{ at: 0, ...FAR }, { at: 3, ...FAR }, { at: 5.8, ...NEAR }, { at: 8.6, ...NEAR }, { at: 11, ...FAR }, { at: END, ...FAR }]);
   const over = ctx.canvas();
 
