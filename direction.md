@@ -10,6 +10,11 @@ First build, his words: "Just build the repository with the simple 3D human desi
 - Reading taken: "talk to you about it" = the site shows an explanation of the part you picked (text on screen), not spoken audio. (assumed)
 - The project itself is a brainstorm that goes "one ability area at a time, borrowing from real animals as proof that something is biologically possible". His notes so far: [docs/source-notes.md](docs/source-notes.md). The site grows as he adds topics (next options he listed: strength, durability, healing, lifespan, more brain topics).
 
+## Direction added 2026-11-30 (after he saw v1; his words)
+- On the body: "i really don't like the 3D design of the human. Is there a way to make it look much much better? I suspect just putting more effore into making it entirely custome by hand won't be enough to satisfy me." → real anatomical model, not hand-built shapes.
+- On showing the changes: "could you make very realistic and detailed visuals showing the changes this perfect human has rather than the original human (which also has visuals). Think about my polar plotter and the artifact's I had you make which showed animations, demonstrations, interactable things, etc. Every single change and whatnot should have clear visuals showing everything, not just wording. Bringing the user to different sections of the cite or something could help organize all this. Maybe clicking on the specific organ would enter you into that section and a simple back arrow brings you back."
+- Readings taken: every change in his notes gets its own visual (animated or interactive where that shows it better), with the original human shown the same way for comparison; picking an organ opens that organ's own section; one back arrow returns to the body. Wording and numbers still come only from his notes; a visual may draw the mechanism the notes name (how a bird lung flows, where an octopus retina's nerves run) as real science has it, with sources kept in `docs/visual-sources.md`. Where the notes name a change but not what it is ("Redesigned spine / knees / pelvis"), no redesign is invented: ask Tim.
+
 ## Who uses it, and where
 - Users: public site, no accounts (assumed)
 - Devices: iPhone first, laptop too (assumed, same as his other sites)

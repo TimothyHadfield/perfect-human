@@ -1,0 +1,38 @@
+The 3D model in this folder is made from BodyParts3D, the anatomical model of the human body
+published by The Database Center for Life Science (DBCLS), Japan.
+  https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html
+  Licence page: https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html
+
+The two files come from two releases, which carry different licences.
+
+human.glb
+  Source:  BodyParts3D release 4.0 (element OBJ files, PART-OF and IS-A trees).
+  Licence: Creative Commons Attribution 4.0 International (CC BY 4.0)
+           https://creativecommons.org/licenses/by/4.0/
+  Credit:  BodyParts3D, (c) The Database Center for Life Science licensed under
+           CC Attribution 4.0 International
+
+lungs.glb
+  Source:  BodyParts3D release 3.0 (the five lung lobes, which release 4.0 does not have:
+           FMA7333, FMA7337, FMA7370, FMA7371, FMA7383).
+  Licence: Creative Commons Attribution-Share Alike 2.1 Japan (CC BY-SA 2.1 JP)
+           https://creativecommons.org/licenses/by-sa/2.1/jp/
+  Credit:  BodyParts3D, Copyright (c) The Database Center for Life Science licensed by
+           CC Attribution-Share Alike 2.1 Japan
+  lungs.glb is an adapted work and stays under that same share-alike licence. It is kept as a
+  separate file so that the share-alike terms cover it alone.
+
+Changes made to the source meshes (tools/model/build-model.mjs does all of them):
+  - only some of the source parts are used; they are grouped by body part
+  - units changed from millimetres to metres, turned to stand upright facing forward
+  - every group simplified to far fewer triangles, vertices welded
+  - thigh and shin bones cut into a knee piece and the rest
+  - the groin area of the skin smoothed flat (human.glb only)
+  - a shade value per vertex worked out and stored (ambient occlusion)
+  - very low-detail copies added for tap hit-testing
+  - positions stored as 14-bit integers and the files compressed (meshopt)
+
+The cell bubble, the floor and all colours, materials and lighting are not part of these files;
+they are made by this site's own code (js/scene.js).
+
+The site shows the credit in its "?" help sheet.

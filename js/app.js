@@ -14,7 +14,7 @@ const { PARTS, TIERS, INTRO } = await import('../data/parts.js' + Q);
 const KEY = 'perfect-human:v1';
 const byId = new Map(PARTS.map((p) => [p.id, p]));
 const $ = (id) => document.getElementById(id);
-const el = { app: $('app'), list: $('list'), panel: $('panel'), scene: $('scene'), note: $('sceneNote'), help: $('help'), about: $('helpAbout'), build: $('helpBuild') };
+const el = { app: $('app'), list: $('list'), panel: $('panel'), scene: $('scene'), note: $('sceneNote'), load: $('sceneLoad'), help: $('help'), about: $('helpAbout'), build: $('helpBuild') };
 const wide = matchMedia('(min-width: 900px)');
 
 const state = {
@@ -100,6 +100,7 @@ function renderPanel() {
 
 function renderStage() {
   el.note.hidden = state.scene !== 'none';
+  if (el.load) el.load.hidden = state.scene !== 'loading';
 }
 
 function renderHelp() {
@@ -214,8 +215,15 @@ try {
   scene = null;
   el.scene.replaceChildren();
 }
-state.scene = scene && scene.ok !== false ? 'ok' : 'none';
 window.__scene = scene; // for headless tests (plan: "The page sets window.__scene = scene")
 if (state.picked) sceneCall('select', state.picked); // the pick restored from last time
 sceneCall('resize');
+// 2026-11-30: the figure is a real anatomical model now, so it is a download. Until it is on screen the
+// 3D area shows a small loading ring (state.scene stays 'loading'); the list and detail work meanwhile.
+// scene.ready resolves false when the model could not be loaded. A scene without `ready` is ready at once.
+let loaded = true;
+if (scene && scene.ok !== false && scene.ready && typeof scene.ready.then === 'function') {
+  loaded = await Promise.resolve(scene.ready).catch(() => false);
+}
+state.scene = scene && scene.ok !== false && loaded !== false ? 'ok' : 'none';
 renderStage();
