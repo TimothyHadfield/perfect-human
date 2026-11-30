@@ -1,7 +1,7 @@
 # The Perfect Human — progress (handoff for Claude)
 
 ## START HERE
-_Last updated 2026-11-30 (real body model live, 94c87ae). For Claude only; Tim doesn't read this. Catch-up authorizes nothing: only "Authorized next steps" below is approved work._
+_Last updated 2026-11-30 ~05:15 (real body model + sections frame + Eyes + Lungs live, 0704f1e; phase 2 running). For Claude only; Tim doesn't read this. Catch-up authorizes nothing: only "Authorized next steps" below is approved work._
 1. Read this file (it's short on purpose).
 2. Read `direction.md` (it overrules everything; note the 2026-11-30 block).
 3. Skim the last 3 entries of `chat.md`. Older history: `docs/archive/`.
@@ -15,20 +15,28 @@ Turn the site from "pick a part, read text" into **a section per body part full 
 | Repo + Pages | live | `TimothyHadfield/perfect-human`, public, Pages from `main` |
 | **Real body model** (`js/scene.js`, `assets/model/`) | **live 2026-11-30, 94c87ae** (commit 9fc1fce) | BodyParts3D: glass skin, ivory skeleton, organs; 13 tappable parts, picked part turns the accent colour and the camera eases to it; "Every cell" is a hand-built bubble beside the body. `human.glb` + `lungs.glb` = 1.35 MB, loaders in `vendor/` (GLTFLoader, meshopt decoder, 171 KB). 323k triangles (up to 451k drawn per frame because see-through pieces draw twice). Rebuild steps + part mapping: [docs/model-plan.md](docs/model-plan.md), pipeline in `tools/model/` |
 | Page + content (`index.html`, `js/app.js`, `data/parts.js`, `css/style.css`) | live | phone: 3D on top, 13 names in two columns or the picked part's text panel with a back arrow; laptop ≥900 px: list left, 3D middle, detail right; `?` sheet with credit line + build stamp; wordless loading ring; "3D view isn't available" fallback |
-| **Sections with visuals** (frame + kit + Eyes + Lungs) | **RUNNING** on branch `sections` | see Authorized next steps |
+| **Sections with visuals: frame + kit + Eyes + Lungs** | **live 2026-11-30, 0704f1e** | A pick (3D tap or list) eases the camera to the organ, then the section zoom-fades in at `#/<part>` (deep links like `#/eyes/night` and reload work); back arrow, browser Back and Escape return to the body with nothing picked. Phone: title (Tim's line), the visual, Original/Perfect switch, one control row, caption + "Borrowed from", dots + arrows. Laptop: the part's changes listed at the left, both sides side by side. Eyes = 8 changes + the mantis shrimp trade-off; Lungs = one-way flow. Contract: [docs/sections-plan.md](docs/sections-plan.md); sources and "values used but not shown": [docs/visual-sources.md](docs/visual-sources.md). Parts without a section keep the text panel |
+| **Sections phase 2** (brain / senses / ears+throat+gut / limbs+skin+cells) | **RUNNING**, four builders | see Authorized next steps |
 | Prior-art notes (`docs/research.md`) | written | nothing equivalent exists; closest: Meet Graham, Alice Roberts' Perfect Body |
 
 ## Authorized next steps
 - 2026-11-30 · Tim: "could you make very realistic and detailed visuals showing the changes this perfect human has rather than the original human (which also has visuals)… Every single change and whatnot should have clear visuals showing everything, not just wording… clicking on the specific organ would enter you into that section and a simple back arrow brings you back." (full words in direction.md)
-  - **Phase 1 RUNNING:** one builder, worktree `Temp/claude/wt/perfect-human-sections`, branch `sections` (from 2b3f72f; told to `git merge main` before its final commit), brief in the manager's session scratchpad (`ph-sections-brief.md`): the section frame (hash routes `#/<id>`, one change per screen, Original | Perfect switch), shared kit `js/kit.js`, the contract `docs/sections-plan.md`, and two finished sections as the quality bar: **Eyes** (8 changes) and **Lungs**. It commits on its branch and does not push.
-  - Manager then: merge `sections` into main (shared files index.html / js/app.js / css/style.css: keep both sides), run all tests, look at screenshots of the real page at 393 + laptop, bump `version.json`, push, live-check, tell Tim to look at Eyes and Lungs.
-  - **Phase 2** (after phase 1 is merged and memory allows, ≤5 builders): four builders × three parts following `docs/sections-plan.md`: brain, senses, ears / throat, gut, cells / limbs, skin + trade-off visuals / spine, pelvis, knees. **Spine, pelvis and knees wait for Tim's description**: his notes say only "Redesigned …" and nobody invents the redesign.
+  - Phase 1 (frame, kit, contract, Eyes, Lungs): done, live 0704f1e.
+  - **Phase 2 RUNNING (launched 2026-11-30 ~05:10):** four builders, each in its own worktree under `Temp/claude/wt/`, branch from main 0704f1e, brief in the manager's session scratchpad (`ph-phase2-brief.md`); they commit on their branches and do NOT push or merge:
+    - `perfect-human-brain`, branch `sec-brain`: brain (6 changes + 5 trade-offs)
+    - `perfect-human-senses`, branch `sec-senses`: senses (7 + 3)
+    - `perfect-human-etg`, branch `sec-etg`: ears, throat, gut
+    - `perfect-human-lsc`, branch `sec-lsc`: limbs, skin, cells
+  - Manager, as each reports: look at its screenshots (scratchpad `section-shots/<part>/`), merge its branch into main from this folder (expect one-line conflicts in `sections/index.js`, `tests/data.test.mjs`, `docs/visual-sources.md`, `docs/sections-plan.md`: keep both), run `node tests/data.test.mjs` + `node tests/sections-ui.mjs` for the merged parts + `node tests/ui-flow.mjs`, bump `version.json`, push, live-check, look at the live section at 393 + laptop, `git worktree remove`, tell Tim with its choices and questions. If a builder died: check its worktree's `git log`/status and re-brief only the unfinished parts.
+  - **Spine, pelvis and knees wait for Tim's description**: his notes say only "Redesigned …" and nobody invents the redesign.
+  - Phase-1 leftovers worth a pass after phase 2: four Eyes trade-off lines are captions only; the lens eye is small in the laptop side-by-side view; Lungs on a laptop has a nearly empty left column; shader demos redraw every frame even when static; helpers that phase-2 builders had to keep inside their own section files should move into `js/kit.js`.
 - (2026-11-30 · real body model → done, live. 2026-11-29 · v1 → done.)
 
 ## Open for Tim (told to him 2026-11-30; no answer yet)
 - **What the spine, knees and pelvis redesigns are** (needed before those sections can show anything).
 - **Body model weight:** cut detail by about a quarter (softer brain and bone) for slow phones, or keep it? Kept; decide after he tries it on his iPhone.
 - Body look choices he didn't specify: glass skin, ivory bones, muted pink/brown organs; heart and liver shown but not selectable; hand and foot bones count as Arms and legs, sacrum with Pelvis, airways with Lungs; knees = kneecaps + bone ends; Extra senses = the nose; the skin's groin smoothed flat (the source body is a nude man); skull, ribs and eyes fade when they hide the picked part; the cell is a hand-built bubble; credit wording and place.
+- Section choices he didn't specify: full-screen section with a zoom-fade; side by side on wide screens; the chosen side is kept between changes; leaving returns with nothing picked; dots instead of a counter; the words "Original" / "Perfect", "Trade-off", "Borrowed from" and every control label; the UV flower pattern is drawn in false colour, not a UV photo. Researched values that drive visuals but are not printed are listed in `docs/visual-sources.md` for him to approve.
 - Wording not straight from his notes: all 13 one-line summaries; three "today" lines inferred from the fixes ("The retina has a blind spot.", "Reading glasses with age.", "Airway and food pipe are not separate.").
 - Parked idea: a switch that changes the figure's look between today's human and the perfect one.
 
@@ -68,5 +76,6 @@ Turn the site from "pick a part, read text" into **a section per body part full 
 - `js/scene.js` · the 3D body (`dev/scene-test.html` is its own test page); `assets/model/` · the GLB files + licence; `tools/model/` · the conversion pipeline
 - `data/parts.js` · all content
 - `vendor/` · three.js 0.170.0 + GLTFLoader, meshopt decoder, BufferGeometryUtils, RoomEnvironment
-- Tests (Playwright from `~/.claude/tools/node_modules`): `node tests/data.test.mjs` (7) · `node tests/ui-flow.mjs` (20 scenarios, WebKit + Chromium, 393×659 and 1440×900, stub scene) · `node tests/scene-ui.mjs` (114 checks per engine, real WebGL; `--mutate` runs seven deliberately broken copies)
+- `js/sections.js` + `css/sections.css` · the section frame; `js/kit.js` · shared drawing/controls kit; `sections/index.js` + `sections/<part>.js` · one lazy-loaded module per part; `assets/sections/` · photos
+- Tests (Playwright from `~/.claude/tools/node_modules`): `node tests/sections-ui.mjs` (726 checks: every demo mounts, switches sides to a different picture, resizes, stops; WebKit 393×659 + Chromium 1440×900; `ONLY=demos,stills SHOTS=<folder> node tests/sections-ui.mjs webkit <part>` while building) · `node tests/data.test.mjs` (16 now, includes section strings and the list of still-open parts) · `node tests/ui-flow.mjs` (20 scenarios, WebKit + Chromium, 393×659 and 1440×900, stub scene) · `node tests/scene-ui.mjs` (114 checks per engine, real WebGL; `--mutate` runs seven deliberately broken copies)
 - Live: https://timothyhadfield.github.io/perfect-human/ · hosting: GitHub Pages
