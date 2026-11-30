@@ -21,7 +21,7 @@ const moth = (t) => [1.0 + 0.5 * Math.sin(t * 0.9), 1.6 + 0.18 * Math.sin(t * 1.
 const THINGS = [[-0.9, -3.3, 0.5, 0], [1.6, -3, 0.8, 0], [-2.6, -2.5, 1, 0], [-2.6, -5, 1, 0], [-2.6, -7.5, 0.9, 0], [-2.6, -10, 0.8, 0],
   [-1.2, -9.6, 0.8, 0], [2.3, -6, 1, 0], [0, -12, 1.8, 0], [0.2, -7, 0.6, 1]];
 // The story: stand and click, walk on clicking, meet a wire fence across the way.
-const CLICKS = [0.3, 3.2, 5, 6.9, 8.6, 10.6, 12.2];       // story seconds
+const CLICKS = [0.1, 3.2, 5, 6.9, 8.6, 10.6, 12.2];       // story seconds
 const STRIDE = 1.1;                                       // walking speed, metres a second
 const FENCE = 6.72;                                       // metres walked when the body meets the wires at z = -7
 const gait = (x) => (x < 0 ? 0 : x < 0.8 ? x * x / 1.6 : x - 0.4);
@@ -192,10 +192,10 @@ void main() {
 
 function echo(ctx) {
   const kit = ctx.kit, { clamp, smooth } = kit;
-  const st = M.story(ctx, [{ label: 'Click', s: 3 }, { label: 'Walk', s: 4 }, { label: 'Fence', s: 3, turn: true }, { label: 'Stopped', s: 3.4 }], { hold: 1, still: 9.9 });
+  const st = ctx.story([{ label: 'Click', s: 3 }, { label: 'Walk', s: 4 }, { label: 'Fence', s: 3, turn: true }, { label: 'Stopped', s: 3.4 }], { hold: 1, still: 9.9 });
   const sh = ctx.shader({ frag: ECHO_FRAG, uniforms: { uYaw: [0, 0], uZ: [0, 0], uBob: [0, 0, 0, 0], uFelt: [0, 0], uA: 99, uB: 99, uMoth: [0, 0, 0] }, maxDpr: 1.25 });
   const over = ctx.canvas();
-  let turn = 0, sound = true, moved = 0, from = null, audio = null, tap = -1;
+  let turn = 0, from = null, audio = null, tap = -1;
 
   // Where each listener is at story second t: metres walked, and how fast (0..1).
   // The Original walks on into the wires. The Perfect hears them, slows and stops short.
@@ -215,7 +215,7 @@ function echo(ctx) {
     return [t - a, t - b];
   };
 
-  // Sound: made only when the visitor clicks, and switched off by the "Sound" switch.
+  // Sound: made only when the visitor presses the button.
   function makeAudio() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
@@ -262,18 +262,12 @@ function echo(ctx) {
     } catch { /* no sound on this device: the picture still works */ }
   }
   // The experiment: click when you choose, and hear and see what comes back.
-  const press = (perfect) => { tap = st.t; if (sound) ping(perfect); ctx.invalidate(); };
-  ctx.toggle({ label: 'Sound', value: true, onChange: (on) => { sound = on; if (audio) audio.out.gain.value = on ? 0.9 : 0; } });
-  if (ctx.action) ctx.action({ label: 'Click', onPress: () => press(ctx.mix > 0.5) });
+  // With both sides on screen the sound is the Perfect's chirp; the picture answers on both.
+  ctx.action({ label: 'Click', onPress: () => { tap = st.t; ping(ctx.split || ctx.mix > 0.5); } });
   ctx.drag(ctx.stage, {
-    start: (p) => { from = { x: p.x, turn }; moved = 0; },
-    move: (p) => { moved = Math.max(moved, Math.abs(p.x - from.x)); turn = clamp(from.turn - (p.x - from.x) * 0.005, -0.95, 0.95); ctx.invalidate(); },
+    start: (p) => { from = { x: p.x, turn }; },
+    move: (p) => { turn = clamp(from.turn - (p.x - from.x) * 0.005, -0.95, 0.95); ctx.invalidate(); },
     end: () => {},
-  });
-  ctx.on(ctx.stage, 'click', (e) => {
-    if (moved > 7) { moved = 0; return; }
-    const r = ctx.stage.getBoundingClientRect();
-    press(ctx.split ? e.clientX - r.left > r.width / 2 : ctx.mix > 0.5);
   });
 
   // What the two ears get: one wavering line each. Everything in the picture has to be worked out from these.
@@ -307,7 +301,6 @@ function echo(ctx) {
 
   let pace = 0, frame = 0, seed = 0;
   ctx.loop((now, dt) => {
-    st.tick(dt);
     const t = st.t;
     if (st.seed !== seed || t < tap) { seed = st.seed; tap = -1; }
     const [a, b] = lastClicks(t), o = head(t, false), p = head(t, true);
@@ -351,14 +344,14 @@ vec3 earPoint(float r, float th) {
 
 async function radiator(ctx) {
   const kit = ctx.kit, { clamp, lerp, smooth, TAU } = kit;
+  const st = ctx.story([{ label: 'Run', s: 3 }, { label: 'Heat', s: 3.2 }, { label: 'Limit', s: 3.4, turn: true }, { label: 'Pace', s: 3.4 }], { hold: 0.5, still: 10.4 });
   const s3 = await ctx.three({ fov: 24 });
   if (!s3) return null;
   const { THREE, scene, camera, renderer } = s3;
   const body = await M.loadBody(ctx, THREE, ['skin.skin', 'ears.ear']);
   if (!body) { if (!ctx.dead) ctx.stage.dataset.nogl = '1'; return null; }
   renderer.setClearColor(0x06031a, 1);
-  const st = M.story(ctx, [{ label: 'Run', s: 3 }, { label: 'Heat', s: 3.2 }, { label: 'Limit', s: 3.4, turn: true }, { label: 'Pace', s: 3.4 }], { hold: 0.8, still: 10.4 });
-  const END = 14.5;
+  const END = st.total + 0.5;
 
   // The story, as plain functions of its clock. Both run at the same pace until the heat decides.
   const sum = (fn) => {                                   // a running total of fn, looked up by time
@@ -484,54 +477,52 @@ async function radiator(ctx) {
   const streaks = new THREE.LineSegments(wind, windMat); streaks.frustumCulled = false; scene.add(streaks);
 
   // The camera: the runner, then in close where the heat leaves (or cannot), then back out.
-  const FAR = { pos: [0.86, 1.56, 1.9], look: [0, 1.46, 0] };
-  const NEAR = [{ pos: [0.5, 1.63, 1.12], look: [0.01, 1.59, 0.02] }, { pos: [0.93, 1.65, 0.8], look: [0.14, 1.6, -0.015] }];
-  const keys = NEAR.map((near) => [{ at: 0, ...FAR }, { at: 3, ...FAR }, { at: 5.8, ...near }, { at: 8.6, ...near }, { at: 10.8, ...FAR }, { at: END, ...FAR }]);
-  const blend = keys[0].map((k) => ({ at: k.at, pos: [0, 0, 0], look: [0, 0, 0] }));
-  const cam = M.flyCam(ctx, camera);
+  const FAR = { pos: [0.69, 1.54, 1.52], look: [0, 1.46, 0] };
+  const NEAR = [{ pos: [0.43, 1.62, 0.96], look: [0.01, 1.59, 0.02] }, { pos: [0.925, 1.65, 0.86], look: [0.09, 1.6, 0] }];
+  const cams = NEAR.map((near) => ctx.cam3(camera, [{ at: 0, ...FAR }, { at: 3, ...FAR }, { at: 5.8, ...near }, { at: 8.6, ...near }, { at: 10.8, ...FAR }, { at: END, ...FAR }]));
   const over = ctx.canvas();
 
-  function bar(g, x, y, w, text, fs, value, fill) {
-    label(g, kit, text, x, y - 15, { size: fs, color: '#c9d1e0' });
-    g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.stroke();
-    g.strokeStyle = fill; g.lineWidth = 6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w * (fill === '#e8ecf4' ? Math.max(0.02, value) : 1), y); g.stroke();
-    if (fill !== '#e8ecf4') { g.fillStyle = '#fff'; g.strokeStyle = 'rgba(6,8,12,.9)'; g.lineWidth = 2; g.beginPath(); g.arc(x + w * value, y, 7, 0, TAU); g.fill(); g.stroke(); }
-  }
-
-  function draw(mix, i, aspect) {
-    const t = st.t, m = ctx.split ? i : mix;
-    const h = lerp(heat[0](t), heat[1](t), m), v = lerp(pace[0](t), pace[1](t), m), dist = lerp(run[0](t), run[1](t), m);
-    for (let k = 0; k < blend.length; k++) for (let c = 0; c < 3; c++) { blend[k].pos[c] = lerp(keys[0][k].pos[c], keys[1][k].pos[c], m); blend[k].look[c] = lerp(keys[0][k].look[c], keys[1][k].look[c], m); }
-    cam.place(blend, t, aspect);
+  function draw(i, aspect) {
+    const t = st.t, h = heat[i](t), v = pace[i](t), dist = run[i](t);
+    cams[i].apply(t, aspect);
     // running: the bust rises on every step, the shoulders swing, and a spent runner droops
-    const step = dist * 2.8 * Math.PI, droop = (1 - m) * smooth(8.8, 11.4, t);
+    const step = dist * 2.8 * Math.PI, droop = (1 - i) * smooth(8.8, 11.4, t);
     runner.position.set(0.006 * Math.sin(step) * v, 0.016 * Math.abs(Math.sin(step)) * v - 0.02 * droop, 0);
     runner.rotation.set(0.05 + 0.16 * droop, 0.06 * Math.sin(step) * v, 0.012 * Math.sin(step) * v);
     headMat.uniforms.uHeat.value = h;
     windMat.uniforms.uRun.value = dist; windMat.uniforms.uPace.value = v;
     const f = flow(t), phase = flap(t);
     for (const e of ears) {
-      e.mesh.visible = e.pts.visible = mix > 0.02 || (ctx.split && i === 1);
-      for (const u of [e.mat, e.air]) { u.uniforms.uGrow.value = ctx.split ? i : mix; u.uniforms.uPhase.value = phase; u.uniforms.uFlow.value = f; u.uniforms.uTime.value = t; }
+      e.mesh.visible = e.pts.visible = i === 1;
+      for (const u of [e.mat, e.air]) { u.uniforms.uGrow.value = 1; u.uniforms.uPhase.value = phase; u.uniforms.uFlow.value = f; u.uniforms.uTime.value = t; }
       e.mat.uniforms.uHeat.value = h;
       e.air.uniforms.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
     }
-    // the two gauges
-    const g = over.g, x0 = ctx.split ? i * over.w / 2 : 0, w = ctx.split ? over.w / 2 : over.w, hh = over.h, big = w > 520, fs = big ? 13.5 : 11.5;
-    const gap = 14, bw = (w - 32 - gap) / 2, by = hh - (big ? 24 : 17);
-    const shade = g.createLinearGradient(0, by - 60, 0, by - 20);
-    shade.addColorStop(0, 'rgba(6,3,26,0)'); shade.addColorStop(1, 'rgba(6,3,26,.7)');
-    g.fillStyle = shade; g.fillRect(x0, by - 60, w, hh - by + 60);
-    const gr = g.createLinearGradient(x0 + 16, 0, x0 + 16 + bw, 0);
-    IRON_STOPS.forEach((c, k) => { if (k) gr.addColorStop((k - 1) / (IRON_STOPS.length - 2), c); });
-    bar(g, x0 + 16, by, bw, 'Body heat', fs, clamp(0.2 + 0.78 * h), gr);
-    bar(g, x0 + 16 + bw + gap, by, bw, 'Pace', fs, v, '#e8ecf4');
   }
 
-  ctx.loop((now, dt) => {
-    st.tick(dt);
-    over.g.setTransform(over.dpr, 0, 0, over.dpr, 0, 0); over.g.clearRect(0, 0, over.w, over.h);
-    M.renderSides(ctx, s3, draw);
+  // the two gauges under each runner
+  function bar(g, x, y, w, text, fs, value, fill) {
+    label(g, kit, text, x, y - 15, { size: fs, color: '#c9d1e0' });
+    g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.stroke();
+    g.strokeStyle = fill || '#e8ecf4'; g.lineWidth = 6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w * (fill ? 1 : Math.max(0.02, value)), y); g.stroke();
+    if (fill) { g.fillStyle = '#fff'; g.strokeStyle = 'rgba(6,8,12,.9)'; g.lineWidth = 2; g.beginPath(); g.arc(x + w * value, y, 7, 0, TAU); g.fill(); g.stroke(); }
+  }
+  function gauges(g, x0, w, m) {
+    const t = st.t, big = w > 520, fs = big ? 13.5 : 11.5, gap = 14, bw = (w - 32 - gap) / 2, by = over.h - (big ? 24 : 17);
+    const shade = g.createLinearGradient(0, by - 60, 0, by - 20);
+    shade.addColorStop(0, 'rgba(6,3,26,0)'); shade.addColorStop(1, 'rgba(6,3,26,.7)');
+    g.fillStyle = shade; g.fillRect(x0, by - 60, w, over.h - by + 60);
+    const gr = g.createLinearGradient(x0 + 16, 0, x0 + 16 + bw, 0);
+    IRON_STOPS.forEach((c, k) => { if (k) gr.addColorStop((k - 1) / (IRON_STOPS.length - 2), c); });
+    bar(g, x0 + 16, by, bw, 'Body heat', fs, clamp(0.2 + 0.78 * lerp(heat[0](t), heat[1](t), m)), gr);
+    bar(g, x0 + 16 + bw + gap, by, bw, 'Pace', fs, lerp(pace[0](t), pace[1](t), m), null);
+  }
+
+  ctx.loop(() => {
+    const g = over.g;
+    g.setTransform(over.dpr, 0, 0, over.dpr, 0, 0); g.clearRect(0, 0, over.w, over.h);
+    s3.sides(draw);
+    if (ctx.split) { gauges(g, 0, over.w / 2, 0); gauges(g, over.w / 2, over.w / 2, 1); } else gauges(g, 0, over.w, ctx.mix);
   });
   return null;
 }
@@ -542,8 +533,8 @@ export const demos = [
     id: 'echo', title: 'Echolocation, like bats and dolphins.',
     caption: { original: 'Blind humans already echolocate by clicking.', perfect: 'Bottleneck: brain processing.' },
     borrowed: ['Bats and dolphins'],
-    help: 'Tap to click and hear the echoes. Drag to turn your head.',
-    labels: ['Click', 'Walk', 'Fence', 'Stopped', 'Sound', 'Left ear', 'Right ear'],
+    help: 'Press Click to send one more and hear the echoes. Drag to turn your head.',
+    labels: ['Click', 'Walk', 'Fence', 'Stopped', 'Left ear', 'Right ear'],
     mount: echo,
   },
   {

@@ -176,63 +176,6 @@ export function renderSides(ctx, s3, draw) {
   renderer.setScissorTest(false);
 }
 
-// The story clock of a screen (docs/story-plan.md). Uses the kit's ctx.story when the kit has it; until
-// then this stand-in keeps the same time line (no beat bar). Everything drawn is a function of st.t.
-//   const st = story(ctx, [{ label: name, s: 3 }, { label: name, s: 3, turn: true }], { hold: 1.2, still: 4 });
-//   in the loop: st.tick(dt)   (does nothing once the kit runs the clock)
-export function story(ctx, beats, { hold = 1.2, still = 0 } = {}) {
-  if (ctx.story) { const st = ctx.story(beats, { hold, still }); st.tick = () => {}; return st; }
-  const { clamp, smooth } = ctx.kit, starts = [];
-  let total = 0, wait = 0;
-  for (const b of beats) { starts.push(total); total += b.s; }
-  const st = {
-    t: ctx.reducedMotion ? still : 0, beat: 0, k: 0, seed: 0, total, playing: true,
-    at: (i) => smooth(starts[i], starts[i] + beats[i].s, st.t),
-    span: (a, b) => smooth(a, b, st.t),
-    seek(i) { st.t = starts[i]; }, pause() { st.playing = false; }, play() { st.playing = true; }, hold(s) { wait = s; },
-    tick(dt) {
-      if (typeof globalThis.__storyAt === 'number') st.t = globalThis.__storyAt;      // film strips: the time is pinned from outside
-      else if (wait > 0) wait -= dt;
-      else if (st.playing && dt > 0) { st.t += dt; if (st.t > total + hold) { st.t = 0; st.seed++; } }
-      const t = clamp(st.t, 0, total - 1e-4);
-      let i = beats.length - 1;
-      while (i > 0 && t < starts[i]) i--;
-      st.beat = i; st.k = (t - starts[i]) / beats[i].s;
-    },
-  };
-  st.tick(0);
-  return st;
-}
-
-// A camera that flies along keyframes in story time: keys = [{ at, pos: [x, y, z], look: [x, y, z] }].
-// Moves are eased, never cut. Dragging the picture turns the view around what is looked at.
-export function flyCam(ctx, camera) {
-  const { clamp, smooth, lerp } = ctx.kit, off = { yaw: 0, pitch: 0, held: false };
-  let from = null;
-  ctx.drag(ctx.stage, {
-    start: (p) => { from = { x: p.x, y: p.y, yaw: off.yaw, pitch: off.pitch }; off.held = true; },
-    move: (p) => { off.yaw = clamp(from.yaw - (p.x - from.x) * 0.008, -1.4, 1.4); off.pitch = clamp(from.pitch + (p.y - from.y) * 0.006, -0.5, 0.5); ctx.invalidate(); },
-    end: () => { off.held = false; },
-  });
-  return {
-    off,
-    place(keys, t, aspect, sway = 0) {
-      let i = 0;
-      while (i < keys.length - 2 && t >= keys[i + 1].at) i++;
-      const a = keys[i], b = keys[Math.min(i + 1, keys.length - 1)], u = b.at > a.at ? smooth(a.at, b.at, t) : 0;
-      const lx = lerp(a.look[0], b.look[0], u), ly = lerp(a.look[1], b.look[1], u), lz = lerp(a.look[2], b.look[2], u);
-      let dx = lerp(a.pos[0], b.pos[0], u) - lx, dy = lerp(a.pos[1], b.pos[1], u) - ly, dz = lerp(a.pos[2], b.pos[2], u) - lz;
-      const far = Math.max(1, 0.72 / aspect);                                  // a narrow view stands further back
-      const d = Math.hypot(dx, dy, dz) * far, yaw = Math.atan2(dx, dz) + off.yaw + sway, pitch = clamp(Math.asin(dy / (d / far)) + off.pitch, -1.3, 1.3);
-      camera.aspect = aspect;
-      camera.position.set(lx + d * Math.sin(yaw) * Math.cos(pitch), ly + d * Math.sin(pitch), lz + d * Math.cos(yaw) * Math.cos(pitch));
-      camera.lookAt(lx, ly, lz);
-      camera.updateProjectionMatrix();
-      camera.updateMatrixWorld();
-    },
-  };
-}
-
 // Where a point of the 3D scene is on the stage, in CSS px (for a label drawn on a 2D canvas over it).
 // Call it right after draw() has placed the camera for that side. x0/w = that side's box.
 export function project(THREE, camera, p, x0, w, h, out = [0, 0]) {
