@@ -245,8 +245,13 @@ async function ways(browser, size) {
 
       // next / jump: one change per screen, and the browser's history does not grow
       const wrap0 = await boxOf(page, '.sec-stage-wrap'), len1 = await page.evaluate(() => history.length);
-      await page.click('[data-sec="next"]');
+      // the old picture stays a moment and melts into the new one, then its copy is gone
+      const melt = await page.evaluate(() => { document.querySelector('[data-sec="next"]').click(); const g = document.querySelector('#section .sec-ghost'); if (!g) return null; const d = g.getContext('2d').getImageData(0, 0, g.width, g.height).data; let n = 0; for (let i = 0; i < d.length; i += 4000) if (d[i] + d[i + 1] + d[i + 2] > 60) n++; return n; });
+      ok(melt !== null, 'next: the old picture is dropped at once instead of melting into the new one');
+      ok(melt === null || melt > 5, 'next: the melting copy of the old picture is blank');
+      if (process.env.SHOTS) { await page.waitForTimeout(160); await page.screenshot({ path: path.join(SHOTS, 'frame-melt-' + size.name + '.png') }); }
       await waitDemo(page, M.id, M.demos[1].id);
+      await page.waitForFunction(() => !document.querySelector('#section .sec-ghost'), null, { timeout: 3000 }).catch(() => ok(false, 'next: the copy of the old picture is never removed'));
       ok(await hash(page) === `#/${M.id}/${M.demos[1].id}`, 'next: the address does not name the change: ' + await hash(page));
       ok(norm(await page.textContent('#section .sec-title')) === norm(M.demos[1].title), 'next: the title did not change');
       if (d0.sides && M.demos[1].sides) ok(await boxOf(page, '.sec-stage-wrap') === wrap0, 'next: the visual changed size or place');
@@ -404,10 +409,12 @@ async function demos(browser, size) {
               small: [...ctl.querySelectorAll('button, input')].filter((e) => { if (!e.getClientRects().length) return false; const k = r(e), a = getComputedStyle(e, '::after'); const grow = a.content !== 'none' && a.position === 'absolute' ? -2 * parseFloat(a.top) || 0 : 0; return k.height + grow < 43.5; }).length,
               titleCut: title.scrollHeight > title.clientHeight + 1 || title.scrollWidth > title.clientWidth + 1,
               capCut: cap.scrollHeight > cap.clientHeight + 1 || from.scrollWidth > from.clientWidth + 1,
+              list: shown(q('.sec-list')),
               text: q('.sec-title').parentElement.innerText, kicker: !q('.sec-kicker').hidden, helpBtn: !q('.sec-help').hidden,
               switchOn: shown(q('.sec-switch .k-seg')), halves: shown(q('.sec-halves')), halfNames: [...document.querySelectorAll('#section .sec-half b')].map((x) => x.textContent),
             };
           });
+          if (!size.phone && b.demos.length < 3) ok(!lay.list && lay.stage[0] > lay.vw * 0.9, `${at}: a part with one or two changes gives up width to an almost empty list`);
           ok(lay.canvases.length >= 1 && lay.canvases.every(Boolean), `${at}: no canvas, or a canvas does not fill the stage`);
           if (size.phone) ok(lay.stage[1] >= 0.5 * lay.vh && lay.stage[0] === lay.vw, `${at}: the visual is not the biggest thing on the phone (${lay.stage.join('x')} of ${lay.vw}x${lay.vh})`);
           else ok(lay.stage[0] * lay.stage[1] >= 0.5 * lay.vw * lay.vh, `${at}: the visual takes under half the laptop screen (${lay.stage.join('x')})`);

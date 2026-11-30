@@ -132,6 +132,8 @@ if (typeof document !== 'undefined') {
     if (document.hidden) { cancelAnimationFrame(raf); raf = 0; last = 0; } else kick();
   });
 }
+// Draws one frame right now, without moving time on (the frame copies the picture before it swaps screens).
+export const drawNow = () => { for (const l of [...loops]) if (!l.paused) try { l.fn(l.time, 0); } catch { /* a failed visual has nothing to copy */ } };
 // For the tests: what is still alive. After a section closes every count must be 0.
 export const stats = () => ({ loops: loops.size, running: !!raf, ...live });
 

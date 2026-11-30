@@ -18,7 +18,7 @@ const { SECTIONS } = await import('../sections/index.js' + Q);
 const SIDES = ['original', 'perfect'];
 const SIDE_NAMES = ['Original', 'Perfect'];
 const ENTER_MS = 500;     // the camera eases to the organ first (js/scene.js takes about 0.6 s), then the section comes in
-const LEAVE_MS = 240;
+const LEAVE_MS = 340;
 const ICON = {
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
   next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
@@ -123,6 +123,19 @@ export function createSections(opts) {
     try { if (handle && handle.destroy) handle.destroy(); } catch (e) { console.error(e); }
     if (scope) scope.dispose();
     if (el) { el.stage.replaceChildren(); el.controls.replaceChildren(); delete el.stage.dataset.nogl; }
+  }
+
+  // The outgoing picture stays for a moment as a copy that fades and drifts off, so one screen melts into the next.
+  function keepPicture(dir) {
+    if (reduced.matches || !st.scope || !st.ready) return;
+    const w = el.stage.clientWidth, h = el.stage.clientHeight, list = [...el.stage.querySelectorAll('canvas')];
+    if (!list.length || w < 1) return;
+    for (const old of el.wrap.querySelectorAll('.sec-ghost')) old.remove();
+    const c = document.createElement('canvas');
+    c.className = 'sec-ghost'; c.width = w; c.height = h; c.style.setProperty('--dir', dir);
+    try { kit.drawNow(); const g = c.getContext('2d'); for (const k of list) g.drawImage(k, 0, 0, w, h); } catch { return; }
+    c.addEventListener('animationend', () => { c.width = c.height = 0; c.remove(); });
+    el.wrap.insertBefore(c, el.halves);
   }
 
   const capOf = (demo, side) => (typeof demo.caption === 'string' ? demo.caption : (demo.caption && demo.caption[side]) || '');
@@ -233,6 +246,7 @@ export function createSections(opts) {
   // browser's Back always leaves the section in one step ("a simple back arrow brings you back").
   function go(i) {
     if (!st.demos || i < 0 || i >= st.demos.length || i === st.i) return;
+    keepPicture(i > st.i ? 1 : -1);
     mount(i);
     history.replaceState(history.state, '', '#/' + st.part + (i ? '/' + st.demos[i].id : ''));
   }
@@ -281,6 +295,7 @@ export function createSections(opts) {
     }
     st.demos = demos;
     root.classList.remove('loading');
+    root.classList.toggle('few', demos.length < 3);          // one or two changes: no column for a list that would be mostly empty
     root.classList.toggle('single', demos.length === 1);     // one change: nothing to move between
     paintNav();
     const k = demoId ? demos.findIndex((d) => d.id === demoId) : 0;

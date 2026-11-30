@@ -14,11 +14,19 @@
   grid-template-rows: var(--head) 44px minmax(0, 1fr) 48px 56px 52px calc(44px + var(--safe-b));
   grid-template-areas: "top" "title" "stage" "switch" "controls" "caption" "nav";
   background: var(--bg); color: var(--text);
-  opacity: 0; transform: scale(.955); transform-origin: 50% 36%;
-  transition: opacity .22s ease-out, transform .3s cubic-bezier(.2, .8, .2, 1);
+  opacity: 0; transform: scale(.9); transform-origin: 50% 42%;
+  transition: opacity .32s ease-in-out, transform .5s cubic-bezier(.22, .8, .24, 1);
   pointer-events: none;
 }
 .sec.in { opacity: 1; transform: none; pointer-events: auto; }
+/* coming in: the camera has just moved in on the organ, and the picture carries that move on while the rest settles around it */
+.sec .sec-stage { transform: scale(.94); transition: transform .9s cubic-bezier(.16, .8, .2, 1); }
+.sec.in .sec-stage { transform: none; }
+.sec .sec-title, .sec .sec-caption { opacity: 0; transition: opacity .35s ease-out .12s; }
+.sec.in .sec-title, .sec.in .sec-caption { opacity: 1; }
+/* moving between screens: the old picture melts into the new one */
+.sec-ghost { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; animation: sec-melt .55s cubic-bezier(.4, 0, .3, 1) both; }
+@keyframes sec-melt { to { opacity: 0; transform: translateX(calc(var(--dir) * -2.5%)) scale(1.03); } }
 
 /* ---------- top bar: the one back arrow, the part's name ---------- */
 .sec-top { grid-area: top; display: flex; align-items: center; gap: 2px; padding: 0 2px 0 4px; min-width: 0; }
@@ -37,7 +45,7 @@
 .sec-stage-wrap { grid-area: stage; position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--stage); }
 .sec-stage { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
 .k-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.sec-stage.swap > * { animation: sec-fade .24s ease-out both; }
+.sec-stage.swap > * { animation: sec-fade .45s ease-out both; }
 @keyframes sec-fade { from { opacity: 0; } to { opacity: 1; } }
 .sec-stage[data-nogl]::after {
   content: "3D view isn't available on this device";
@@ -200,6 +208,14 @@
     grid-template-rows: var(--head) 54px minmax(0, 1fr) 84px;
     grid-template-areas: "top top top top" "list title title title" "list stage stage stage" "nav switch controls caption";
   }
+  .sec.few {
+    grid-template-columns: auto minmax(280px, 520px) minmax(0, 1fr) auto;
+    grid-template-areas: "top top top top" "title title title title" "stage stage stage stage" "switch controls caption nav";
+  }
+  .sec.few .sec-list { display: none; }
+  .sec.few .sec-nav { background: none; padding: 0 16px 0 0; }
+  .sec.few .sec-dots { display: flex; }
+  .sec.few.single .sec-nav { display: none; }
   .sec-top { padding: 0 8px 0 10px; }
   .sec-part { font-size: 18px; }
   .sec-title, .sec-title.long { padding: 0 24px; font-size: 19px; line-height: 24px; max-height: 48px; white-space: nowrap; text-overflow: ellipsis; }
@@ -231,5 +247,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sec { transition: none; }
+  .sec, .sec .sec-stage, .sec .sec-title, .sec .sec-caption { transition: none; }
+  .sec-ghost { display: none; }
 }
