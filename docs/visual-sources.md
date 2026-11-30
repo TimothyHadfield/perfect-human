@@ -163,3 +163,49 @@ and skin. The arteries and nerves are tubes drawn in code along the courses the 
 | nerve | signal speed 0.1 m/s on screen (a real nerve: tens of m/s) | slow motion, so the two paths can be followed |
 | nerve | path from brain stem to voice box about 0.37 m (left, Original) and about 0.11 m (Perfect), measured on the model | the "Nerve length" bars, drawn to scale with no number |
 | nerve | artery radii 4–12.5 mm, nerve radius 2 mm (thicker than life) | visibility |
+
+---
+
+## Ears (`sections/ears.js`)
+
+No photos. The echolocation screen is a scene drawn in code (a courtyard: columns, a tree, a bench, a
+ball, a person, a wire fence, a moth). The radiator screen shows the head and shoulders of the site's
+own body model (`assets/model/human.glb`, BodyParts3D, CC BY 4.0, already credited) coloured as a heat
+camera would show it; the large ears are sheets drawn in code, rooted where the model's ears sit.
+
+### Science per demo
+
+- **echo** — Some blind people find their way by clicking the tongue and listening to the echoes; the
+  clicks are a few thousandths of a second long with most energy at 2–4 kHz, and tell them the place,
+  size and rough shape of things within a few metres (Thaler & Goodale 2016, "Echolocation in humans:
+  an overview", *WIREs Cognitive Science* 7:382–393; Thaler et al. 2017, "Mouth-clicks used by human
+  expert echolocators", *PLoS Computational Biology* 13:e1005670). Bats call far above our hearing,
+  with short falling chirps, and can avoid wires thinner than a millimetre in the dark (Griffin 1958,
+  *Listening in the Dark*); dolphins tell targets apart by fine detail of the echo (Au 1993, *The Sonar
+  of Dolphins*). All of it has to be worked out from two pressure traces, one per ear: in blind
+  expert echolocators that work is done partly in the visual part of the brain (Thaler, Arnott &
+  Goodale 2011, *PLoS ONE* 6:e20162), which is the notes' "Bottleneck: brain processing". The picture
+  is what a brain could build from the echoes, not something an ear sees: coarse shapes for the
+  Original, fine detail for the Perfect. An echo from a thing d away returns after 2d / 343 m/s.
+- **radiator** — An elephant's ears are thin, wide and full of vessels; it sends more blood through
+  them when hot and flaps them, and the ears can carry off a large part of its heat (Phillips & Heath
+  1992, "Heat exchange by the pinna of the African elephant", *Comparative Biochemistry and Physiology
+  A* 101:693–699; Wright 1984, "Why do elephants flap their ears?", *South African Journal of Zoology*
+  19:266–269). In people, hard work in the heat ends when the body's core gets too hot, whatever fuel
+  is left (González-Alonso et al. 1999, "Influence of body temperature on the development of fatigue
+  during prolonged exercise in the heat", *Journal of Applied Physiology* 86:1032–1039): the notes'
+  "the real limits are heat and throughput". The colours are a heat-camera palette (dark = cool,
+  white = hottest).
+
+### Values used but not shown
+
+| Demo | Value | Used for |
+|---|---|---|
+| echo | sound slowed about 43 times: 4 m of the scene is heard per second | so the returning echoes can be watched painting the scene |
+| echo | walking speed 1.1 m/s; the fence 7 m ahead; the Perfect stops about 0.9 m short of it | the story |
+| echo | the Original's picture reaches about 8 m and is blurred to blobs; the fence wires (3 cm thick as drawn) and the moth are missing from it | "coarse" hearing. Not a measured limit of human echolocation |
+| echo | click sound: a 2.6 kHz tick of 12 ms (Original); a chirp falling from 9 to 4 kHz (Perfect). Real bat calls are 20 kHz and up, far too high to hear, so the chirp is moved down | the sound on tap |
+| echo | seven clicks in the story, at 0.3, 3.2, 5, 6.9, 8.6, 10.6 and 12.2 s | the story |
+| radiator | ear sheet about 10–15 cm from root to rim | the notes give no size |
+| radiator | heat scale 0–1 with no unit: the Original climbs to 1, the Perfect levels off near 0.35 | the "Body heat" gauge and the colours. Not measured temperatures |
+| radiator | the Original's pace falls by four fifths from 8.4 s; 2.8 steps a second at full pace | the story, the "Pace" gauge |

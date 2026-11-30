@@ -327,16 +327,16 @@ Animals: Pit viper, Birds, Sharks and platypus, Seals, Desert ant, Cat.
 | Adding major senses means ~30–50% more cortex. | trade-off | A cortex map filling up as senses are switched on. `sides: false`. | open |
 | The brain adapts well to new inputs. | trade-off | Caption. | open |
 
-### Ears (open)
+### Ears (built, `sections/ears.js`)
 
 "Today" line: "Blind humans already echolocate by clicking." Animals: Bats and dolphins, Elephant.
 
 | Line | Kind | Visual idea | Status |
 |---|---|---|---|
-| Echolocation, like bats and dolphins. | change | A dark room from above: tap to click, a ring of sound spreads, echoes come back and paint the objects in. | open |
-| Elephant-ear radiators for heat. | change | A heat picture of a head under effort: blood through a wide thin ear sheds heat; the ear can be flapped. | open |
-| Bottleneck: brain processing. | trade-off | Caption of the echolocation screen. | open |
-| Why radiators: the real limits are heat and throughput. | trade-off | Caption of the radiator screen. | open |
+| Echolocation, like bats and dolphins. | change | Story, seen through the listener's own head in a dark courtyard: a click, the echoes paint the place in as they return, a walk, a wire fence across the way. The Original hears only coarse shapes and walks into it; the Perfect hears the wires and stops short. One experiment: tap to click. | built (`echo`) |
+| Elephant-ear radiators for heat. | change | Story, the real head and shoulders as a heat camera sees them, running: heat climbs, the big ears flush with hot blood and send it back cooled, the camera moves in on an ear; the Original goes white-hot and slows. | built (`radiator`) |
+| Bottleneck: brain processing. | trade-off | Caption of the echolocation screen (Perfect side); the two ear traces under the picture show how little the brain is given to work from. | built (caption of `echo`) |
+| Why radiators: the real limits are heat and throughput. | trade-off | Caption of the radiator screen, which shows exactly that limit. | built (caption of `radiator`) |
 
 ### Throat (built, `sections/throat.js`, `sections/throat/model.js`)
 
