@@ -97,25 +97,19 @@ function buildBody(THREE, gltf) {
     pivots[l + 2] = shin.length ? avg(leg, shin, (x, y) => y < ankle + 0.03) : pivots[l + 1];
   }
 
-  // one mesh
+  // Every bone piece follows exactly one joint, so each joint gets one rigid mesh of its own pieces
+  // (the graphics chip then has nothing to bend: only the skin is truly skinned).
   let total = 0, tris = 0;
   for (const p of parts) { p.base = total; total += p.n; tris += p.idx.length; }
   const position = new Float32Array(total * 3), color = new Float32Array(total * 3);
-  const skinIndex = new Uint16Array(total * 4), skinWeight = new Float32Array(total * 4), index = new Uint32Array(tris);
+  const skinIndex = new Uint16Array(total * 4), index = new Uint32Array(tris);
   let at = 0;
   for (const p of parts) {
     position.set(p.pos, p.base * 3);
     for (let i = 0; i < p.n; i++) { const f = 0.3 + 0.7 * Math.pow(p.shade[i], 1.25); color[(p.base + i) * 3] = f; color[(p.base + i) * 3 + 1] = f; color[(p.base + i) * 3 + 2] = f; }
-    for (const pc of p.pieces) for (const i of pc.verts) { skinIndex[(p.base + i) * 4] = pc.bone; skinWeight[(p.base + i) * 4] = 1; }
+    for (const pc of p.pieces) for (const i of pc.verts) skinIndex[(p.base + i) * 4] = pc.bone;
     for (let i = 0; i < p.idx.length; i++) index[at++] = p.idx[i] + p.base;
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(position, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(color, 3));
-  geo.setAttribute('skinIndex', new THREE.BufferAttribute(skinIndex, 4));
-  geo.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
-  geo.setIndex(new THREE.BufferAttribute(index, 1));
-  geo.computeVertexNormals();
 
   const bones = pivots.map(() => new THREE.Bone());
   bones.forEach((b, i) => {
@@ -123,14 +117,45 @@ function buildBody(THREE, gltf) {
     b.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
     if (PARENT[i] >= 0) bones[PARENT[i]].add(b);
   });
-  const mesh = new THREE.SkinnedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xe2d6bd, roughness: 0.6, metalness: 0, vertexColors: true }));
+  const mesh = new THREE.Group();
   mesh.add(bones[0]);
   mesh.updateMatrixWorld(true);
-  mesh.bind(new THREE.Skeleton(bones));
-  mesh.frustumCulled = false; mesh.receiveShadow = true;
-  const shell = buildShell(THREE, gltf, position, skinIndex, total, mesh);
-  mesh.castShadow = !shell;                                       // with its skin on, the body's own outline casts the shadow
-
+  const rig = { skeleton: new THREE.Skeleton(bones), bindMatrix: new THREE.Matrix4() };
+  const boneMat = new THREE.MeshStandardMaterial({ color: 0xe2d6bd, roughness: 0.6, metalness: 0, vertexColors: true });
+  // The model's bones are far finer than this picture can show (155 thousand triangles). Points that fall
+  // in the same 6 mm box become one point, and triangles that close up are dropped: well under half the work.
+  const CELL = 0.006, boxes = bones.map(() => new Map()), sums = bones.map(() => []), group = new Int32Array(total), I = bones.map(() => []);
+  for (let v = 0; v < total; v++) {
+    const b = skinIndex[v * 4], x = position[v * 3], y = position[v * 3 + 1], z = position[v * 3 + 2];
+    const key = (Math.round(x / CELL) + 2048) * 16777216 + (Math.round(y / CELL) + 2048) * 4096 + Math.round(z / CELL) + 2048;
+    let id = boxes[b].get(key);
+    if (id === undefined) { id = sums[b].length / 5; boxes[b].set(key, id); sums[b].push(0, 0, 0, 0, 0); }
+    const a = sums[b], o = id * 5;
+    a[o] += x; a[o + 1] += y; a[o + 2] += z; a[o + 3] += color[v * 3]; a[o + 4]++;
+    group[v] = id;
+  }
+  for (let i = 0; i < index.length; i += 3) {
+    const b = skinIndex[index[i] * 4], a0 = group[index[i]], a1 = group[index[i + 1]], a2 = group[index[i + 2]];
+    if (a0 !== a1 && a1 !== a2 && a0 !== a2) I[b].push(a0, a1, a2);
+  }
+  const shell = buildShell(THREE, gltf, position, skinIndex, total, rig);
+  bones.forEach((bone, b) => {
+    if (!I[b].length) return;
+    const a = sums[b], n = a.length / 5, P = new Float32Array(n * 3), C = new Float32Array(n * 3), pv = pivots[b];
+    for (let k = 0; k < n; k++) {
+      const o = k * 5, w = 1 / a[o + 4];
+      P[k * 3] = a[o] * w - pv[0]; P[k * 3 + 1] = a[o + 1] * w - pv[1]; P[k * 3 + 2] = a[o + 2] * w - pv[2];
+      C[k * 3] = C[k * 3 + 1] = C[k * 3 + 2] = a[o + 3] * w;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(C, 3));
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(I[b]), 1));
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, boneMat);
+    m.frustumCulled = false;
+    bone.add(m);
+  });
   // a thin sample of the surface, to find what touches the ground: [bone, x, y, z in that bone's own space]
   const samples = [];
   const from = shell ? { pos: shell.pos, n: shell.pos.length / 3, bone: (i) => shell.bone[i], every: 7 } : { pos: position, n: total, bone: (i) => skinIndex[i * 4], every: 23 };
@@ -227,7 +252,7 @@ function buildShell(THREE, gltf, bonePos, boneIndex, boneCount, skeletonMesh) {
   const mat = new THREE.ShaderMaterial({ vertexShader: SHELL_VERT, fragmentShader: SHELL_FRAG, uniforms: { uColor: { value: new THREE.Color(0xc9d3e6) } }, transparent: true, depthWrite: false });
   const mesh = new THREE.SkinnedMesh(geo, mat);
   mesh.bind(skeletonMesh.skeleton, skeletonMesh.bindMatrix);
-  mesh.frustumCulled = false; mesh.castShadow = true; mesh.renderOrder = 2;
+  mesh.frustumCulled = false; mesh.renderOrder = 2;
   return { mesh, pos, bone };
 }
 
@@ -257,22 +282,37 @@ export async function righting(ctx) {
 
   // the room: a dark floor that fades out, one key light with a shadow, a rim light from behind
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x1c2029, 1.0));
   const key = new THREE.DirectionalLight(0xfff4e6, 2.4);
-  key.position.set(-1.6, 6, 3.4); key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.012;
-  Object.assign(key.shadow.camera, { left: -2.4, right: 2.4, top: 2.4, bottom: -2.4, near: 1, far: 12 });
+  key.position.set(-1.6, 6, 3.4);
   scene.add(key, key.target);
   const rim = new THREE.DirectionalLight(0xbfd4ff, 1.5);
   rim.position.set(2.5, 2.2, -4); scene.add(rim);
-  const floorGeo = new THREE.CircleGeometry(3.4, 72), fc = new Float32Array(floorGeo.attributes.position.count * 4);
-  for (let i = 0; i < fc.length / 4; i++) { const edge = i === 0 ? 1 : 0; fc[i * 4] = 0.2; fc[i * 4 + 1] = 0.235; fc[i * 4 + 2] = 0.3; fc[i * 4 + 3] = edge; }
-  floorGeo.setAttribute('color', new THREE.BufferAttribute(fc, 4));
-  const floor = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0, vertexColors: true, transparent: true }));
-  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+  // The floor and the body's shadow on it: one soft patch under each joint, cast along the lamp's light,
+  // wide and faint while the body is high, tight and dark as it comes down. (A true shadow map cost several
+  // times the rest of the picture on machines without a graphics chip.)
+  const SHADE = [0, LUMBAR + 2, LUMBAR + 5, NECK + 2, ARM, ARM + 1, ARM + 2, ARM + 3, ARM + 4, ARM + 5, LEG, LEG + 1, LEG + 2, LEG + 3, LEG + 4, LEG + 5];
+  const WIDE = [0.2, 0.2, 0.21, 0.13, 0.1, 0.085, 0.08, 0.1, 0.085, 0.08, 0.13, 0.1, 0.09, 0.13, 0.1, 0.09];
+  const blobs = new Float32Array(SHADE.length * 4), sun = key.position.clone().normalize();
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(7, 72), new THREE.ShaderMaterial({
+    transparent: true,
+    uniforms: { uBlob: { value: blobs } },
+    vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform vec4 uBlob[${SHADE.length}]; varying vec3 vW;
+      void main() {
+        float s = 0.0;
+        for (int i = 0; i < ${SHADE.length}; i++) { vec2 d = vW.xz - uBlob[i].xy; s += uBlob[i].w * exp(-dot(d, d) / (uBlob[i].z * uBlob[i].z)); }
+        float r = length(vW.xz);
+        vec3 c = mix(vec3(0.5, 0.55, 0.67), vec3(0.3, 0.34, 0.44), smoothstep(0.0, 4.5, r)) * (1.0 - 0.66 * (1.0 - exp(-1.6 * s)));
+        gl_FragColor = vec4(c, 1.0 - smoothstep(1.5, 7.0, r));
+      }`,
+  }));
+  floor.rotation.x = -Math.PI / 2; scene.add(floor);
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: 0xcfd8e6, transparent: true, opacity: 0, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.006; scene.add(ring);
+  // the room behind: a soft glow low down, dark above, so the body never hangs in plain black
+  const wall = new THREE.Mesh(new THREE.SphereGeometry(24, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec3 vP; void main() { float h = normalize(vP).y; vec3 c = mix(vec3(0.115, 0.135, 0.175), vec3(0.03, 0.035, 0.05), smoothstep(-0.02, 0.5, h)); gl_FragColor = vec4(c, 1.0); }' }));
+  wall.renderOrder = -1; scene.add(wall);
 
   /* ---- the two falls ---- */
   const DROP = 2.25, PULL = 0.4, TWIST = 2.3, WAIT = 0.45;   // start height of the hips (m), the slowed-down pull of gravity, how long the turn takes, and how long both bodies fall alike before it starts
@@ -371,7 +411,7 @@ export async function righting(ctx) {
     start: (p) => { last = p; },
     move: (p) => { yaw = clamp(yaw - (p.x - last.x) * 0.008, -1.5, 1.5); lift = clamp(lift + (p.y - last.y) * 0.004, 0.02, 0.6); last = p; },
   });
-  const eye = new THREE.Vector3(), look = new THREE.Vector3(0, 1.12, 0);
+  const eye = new THREE.Vector3(), look = new THREE.Vector3(0.17, 1.12, 0);
   function shoot(side, aspect) {
     pose(side === 1, tau, A);
     place(A);
@@ -382,12 +422,17 @@ export async function righting(ctx) {
     ring.position.x = 0.12 + (side ? -0.1 : -0.2);
     const shake = since > 0 && !side ? 0.035 * Math.exp(-since * 7) * Math.sin(since * 42) : 0;
     // the camera: the whole drop first, in close while the body turns, back out for the landing
-    const close = st.span(0.7, 2.6) - st.span(5.6, 7.2), dist = 7.4 - 2.3 * close - 0.9 * st.span(5.6, 7.2);
+    const close = st.span(0.7, 2.6) - st.span(5.6, 7.2), dist = 6.3 - 2.2 * close - 1.7 * st.span(5.6, 7.2);
     look.y = lerp(1.12, clamp(bones[0].position.y, 0.45, 2.3), 0.25 + 0.65 * close + 0.3 * st.span(5.6, 7.2));
     const around = yaw + 0.22 * st.span(0.6, 6.5, ease.inOut);    // and it drifts round the body a little as it falls
-    eye.set(Math.sin(around) * Math.cos(lift) * dist, look.y + Math.sin(lift) * dist + shake, Math.cos(around) * Math.cos(lift) * dist);
-    camera.fov = Math.atan(Math.tan(15 * Math.PI / 180) * Math.max(1, 0.8 / aspect)) * 360 / Math.PI;     // a narrow view (a phone) widens the lens
+    eye.set(look.x + Math.sin(around) * Math.cos(lift) * dist, look.y + Math.sin(lift) * dist + shake, Math.cos(around) * Math.cos(lift) * dist);
+    camera.fov = Math.atan(Math.tan(15 * Math.PI / 180) * Math.max(1, 1.12 / aspect)) * 360 / Math.PI;     // a narrow view (a phone) widens the lens
     camera.position.copy(eye); camera.lookAt(look);
+    for (let i = 0; i < SHADE.length; i++) {                      // where each joint's shadow falls
+      const e = bones[SHADE[i]].matrixWorld.elements, up = Math.max(0, e[13]);
+      blobs[i * 4] = e[12] - sun.x * up / sun.y; blobs[i * 4 + 1] = e[14] - sun.z * up / sun.y;
+      blobs[i * 4 + 2] = WIDE[i] * (1.25 + 0.5 * up); blobs[i * 4 + 3] = 1 / (1 + 0.5 * up * up);
+    }
   }
   ctx.loop(() => {
     tau = st.t * RATE;

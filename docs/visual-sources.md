@@ -122,3 +122,79 @@ No photos: everything is drawn in code.
 | one-way | 60 particles per breath | drawing density |
 | one-way | about a fifth of each air sac's air leaves per breath (Original) | how slowly used air clears |
 | one-way | half of each breath goes to the rear air sac, half straight through the lung (Perfect) | the two-breath path |
+
+---
+
+## Extra senses (`sections/senses.js`, `sections/senses/views.js`, `sections/senses/fall.js`, `sections/senses/draw.js`, `sections/senses/cam.js`)
+
+No photos and no new assets: every scene is drawn in code. The falling body is the skeleton and the skin
+of `assets/model/human.glb` (already credited above), cut into 22 bones at the joints when the screen
+opens. Each screen is a story on one clock for both bodies (docs/story-plan.md).
+
+### Science
+
+- **infrared** — Pit vipers, pythons and boas sense radiant heat with a thin membrane in a facial pit;
+  its nerve endings carry the TRPA1 channel, which opens when the membrane warms (Gracheva et al. 2010,
+  "Molecular basis of infrared detection by snakes", *Nature* 464:1006–1011). The pit works as a pinhole
+  camera with few receptors, so the heat picture is soft and coarse (Bakken & Krochmal 2007, *Journal of
+  Experimental Biology* 210:2801–2810). Shown: the same night, mouse and reach for both; the Perfect
+  side lays a false-colour heat picture over the view, and the inset shows channels opening as the warm
+  animal comes near. Simplified: where on the body the organ sits is not shown; the colours are the usual
+  thermal-camera palette, not what a snake experiences.
+- **magnetic** — Birds read the direction of the planet's field, most likely through a light-driven
+  radical-pair reaction in the eye that would lay a pattern over the view, the same at both ends of a
+  field line (Ritz, Adem & Schulten 2000, "A model for photoreceptor-based magnetoreception in birds",
+  *Biophysical Journal* 78:707–718; Wiltschko & Wiltschko 1972, *Science* 176:62–64). People walking
+  with no sun or landmark drift into curves and circles without noticing (Souman et al. 2009, "Walking
+  straight into circles", *Current Biology* 19:1538–1542). Shown: a walk toward a hut due north, fog
+  closing in; the Original drifts round, the Perfect sees the field's pattern through the fog and keeps
+  the line. The pattern's look is a guess based on the Ritz model; nobody knows what a bird sees.
+- **electric** — Every animal in water gives off a weak electric field, strongest around the gills and
+  mouth and beating with its breathing; sharks, rays and the platypus find buried prey by it alone
+  (Kalmijn 1971, "The electric sense of sharks and rays", *Journal of Experimental Biology* 55:371–383;
+  Bedore & Kajiura 2013, *Physiological and Biochemical Zoology* 86:298–311; Scheich et al. 1986,
+  *Nature* 319:401–402 for the platypus). Shown: the same sweep of a hand over sand with a buried
+  flatfish; the Perfect hand has field-sensing pores (as on a shark's snout), feels the field, stops and
+  flushes the fish out. Simplified: the field is drawn as a dipole and reaches much farther than in life
+  (real detection range is a few tens of centimetres).
+- **whiskers** — Harbor seals follow the trail of swirling water a fish leaves, with their whiskers
+  alone, tens of seconds after it has passed (Dehnhardt, Mauck, Hanke & Bleckmann 2001, "Hydrodynamic
+  trail-following in harbor seals", *Science* 293:102–104; Hanke et al. 2010, *Journal of Experimental
+  Biology* 213:2665–2672 for the whisker's wavy shape). Shown: a fish passes a swimmer in murky water
+  and is lost from sight; the Original guesses a direction, the Perfect follows the swirls to the fish.
+  Simplified: the wake is a row of alternating vortices that slowly widen and fade.
+- **ant** — The desert ant *Cataglyphis* keeps a running sum of every turn and step (it counts steps)
+  and so can run straight home from the far end of a winding search (Wehner & Wehner 1990, *Ethology
+  Ecology & Evolution* 2:27–48; Wittlinger, Wehner & Wolf 2006, "The ant odometer: stepping on stilts
+  and stumps", *Science* 312:1965–1967). Shown: the same wandering walk out from a tent; at the turn the
+  Perfect holds the line home (the dashed line is the running sum) while the Original searches in loops.
+- **righting** — A falling cat turns over with no push from outside: it bends in the middle and turns
+  the front and rear halves about their own axes, so the whole body turns while its total spin stays
+  zero (Kane & Scher 1969, "A dynamical explanation of the falling cat phenomenon", *International
+  Journal of Solids and Structures* 5:663–670; Marey 1894 for the first photographs). Shown: one slip
+  from the same height in slow motion; the Original lands on the back, the Perfect bends, turns and
+  lands on hands and feet. Simplified: the poses are keyed by hand to follow the bend-and-twist
+  description; they are not a physics simulation, and a human spine bends far less than a cat's.
+- **also** — Echolocation: a click's echoes give the distance and outline of the near side of things
+  (Thaler & Goodale 2016, "Echolocation in humans: an overview", *WIREs Cognitive Science* 7:382–393).
+  Flow sensing: the lateral line of fish feels the water a moving animal pushes aside (Bleckmann &
+  Zelick 2009, "Lateral line system of fish", *Integrative Zoology* 4:13–25). Shown as one dark pool; the
+  full treatments belong to the Ears and Skin parts.
+- **cortex** — Each sense has its own stretch of cortex; the picture adds a patch for each new sense and
+  grows the whole sheet until it passes today's skull outline. The patches' places for the new senses
+  are invented: no human has them. The percentage is from the notes.
+
+### Values used but not shown
+
+| Demo | Value | Used for |
+|---|---|---|
+| infrared | rocks at 0.44, grass about 0.2, the mouse 0.6–1.0 and the hand about 0.7 on a 0–1 heat scale | the heat picture's colours |
+| infrared | the moon is hidden from 3.0 s and back from 8.9 s of the story | when the eye loses, and gets back, the scene |
+| magnetic | field dip 65° into the ground; the Original's heading drifts 146° over 6.4 s; the Perfect wobbles by 6° at most | the band in the sky, the curved walk |
+| magnetic | walking pace 2.6 units a second; field of view 54° | how fast the ground slides by |
+| electric | field strength falls with the cube of distance beyond 0.21 view heights; it pulses 0.73 times a second | where the lines show, the "breathing" beat |
+| whiskers | sight reaches 0.17 and whisker feel 0.1 view heights; a swirl fades over 14 s | the "Sight" disc, which swirls light up |
+| ant | 6 s out, 1.6 s turning, 6.2 s back | the lengths of the beats |
+| righting | start height of the hips 2.25 m; gravity shown at 0.4 m/s² of screen time, then the story at half speed; the turn takes 2.3 s of fall and starts 0.45 s in; spine bend up to 69° | the fall and the reflex |
+| also | sound crosses half a pool height a second; an echo stays lit about 3 s; skin sensors answer within 0.1 view heights | click rings, glowing rocks, sensor dots |
+| cortex | cortex grows by 40% in area with five new senses (the notes say ~30–50%) | how far the brain outgrows the skull |

@@ -80,7 +80,7 @@ void main() {
   float asp = view.x / view.y, side = kSide(), px = 1.0 / (view.y * uZoom);
   vec2 p = vec2((uv.x - 0.5) * asp, uv.y);
   vec2 moonAt = vec2(0.27 * asp, 0.13), moonDir = normalize(vec2(0.55, -0.8));
-  float lightK = 1.0 - 0.8 * uDark;
+  float lightK = 1.0 - 0.78 * uDark;
 
   // the night sky; a bank of cloud drifts over the moon
   vec3 col = mix(vec3(0.012, 0.018, 0.042), vec3(0.04, 0.056, 0.095), pow(clamp(uv.y / HORIZON, 0.0, 1.0), 2.0));
@@ -108,7 +108,7 @@ void main() {
     gr += vec3(0.018, 0.028, 0.032) * smoothstep(0.55, 0.95, blades) * smoothstep(0.0, 0.3, gy);
     gr += vec3(0.02, 0.026, 0.03) * exp(-pow((p.x - moonAt.x) * 2.6, 2.0)) * tex;        // a little moonlight on the grass
     col = mix(gr * (0.35 + 0.65 * lightK), vec3(0.018, 0.028, 0.042), exp(-gy * 16.0));
-    heat = 0.2 + 0.07 * tex;
+    heat = 0.17 + 0.1 * tex + 0.05 * smoothstep(0.55, 0.95, blades);
   }
   // two rocks, still a little warm from the day
   for (int i = 0; i < 2; i++) {
@@ -125,15 +125,15 @@ void main() {
   vec2 prey = mix(uPrey0, uPrey1, side);
   float stp = mix(uStep.x, uStep.y, side);
   vec2 feetAt = vec2((prey.x - 0.5) * asp, prey.y);
-  float s = mix(0.052, 0.125, smoothstep(HORIZON + 0.1, 0.95, prey.y));
+  float s = mix(0.07, 0.15, smoothstep(HORIZON + 0.1, 0.95, prey.y));
   vec2 q = (p - feetAt) / s;
   q = vec2(-q.x, -q.y - 0.02 * abs(sin(stp)));
   float d = mouse(q, stp);
   col *= 1.0 - 0.45 * lightK * smoothstep(0.5, 0.0, length(vec2(q.x * 0.55, (q.y + 0.02) * 3.0)));     // its faint moon shadow
   float rim = clamp((mouse(q + vec2(-moonDir.x, -moonDir.y) * 0.05, stp) - d) / 0.05, 0.0, 1.0);
-  vec3 fur = vec3(0.03, 0.028, 0.027) * (0.3 + 0.7 * lightK) + vec3(0.06, 0.065, 0.075) * rim * rim * lightK;
+  vec3 fur = vec3(0.034, 0.03, 0.028) * (0.3 + 0.7 * lightK) + vec3(0.15, 0.16, 0.18) * rim * rim * lightK;
   fur += vec3(0.5, 0.52, 0.5) * lightK * smoothstep(0.02, 0.006, length(q - vec2(0.5, 0.235)));          // the eye catches the moon
-  col = mix(col, fur, smoothstep(px / s, -px / s, d) * (0.25 + 0.75 * lightK));
+  col = mix(col, fur, smoothstep(px / s, -px / s, d) * (0.12 + 0.88 * lightK));
   // The pit organ is a pinhole camera with few receptors: a soft, coarse picture.
   heat = mix(heat, warmth(q), smoothstep(0.15, -0.09, d));
 
@@ -143,11 +143,12 @@ void main() {
   float hd = hand(hl, mix(uGrip.x, uGrip.y, side));
   float inner = smoothstep(0.0, -0.1, hd);
   float hrim = clamp((hand(hl + vec2(0.05, 0.04), 0.0) - hd) / 0.06, 0.0, 1.0);
-  vec3 skin = vec3(0.075, 0.058, 0.05) * (0.45 + 0.6 * inner) * (0.4 + 0.6 * lightK) + vec3(0.07, 0.075, 0.085) * hrim * hrim * lightK;
+  vec3 skin = vec3(0.11, 0.085, 0.072) * (0.45 + 0.6 * inner) * (0.5 + 0.5 * lightK) + vec3(0.1, 0.11, 0.125) * hrim * hrim * (0.25 + 0.75 * lightK);
   col = mix(col, skin, smoothstep(px / H.z, -px / H.z, hd));
   heat = mix(heat, 0.66 + 0.14 * inner - 0.1 * smoothstep(0.25, 0.6, hl.y), smoothstep(0.1, -0.06, hd));
 
-  col += (kHash(sv * view + fract(uTime) * 61.0) - 0.5) * 0.012;                              // the grain of seeing in the dark
+  col = 1.0 - exp(-col * vec3(3.3, 3.6, 4.1));                                                // eyes used to the dark: moonlight is enough to see by
+  col += (kHash(sv * view + fract(uTime) * 61.0) - 0.5) * 0.02;                               // the grain of seeing in the dark
   heat += (kNoise(sv * view / 5.0 + vec2(uTime * 3.1, uTime * 2.3)) - 0.5) * 0.05;
   vec3 seen = mix(col, heatColour(heat), 0.9 * smoothstep(0.08, 0.5, heat));
   col = mix(col, seen, side);
@@ -157,9 +158,9 @@ void main() {
 
 export function infrared(ctx) {
   const { clamp, lerp, smooth, TAU, track, splinePoints, ease } = ctx.kit;
-  const st = ctx.story([{ label: 'Night', s: 3 }, { label: 'Dark', s: 3.2 }, { label: 'Strike', s: 2.6, turn: true }, { label: 'Caught', s: 2.6 }], { hold: 1.4, still: 7.9 });
+  const st = ctx.story([{ label: 'Night', s: 3 }, { label: 'Dark', s: 3.2 }, { label: 'Strike', s: 2.6, turn: true }, { label: 'Caught', s: 2.6 }], { hold: 1.4, still: 10.9 });
   const run = track(splinePoints([[1.08, 0.6], [0.88, 0.63], [0.72, 0.7], [0.6, 0.76], [0.5, 0.8], [0.42, 0.84]], false, 10));
-  const flee = track(splinePoints([[0.42, 0.84], [0.3, 0.87], [0.1, 0.89], [-0.2, 0.9]], false, 8));
+  const flee = track(splinePoints([[0.42, 0.84], [0.34, 0.81], [0.26, 0.75], [0.2, 0.7], [0.17, 0.66]], false, 8));
   const REST = [0.62, 1.3], SEEN = [0.72, 0.73], P = [[0, 0], [0, 0]], H = [[0, 0, 0.3], [0, 0, 0.3]], step = [0, 0], grip = [0, 0], cam = [0.5, 0.5];
   const sh = ctx.shader({ frag: INFRARED, uniforms: { uPrey0: P[0], uPrey1: P[1], uStep: step, uHand0: H[0], uHand1: H[1], uGrip: grip, uDark: 0, uZoom: 1, uCam: cam } });
   // everything below is a pure function of the story's time
@@ -167,7 +168,7 @@ export function infrared(ctx) {
     const T = st.t;
     const along = run.len * (0.45 * st.span(0, 2.8) + 0.55 * st.span(3.6, 7.2));
     run.at(along, P[1]);
-    const bolt = st.span(8.25, 9.5, ease.out);                 // the original's hand lands on bare ground and the animal bolts
+    const bolt = st.span(8.25, 10.9, ease.out);                 // the original's hand lands on bare ground and the animal bolts
     if (bolt > 0) flee.at(flee.len * bolt, P[0]); else { P[0][0] = P[1][0]; P[0][1] = P[1][1]; }
     step[1] = along * 70; step[0] = (along + flee.len * bolt) * 70;
     const reach = 0.42 * st.span(6.0, 7.4) + 0.58 * st.span(7.7, 8.2, ease.in);
@@ -177,10 +178,10 @@ export function infrared(ctx) {
       H[i][0] = lerp(REST[0], goal[i][0], reach - lift * 0.4); H[i][1] = lerp(REST[1], goal[i][1], reach - lift * 0.4); H[i][2] = lerp(0.36, 0.2, reach);
       grip[i] = st.span(8.15, 8.5) * (i ? 1 : 1 - st.span(9.3, 10.2));
     }
-    const push = st.span(5.6, 7.8);
+    const push = st.span(5.6, 7.8) - st.span(9.1, 10.8);       // in for the strike, back out for what came of it
     cam[0] = lerp(0.5, 0.56, push); cam[1] = lerp(0.5, 0.7, push);
     sh.set('uPrey0', P[0]); sh.set('uPrey1', P[1]); sh.set('uStep', step); sh.set('uHand0', H[0]); sh.set('uHand1', H[1]); sh.set('uGrip', grip);
-    sh.set('uDark', st.span(3.0, 4.6)); sh.set('uZoom', 1 + 0.5 * push); sh.set('uCam', cam);
+    sh.set('uDark', st.span(3.0, 4.6) - 0.8 * st.span(8.9, 10.4));      // the cloud passes: the moon shows who has it sh.set('uZoom', 1 + 0.5 * push); sh.set('uCam', cam);
   }
   ctx.loop((t) => { frame(); sh.draw(t); });
 
@@ -293,7 +294,7 @@ void main() {
     float st = length(cc * vec2(1.0, 1.5)) - (0.03 + 0.07 * kHash(cell + 13.0));
     if (kHash(cell) > 0.62) gr = mix(gr, vec3(0.36, 0.37, 0.36) * (0.7 + 0.5 * kNoise(w * 3.0)), smoothstep(0.012, -0.012, st));   // a stone
     gr = mix(gr, haze * 0.86, 1.0 - exp(-dist / 230.0));
-    gr = mix(gr, fogCol, uFog * (1.0 - exp(-dist / 6.5)));
+    gr = mix(gr, fogCol, uFog * (1.0 - exp(-dist / 11.0)));
     col = mix(col, gr, smoothstep(px, -px, el - edge));
   }
 
@@ -313,7 +314,7 @@ void main() {
 
 export function magnetic(ctx) {
   const { clamp, smooth, TAU } = ctx.kit;
-  const st = ctx.story([{ label: 'Set out', s: 3 }, { label: 'Fog', s: 3, turn: true }, { label: 'Blind', s: 4.6 }, { label: 'Clear', s: 3.2 }], { hold: 1.6, still: 9.4 });
+  const st = ctx.story([{ label: 'Set out', s: 3 }, { label: 'Fog', s: 3, turn: true }, { label: 'Blind', s: 4.6 }, { label: 'Clear', s: 3.2 }], { hold: 1.6, still: 13.2 });
   const TOTAL = 13.8, PACE = 2.6;
   // Which way each walker faces. Without a cue a walker drifts round without knowing it; with the field in
   // view every small drift is seen against the band and put right.
@@ -407,8 +408,8 @@ void main() {
   }
   // the fish itself, once it is out of the sand: mottled like the sea floor, darker at its fringe of fins
   sand *= 1.0 - 0.3 * outK * smoothstep(0.03, -0.02, flatfish(q - vec2(0.012, 0.018)));
-  vec3 fc = mix(vec3(0.5, 0.43, 0.31), vec3(0.68, 0.6, 0.45), kFbm(q * 34.0)) * (0.7 + 0.3 * smoothstep(0.0, -0.03, fishD));
-  fc = mix(fc, vec3(0.3, 0.25, 0.18), smoothstep(0.62, 0.75, kNoise(q * 95.0)));
+  vec3 fc = mix(vec3(0.6, 0.51, 0.37), vec3(0.8, 0.71, 0.53), kFbm(q * 34.0)) * (0.74 + 0.26 * smoothstep(0.0, -0.03, fishD));
+  fc = mix(fc, vec3(0.44, 0.36, 0.25), 0.8 * smoothstep(0.7, 0.8, kNoise(q * 80.0)));
   fc *= 0.9 + 0.2 * smoothstep(0.004, 0.0, abs(q.y)) * step(-0.1, q.x);
   sand = mix(sand, fc, outK * smoothstep(px, -px, fishD));
   for (int i = 0; i < 2; i++) {                                                                               // its two eyes poke out
@@ -449,7 +450,7 @@ void main() {
   float hd = hand(hl, 0.25 * H.z);
   float inner = smoothstep(0.0, -0.11, hd);
   float edge = clamp((hand(hl + vec2(0.05, -0.04), 0.25 * H.z) - hd) / 0.07, 0.0, 1.0);
-  vec3 skin = vec3(0.8, 0.6, 0.48) * vec3(0.62, 0.86, 0.9) * (0.5 + 0.42 * inner + 0.2 * edge) * (0.85 + 0.5 * ca);
+  vec3 skin = vec3(0.93, 0.68, 0.55) * vec3(0.8, 0.9, 0.9) * (0.5 + 0.4 * inner + 0.24 * edge) * (0.85 + 0.5 * ca);
   // on the perfect hand, pores that feel the field (as on a shark's snout)
   float felt = reach(length(p - fishAt)) * (0.75 + 0.25 * beat);
   float pore = smoothstep(0.17, 0.09, length(fract(hl * 8.0 + 0.5) - 0.5)) * step(-0.5, hl.y);
@@ -461,7 +462,7 @@ void main() {
 
 export function electric(ctx) {
   const { lerp, track, splinePoints, ease } = ctx.kit;
-  const st = ctx.story([{ label: 'Search', s: 5 }, { label: 'Found', s: 3.2, turn: true }, { label: 'Flushed out', s: 3.4 }], { hold: 1.5, still: 7.2 });
+  const st = ctx.story([{ label: 'Search', s: 5 }, { label: 'Found', s: 3.2, turn: true }, { label: 'Flushed out', s: 3.4 }], { hold: 1.5, still: 10.4 });
   const aspect = () => (ctx.split ? ctx.w / 2 : ctx.w) / Math.max(1, ctx.h);
   const H = [[0, 0, 0], [0, 0, 0]], lair = [0, 0], fishAt = [0, 0], cam = [0, 0];
   const sh = ctx.shader({ frag: ELECTRIC, uniforms: { uHand0: H[0], uHand1: H[1], uLair: lair, uFish: fishAt, uTurn0: 0.55, uTurn: 0.55, uOut: 0, uPuff: 0, uShow: 0, uZoom: 1, uCam: cam } });
@@ -470,24 +471,24 @@ export function electric(ctx) {
     const T = st.t, a = aspect();
     if (Math.abs(a - made) > 0.002) {                           // the paths, laid out for this shape of view
       made = a;
-      sweep = track(splinePoints([[-0.2 * a, 0.8], [-0.3 * a, 0.28], [-0.24 * a, -0.18], [-0.02 * a, -0.34], [0.2 * a, -0.27], [0.21 * a, -0.08], [0.14 * a, 0.14], [0.0, 0.3], [-0.12 * a, 0.44], [-0.2 * a, 0.95]], false, 10));
-      away = track(splinePoints([[0.13 * a, -0.06], [0.13 * a + 0.11, 0.0], [0.45 * a, -0.06], [0.75 * a, -0.4]], false, 10));
+      sweep = track(splinePoints([[-0.2 * a, 0.8], [-0.3 * a, 0.28], [-0.24 * a, -0.18], [-0.02 * a, -0.34], [0.2 * a, -0.27], [0.21 * a, -0.08], [0.14 * a, 0.14], [0.0, 0.3], [-0.12 * a, 0.4]], false, 10));
+      away = track(splinePoints([[0.13 * a, -0.06], [0.13 * a + 0.1, -0.1], [0.27 * a, -0.2], [0.29 * a, -0.29], [0.2 * a, -0.34]], false, 10));
     }
     lair[0] = 0.13 * a; lair[1] = -0.06;
     // the same sweep for both hands, slowing as it nears the place
-    const d = (s) => sweep.len * (0.56 * ease.inOut(Math.min(1, s / 5)) + 0.44 * ease.inOut(Math.max(0, Math.min(1, (s - 5.2) / 5.4))));
+    const d = (s) => sweep.len * (0.69 * ease.inOut(Math.min(1, s / 5)) + 0.31 * ease.inOut(Math.max(0, Math.min(1, (s - 5.2) / 6))));
     sweep.at(d(T), H[0]); H[0][2] = 0;
     // the perfect hand feels the field, stops, and comes down on the spot
     const stay = st.span(4.5, 6.2), pos = sweep.at(d(Math.min(T, 4.9)));
     H[1][0] = lerp(pos[0], lair[0] - 0.035, stay); H[1][1] = lerp(pos[1], lair[1] + 0.085, stay);
     H[1][2] = st.span(7.0, 8.0, ease.in) - 0.7 * st.span(8.25, 9.2);
-    const go = st.span(8.15, 10.8, ease.out), e = away.at(away.len * go), e2 = away.at(Math.min(away.len, away.len * go + 0.02));
+    const go = st.span(8.15, 11.3, ease.out), e = away.at(away.len * go), e2 = away.at(Math.min(away.len, away.len * go + 0.02));
     fishAt[0] = e[0]; fishAt[1] = e[1];
     const push = st.span(4.4, 6.2) - 0.75 * st.span(8.3, 10);
     cam[0] = lair[0] * push; cam[1] = lair[1] * push;
     sh.set('uHand0', H[0]); sh.set('uHand1', H[1]); sh.set('uLair', lair); sh.set('uFish', fishAt);
     sh.set('uTurn', go > 0 ? Math.atan2(e2[1] - e[1], e2[0] - e[0]) : 0.55);
-    sh.set('uOut', st.span(8.1, 8.45)); sh.set('uPuff', st.span(8.0, 8.4) * (1 - st.span(8.9, 11.2)));
+    sh.set('uOut', st.span(8.1, 8.45)); sh.set('uPuff', st.span(8.0, 8.4) * (1 - st.span(8.7, 10.6)));
     sh.set('uShow', st.span(5.4, 6.4) * (1 - st.span(8.6, 10))); sh.set('uZoom', 1 + 0.55 * push); sh.set('uCam', cam);
     sh.draw(t);
   });
