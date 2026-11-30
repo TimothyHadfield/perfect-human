@@ -19,7 +19,8 @@ v1 is built and pushed (2026-11-30): a 3D human, pick a body part (tap it or use
 | Prior-art notes (`docs/research.md`) | written | nothing equivalent exists; closest: Meet Graham, Alice Roberts' Perfect Body |
 
 ## Authorized next steps
-- Nothing open. (2026-11-29 · Tim: "Just build the repository with the simple 3D human design that you can select the specific parts of the body and it will talk to you about it." → v1, done.)
+- 2026-11-30 · Tim, after seeing v1: "i really don't like the 3D design of the human. Is there a way to make it look much much better? I suspect just putting more effore into making it entirely custome by hand won't be enough to satisfy me." → RUNNING: one builder replaces the figure with a real, freely licensed anatomical model (BodyParts3D / Z-Anatomy first), same contract and 13 parts. Worktree `Temp/claude/wt/perfect-human-model`, branch `model`, brief in the manager's session scratchpad (`ph-model-brief.md`); it commits on its branch and does not push. Manager then: merge, screenshot the real page at 393 + laptop, bump `version.json`, push, live-check, add the licence credit to Decisions, tell Tim.
+- (2026-11-29 · "Just build the repository with the simple 3D human design…" → v1, done.)
 
 ## Open for Tim (told to him 2026-11-30; no answer yet)
 - Wording not straight from his notes: all 13 one-line summaries; three "today" lines inferred from the fixes ("The retina has a blind spot.", "Reading glasses with age.", "Airway and food pipe are not separate."); spine and knees say only "Redesigned …" because the notes say no more.
@@ -28,6 +29,7 @@ v1 is built and pushed (2026-11-30): a 3D human, pick a body part (tap it or use
 
 ## Standing instructions (Tim's words)
 - "Just build" (2026-11-29): no interview was run; defaults are marked (assumed) in direction.md.
+- The hand-made figure (spheres and tubes) is rejected (2026-11-30, words above): do not go back to hand-built shapes for the body.
 
 ## Traps / rules that bite
 - Parent folder's git repo is Estimator_Quiz → run git only from inside `Perfect Human/`.
