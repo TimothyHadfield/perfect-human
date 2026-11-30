@@ -338,14 +338,14 @@ Animals: Pit viper, Birds, Sharks and platypus, Seals, Desert ant, Cat.
 | Bottleneck: brain processing. | trade-off | Caption of the echolocation screen. | open |
 | Why radiators: the real limits are heat and throughput. | trade-off | Caption of the radiator screen. | open |
 
-### Throat (open)
+### Throat (built, `sections/throat.js`, `sections/throat/model.js`)
 
 "Today" line: "Airway and food pipe are not separate." Animal: Whales.
 
 | Line | Kind | Visual idea | Status |
 |---|---|---|---|
-| Airway separate from the food pipe, as in whales. | change | A real side cut of head and neck: press to swallow; food crosses the airway behind a flap that can fail, or travels its own tube while breathing goes on. | open |
-| Recurrent laryngeal nerve rerouted. | change | Neck and chest in 3D: the nerve loops down under the great artery and back up to the voice box, or runs straight. A signal travels both. | open |
+| Airway separate from the food pipe, as in whales. | change | A real side cut of head and neck: press to swallow; food crosses the airway behind a flap that can fail, or travels its own tube while breathing goes on. | built (`airway`) |
+| Recurrent laryngeal nerve rerouted. | change | Neck and chest in 3D: the nerve loops down under the great artery and back up to the voice box, or runs straight. A signal travels both. | built (`nerve`) |
 
 ### Gut (open)
 

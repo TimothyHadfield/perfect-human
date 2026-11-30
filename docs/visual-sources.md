@@ -122,3 +122,44 @@ No photos: everything is drawn in code.
 | one-way | 60 particles per breath | drawing density |
 | one-way | about a fifth of each air sac's air leaves per breath (Original) | how slowly used air clears |
 | one-way | half of each breath goes to the rear air sac, half straight through the lung (Perfect) | the two-breath path |
+
+---
+
+## Throat (`sections/throat.js`, `sections/throat/model.js`)
+
+No photos. The airway screen is drawn in code. The nerve screen shows pieces of the site's own body
+model (`assets/model/human.glb`, BodyParts3D, CC BY 4.0, already credited in the "?" sheet and
+`assets/model/LICENSE.txt`): voice box, windpipe, food pipe, airways, heart, spine, brain stem, skull
+and skin. The arteries and nerves are tubes drawn in code along the courses the anatomy books give.
+
+### Science per demo
+
+- **airway** — In humans the path of air (nose to windpipe) and the path of food (mouth to food pipe)
+  cross in the throat. During a swallow the soft palate lifts to close the nose, the voice box rises,
+  the epiglottis folds over its entrance, the vocal folds close and breathing stops for about a second
+  (Matsuo & Palmer 2008, "Anatomy and physiology of feeding and swallowing: normal and abnormal",
+  *Physical Medicine and Rehabilitation Clinics of North America* 19:691–707). Food that enters the
+  windpipe sets off a cough. In toothed whales the voice box is drawn out into a tube ("goose-beak")
+  that reaches up into the nasal passage and is held there by a ring of muscle, so air and food never
+  share a space; food passes on both sides of it (Reidenberg & Laitman 1987, "Position of the larynx
+  in Odontoceti (toothed whales)", *The Anatomical Record* 218:98–106). The Perfect side puts that plan
+  in a human head. It is a diagram of the plan, not a design; the tube would also end speech as we
+  make it, which the notes do not discuss (not shown).
+- **nerve** — The nerve to the voice box's muscles is a branch of the vagus. It leaves the vagus in the
+  chest, hooks under the aortic arch on the left and under the subclavian artery on the right, and
+  climbs back up the groove between windpipe and food pipe to the voice box (Gray's Anatomy, 41st ed.,
+  ch. 28 and 56). The detour is a leftover of the fish body plan, where the nerve ran straight past
+  the gill-arch arteries (Dawkins, *The Greatest Show on Earth*, 2009, ch. 11, for the plain account).
+  The Perfect side branches beside the voice box, the way the superior laryngeal nerve already does.
+
+### Values used but not shown
+
+| Demo | Value | Used for |
+|---|---|---|
+| airway | a swallow lasts 1.9 s on screen (slowed down; a real one takes about 1 s) | the animation |
+| airway | 1.7 s to 0.12 s between swallows | the "Eating" slider |
+| airway | every 3rd swallow goes wrong above the slider's middle, every 2nd near "Fast" | how often the Original coughs. Not a measured rate: eating fast raises the risk, the notes give no number |
+| airway | breathing 0.27 breaths a second | the air dots |
+| nerve | signal speed 0.1 m/s on screen (a real nerve: tens of m/s) | slow motion, so the two paths can be followed |
+| nerve | path from brain stem to voice box about 0.37 m (left, Original) and about 0.11 m (Perfect), measured on the model | the "Nerve length" bars, drawn to scale with no number |
+| nerve | artery radii 4–12.5 mm, nerve radius 2 mm (thicker than life) | visibility |

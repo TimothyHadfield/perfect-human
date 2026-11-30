@@ -13,7 +13,7 @@ export const SECTIONS = {
   //
   ears: null,
   //
-  throat: null,
+  throat: 'throat.js',
   //
   lungs: 'lungs.js',
   //
