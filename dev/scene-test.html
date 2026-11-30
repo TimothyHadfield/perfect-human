@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>scene dev page</title>
+<!--
+  Dev tool for js/scene.js. This is NOT the site.
+  Query options:
+    ?w=393&h=300     size of the 3D container in CSS px (default: the whole window)
+    ?select=lungs    select that part after load (for screenshots)
+    ?accent=%23ff8a3d  accent colour passed to createScene
+  Exposes: window.__scene, window.__picked (ids from onSelect, in order), window.__PART_IDS.
+-->
+<script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #0f1117; color: #c9d1e0; overflow: hidden;
+    font: 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  #stage { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #stage.sized { outline: 1px dashed #2a3040; }
+  #readout { position: fixed; left: 8px; bottom: 8px; pointer-events: none; opacity: 0.75; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="readout">last onSelect: <span id="last">none</span></div>
+<script type="module">
+  import { createScene, PART_IDS } from '../js/scene.js';
+  const q = new URLSearchParams(location.search);
+  const stage = document.getElementById('stage');
+  const w = +q.get('w'), h = +q.get('h');
+  if (w && h) { stage.style.width = w + 'px'; stage.style.height = h + 'px'; stage.classList.add('sized'); }
+  window.__picked = [];
+  window.__PART_IDS = PART_IDS;
+  const opts = { onSelect(id) { window.__picked.push(id); document.getElementById('last').textContent = id; } };
+  if (q.get('accent')) opts.accent = q.get('accent');
+  if (q.has('nogl')) HTMLCanvasElement.prototype.getContext = () => null;   // pretend WebGL is missing
+  window.__scene = createScene(stage, opts);
+  if (!window.__scene.ok) document.getElementById('last').textContent = 'no WebGL (ok is false)';
+  if (q.get('select')) window.__scene.select(q.get('select'));
+  window.__ready = true;
+</script>
+</body>
+</html>
