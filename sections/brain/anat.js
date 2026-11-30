@@ -6,6 +6,39 @@
 //   brain-side.webp  660 x 594 px, in neutral grey so a demo can colour it (by temperature, say)
 // "Head px" below are the pixels of head-side.webp.
 
+// The story clock (docs/story-plan.md). The frame's own ctx.story is used when the kit has it; until
+// then this stand-in gives the same readings from the demo's loop time, and names the beat in a tag.
+// Every drawing in this section reads st.t and nothing else, so a seek lands exactly.
+export function story(ctx, beats, { hold = 1.2, still = 0 } = {}) {
+  if (typeof ctx.story === 'function') { const st = ctx.story(beats, { hold, still }); st.tick = () => st; return st; }
+  const { clamp, ease } = ctx.kit, starts = [];
+  let total = 0, base = 0, raw = 0;
+  for (const b of beats) { starts.push(total); total += b.s; }
+  const tag = ctx.tag(beats[0].label);
+  const st = {
+    t: still, beat: 0, k: 0, seed: 0, total, playing: true,
+    tick(loopT) {
+      raw = loopT;
+      const x = Math.max(0, loopT - base);
+      st.seed = Math.floor(x / (total + hold));
+      st.t = ctx.reducedMotion ? still : Math.min(total, x % (total + hold));
+      if (typeof globalThis.__storyAt === 'number') st.t = Math.min(total, globalThis.__storyAt);   // film strips (dev tool)
+      let i = beats.length - 1;
+      while (i > 0 && st.t < starts[i]) i--;
+      if (i !== st.beat) tag.set(beats[i].label);
+      st.beat = i; st.k = clamp((st.t - starts[i]) / beats[i].s);
+      return st;
+    },
+    at: (i) => ease.inOut(clamp((st.t - starts[i]) / beats[i].s)),
+    span: (a, b, e = ease.inOut) => e(clamp((st.t - a) / (b - a))),
+    seek(i) { base = raw - starts[i]; ctx.invalidate(); },
+    pause() {}, play() {}, hold() {},
+  };
+  return st;
+}
+// A 2D camera: look at (x, y) of the unzoomed picture, `zoom` times closer.
+export function cam(g, v, x, y, zoom) { g.translate(v.w / 2, v.h / 2); g.scale(zoom, zoom); g.translate(-x, -y); }
+
 export const HEAD = 828;
 export const BRAIN_BOX = [218.5, 69, 460, 414];   // where brain-side.webp sits in head px: x, y, w, h
 
