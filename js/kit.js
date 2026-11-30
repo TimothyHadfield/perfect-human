@@ -102,7 +102,7 @@ let raf = 0, last = 0;
 const live = { gl: 0, listeners: 0, canvases: 0, observers: 0, scopes: 0, ticks: 0 };
 const STILL_FRAMES = 2;
 
-const wants = (l) => !l.paused && (!l.still || l.dirty > 0);
+const wants = (l) => !l.paused && (!l.still || l.dirty > 0) && (!l.gate || l.gate());
 function shouldRun() {
   if (typeof document !== 'undefined' && document.hidden) return false;
   for (const l of loops) if (wants(l)) return true;
@@ -208,6 +208,132 @@ function toggle(parent, { label, value = false, onChange }) {
   return { el, get value() { return on; }, set(v) { on = !!v; paint(); }, destroy() { el.removeEventListener('click', click); el.remove(); } };
 }
 
+/* ---------- stories: camera keyframes ---------- */
+// A value that moves through keyframes [{ at, v: [numbers] }] without stopping at each one and without
+// overshooting (monotone cubic; the ends are at rest). Two equal keys in a row hold still.
+function keyed(keys) {
+  const n = keys.length, dims = keys[0].v.length;
+  const m = keys.map(() => new Array(dims).fill(0));
+  for (let d = 0; d < dims; d++) {
+    const s = [];
+    for (let i = 0; i < n - 1; i++) s.push((keys[i + 1].v[d] - keys[i].v[d]) / Math.max(1e-6, keys[i + 1].at - keys[i].at));
+    for (let i = 1; i < n - 1; i++) {
+      const a = s[i - 1], b = s[i];
+      m[i][d] = a * b <= 0 ? 0 : 3 * a * b / (a + b + (Math.abs(a) > Math.abs(b) ? b : a));
+      const lim = 3 * Math.min(Math.abs(a), Math.abs(b));
+      m[i][d] = clamp(m[i][d], -lim, lim);
+    }
+  }
+  return (t, out = []) => {
+    let i = 0;
+    while (i < n - 1 && t >= keys[i + 1].at) i++;
+    if (i >= n - 1 || t <= keys[0].at) { const k = t <= keys[0].at ? 0 : n - 1; for (let d = 0; d < dims; d++) out[d] = keys[k].v[d]; return out; }
+    const a = keys[i], b = keys[i + 1], L = b.at - a.at, x = (t - a.at) / L, x2 = x * x, x3 = x2 * x;
+    for (let d = 0; d < dims; d++) out[d] = (2 * x3 - 3 * x2 + 1) * a.v[d] + (x3 - 2 * x2 + x) * L * m[i][d] + (-2 * x3 + 3 * x2) * b.v[d] + (x3 - x2) * L * m[i + 1][d];
+    return out;
+  };
+}
+
+// The real anatomical model, as plain arrays per piece ('eyes.sclera'): metres, y up, z to the front,
+// +x = the body's left. Kept for the visit, because several screens use the same pieces.
+const bodyCache = new Map();
+const BODY_LOOK = {
+  'brain.cortex': [0xdcaaa2, 0.5, 0.3], 'brain.cerebellum': [0xcf958c, 0.5, 0.3], 'brain.stem': [0xe0c2ad, 0.5, 0.3],
+  'eyes.sclera': [0xe6e0d8, 0.3, 0.6], 'eyes.iris': [0x4d7396, 0.35, 0], 'eyes.cornea': [0xffffff, 0.05, 1, 0.22],
+  'senses.nose': [0xcdd3d3, 0.55, 0.2], 'ears.ear': [0xdcb9a4, 0.6, 0], 'throat.cartilage': [0xcfd8d8, 0.5, 0.2],
+  'throat.windpipe': [0xdcbcb0, 0.5, 0.2], 'throat.foodpipe': [0xba746a, 0.5, 0.3], 'lungs.lobes': [0xdc969b, 0.5, 0.25],
+  'lungs.airways': [0xeadbd3, 0.5, 0], 'gut.stomach': [0xd39186, 0.45, 0.4], 'gut.small': [0xdba28d, 0.45, 0.4],
+  'gut.large': [0xbb8475, 0.45, 0.4], 'spine.disc': [0xaebdc6, 0.5, 0], 'skull.bone': [0xe3dac6, 0.6, 0],
+  'skull.teeth': [0xf4f1e8, 0.3, 0], 'ribs.bone': [0xe3dac6, 0.6, 0], 'ribs.cartilage': [0xb9c6ca, 0.5, 0],
+  'girdle.bone': [0xe3dac6, 0.6, 0], 'organs.heart': [0xa0504e, 0.5, 0.3], 'organs.liver': [0x85503f, 0.5, 0.3],
+  skin: [0xd2a58c, 0.62, 0],
+};
+// A .glb is a header, a JSON chunk and a binary chunk. Rewriting the JSON so its scene lists only the
+// wanted nodes makes the loader build those meshes and nothing else. null = this file has none of them.
+function glbSubset(buf, want) {
+  const dv = new DataView(buf), jl = dv.getUint32(12, true);
+  const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl)));
+  const key = (n) => (n.extras && n.extras.role !== 'pick' ? n.extras.id + '.' + n.extras.sub : '');
+  const hit = (k) => k && want.some((w) => (k === w || k.startsWith(w + '.')) && !bodyCache.has(k));
+  const list = json.nodes.map((n, i) => (hit(key(n)) ? i : -1)).filter((i) => i >= 0);
+  if (!list.length) return null;
+  json.scenes[json.scene || 0].nodes = list;
+  let text = JSON.stringify(json);
+  while (text.length % 4) text += ' ';
+  const jb = new TextEncoder().encode(text), rest = new Uint8Array(buf, 20 + jl);
+  const out = new Uint8Array(20 + jb.length + rest.length), ov = new DataView(out.buffer);
+  ov.setUint32(0, 0x46546c67, true); ov.setUint32(4, 2, true); ov.setUint32(8, out.length, true);
+  ov.setUint32(12, jb.length, true); ov.setUint32(16, 0x4e4f534a, true);
+  out.set(jb, 20); out.set(rest, 20 + jb.length);
+  return out.buffer;
+}
+const bodyKeys = (want) => [...bodyCache.keys()].filter((k) => want.some((w) => k === w || k.startsWith(w + '.')));
+async function loadBodyParts(THREE, want) {
+  if (want.every((w) => bodyKeys([w]).length)) return true;
+  const here = new URL(import.meta.url), v = here.searchParams.get('v') || '';
+  const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('../vendor/GLTFLoader.js'), import('../vendor/meshopt_decoder.module.js')]);
+  for (const name of ['human.glb', 'lungs.glb']) {
+    if (want.every((w) => bodyKeys([w]).length)) break;
+    const url = new URL('../assets/model/' + name, here);
+    if (v) url.searchParams.set('v', v);              // the address js/scene.js used: it comes from the browser's cache
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('model ' + res.status);
+    const sub = glbSubset(await res.arrayBuffer(), want);
+    if (!sub) continue;
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    const gltf = await loader.parseAsync(sub, '');
+    gltf.scene.updateMatrixWorld(true);
+    const p = new THREE.Vector3();
+    gltf.scene.traverse((o) => {
+      if (!o.isMesh || !o.userData || !o.userData.id) return;
+      const src = o.geometry.attributes.position, shade = o.geometry.attributes.color;
+      const pos = new Float32Array(src.count * 3), ao = new Float32Array(src.count);
+      for (let i = 0; i < src.count; i++) {
+        p.fromBufferAttribute(src, i).applyMatrix4(o.matrixWorld);
+        pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
+        ao[i] = shade ? shade.getX(i) : 1;            // baked shade: 0 = deep in a fold, 1 = in the open
+      }
+      bodyCache.set(o.userData.id + '.' + o.userData.sub, { pos, idx: Uint32Array.from(o.geometry.index.array), ao });
+      o.geometry.dispose();
+    });
+  }
+  return want.every((w) => bodyKeys([w]).length);
+}
+// A geometry from one piece. keep(x, y, z) on each triangle's centre cuts it down (a head out of the whole
+// skin); move(p) may shift each kept vertex; floor = how dark the deepest fold gets.
+function bodyGeometry(THREE, part, { keep = null, move = null, floor = 0.32 } = {}) {
+  const { pos, idx, ao } = part;
+  const map = new Int32Array(pos.length / 3).fill(-1), P = [], C = [], I = [], q = [0, 0, 0];
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
+    if (keep && !keep((pos[a] + pos[b] + pos[c]) / 3, (pos[a + 1] + pos[b + 1] + pos[c + 1]) / 3, (pos[a + 2] + pos[b + 2] + pos[c + 2]) / 3)) continue;
+    for (let j = 0; j < 3; j++) {
+      const k = idx[i + j];
+      if (map[k] < 0) {
+        map[k] = P.length / 3;
+        q[0] = pos[k * 3]; q[1] = pos[k * 3 + 1]; q[2] = pos[k * 3 + 2];
+        if (move) move(q);
+        P.push(q[0], q[1], q[2]);
+        const f = floor + (1 - floor) * Math.pow(ao[k], 1.25);
+        C.push(f, f, f);
+      }
+      I.push(map[k]);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C), 3));
+  g.setIndex(I);
+  g.computeVertexNormals();
+  return g;
+}
+
+const ICONS = {
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg>',
+};
+
 /* ---------- WebGL: one full-screen shader (photo simulations) ---------- */
 // Every fragment shader gets this in front of it. vUv has its origin at the top left, like an image.
 export const GLSL = `
@@ -261,8 +387,8 @@ export function createScope({ stage, controls, side = 'original', split = false,
   // With reduced motion the loop is "still": it draws now and again after every invalidate().
   // A still picture is drawn twice (STILL_FRAMES): Safari's engine shows a WebGL canvas one draw late
   // when nothing else is moving, so a single draw left the old picture on screen (measured 2026-11-30).
-  scope.loop = (fn, { still = reducedMotion, stillAt = 0 } = {}) => {
-    const l = { fn, time: stillAt, still, dirty: STILL_FRAMES, paused: false, frames: 0 };
+  scope.loop = (fn, { still = reducedMotion, stillAt = 0, gate = null } = {}) => {
+    const l = { fn, gate, time: stillAt, still, dirty: STILL_FRAMES, paused: false, frames: 0 };
     loops.add(l); mine.add(l); kick();
     return { stop() { loops.delete(l); mine.delete(l); }, invalidate() { l.dirty = STILL_FRAMES; kick(); } };
   };
@@ -533,7 +659,197 @@ export function createScope({ stage, controls, side = 'original', split = false,
       el.remove();
       live.gl--; live.canvases--;
     });
-    return { THREE, renderer, scene, camera, el, render: () => renderer.render(scene, camera) };
+    // Draws each visible side: one view on a phone, Original | Perfect side by side on a wide stage, and a
+    // soft wipe between the two while the switch is being flipped. draw(i, aspect) sets the scene (and the
+    // camera) up for side i (0 original, 1 perfect); the helper renders it into its box.
+    const sides = (draw) => {
+      const w = scope.w, hh = scope.h, m = scope.mix;
+      const one = (i, vx, vw, sx, sw) => {
+        renderer.setViewport(vx, 0, vw, hh); renderer.setScissor(sx, 0, sw, hh);
+        camera.aspect = vw / hh; draw(i, vw / hh); camera.updateProjectionMatrix();
+        renderer.render(scene, camera);
+      };
+      renderer.setScissorTest(true);
+      if (scope.split) { one(0, 0, w / 2, 0, w / 2); one(1, w / 2, w / 2, w / 2, w / 2); }
+      else if (m <= 0.001 || m >= 0.999) one(m > 0.5 ? 1 : 0, 0, w, 0, w);
+      else { one(0, 0, w, w * m, w * (1 - m)); one(1, 0, w, 0, w * m); }
+      renderer.setScissorTest(false);
+    };
+    return { THREE, renderer, scene, camera, el, render: () => renderer.render(scene, camera), sides };
+  };
+
+  // The real anatomical model in a ctx.three stage, lit like the body page. Resolves to null if it cannot load.
+  //   const body = await ctx.body(s3, { show: ['eyes', 'brain.cortex'], ghost: ['skin'] });
+  // show: solid pieces, ghost: see-through shells that glow at their outline. Each is a list of names
+  // ('eyes' = every piece of it, 'eyes.iris' = one), or { name: { color, rough, coat, opacity, gain, keep(x,y,z),
+  // move(p), floor } }. Returns { group, mesh: { 'eyes.iris': Mesh }, box(name), data: { name: { pos, idx, ao } } }.
+  // Metres: y up, feet at 0, z to the front, +x = the body's left. lights: false = only the meshes.
+  scope.body = async (s3, { show = [], ghost = [], lights = true } = {}) => {
+    const { THREE, scene, camera, renderer } = s3;
+    const norm = (l) => (Array.isArray(l) ? Object.fromEntries(l.map((k) => [k, {}])) : l);
+    const S = norm(show), G = norm(ghost), want = [...Object.keys(S), ...Object.keys(G)];
+    pending++;
+    let ok = false, Room = null;
+    try {
+      ok = !want.length || await loadBodyParts(THREE, want);
+      if (lights) ({ RoomEnvironment: Room } = await import('../vendor/RoomEnvironment.js'));
+    } catch (e) { console.error('section visual: ' + (e.message || e)); }
+    pending--;
+    if (!ok || dead) return null;
+    if (lights) {
+      renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;
+      const pm = new THREE.PMREMGenerator(renderer), room = new Room(), rt = pm.fromScene(room, 0.04);
+      scene.environment = rt.texture; scene.environmentIntensity = 0.5;
+      room.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      pm.dispose();
+      undo.push(() => rt.dispose());
+      scene.add(camera);
+      for (const [c, p, x, y, z] of [[0xfff4e6, 1.85, -0.75, 0.95, 1.1], [0xcfe0ff, 0.45, 1, 0.1, 0.8], [0xdfe8ff, 1.4, 0.25, 0.7, -1.6]]) {
+        const l = new THREE.DirectionalLight(c, p);
+        l.position.set(x, y, z); l.target.position.set(0, 0, -1); camera.add(l); camera.add(l.target);
+      }
+    }
+    const group = new THREE.Group(), mesh = {}, data = {};
+    const look = (k) => BODY_LOOK[k] || BODY_LOOK[k.split('.')[0]] || [0xe2d6bd, 0.6, 0];
+    for (const [set, solid] of [[S, true], [G, false]]) for (const [name, o] of Object.entries(set)) for (const k of bodyKeys([name])) {
+      data[k] = bodyCache.get(k);
+      const geo = bodyGeometry(THREE, data[k], o), [color, rough, coat, op] = look(k);
+      const mat = solid
+        ? new THREE.MeshPhysicalMaterial({ color: o.color ?? color, roughness: o.rough ?? rough, clearcoat: o.coat ?? coat, clearcoatRoughness: 0.35, vertexColors: true, transparent: (o.opacity ?? op) != null, opacity: o.opacity ?? op ?? 1, depthWrite: (o.opacity ?? op) == null })
+        : new THREE.ShaderMaterial({
+          transparent: true, depthWrite: false,
+          uniforms: { uColor: { value: new THREE.Color(o.color ?? 0xc2cde2) }, uGain: { value: o.gain ?? 0.74 }, uBase: { value: o.base ?? 0.06 }, uPower: { value: o.power ?? 1.9 } },
+          vertexShader: 'varying vec3 vN; varying vec3 vV; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }',
+          fragmentShader: 'uniform vec3 uColor; uniform float uGain, uBase, uPower; varying vec3 vN; varying vec3 vV; void main() { vec3 n = normalize(vN), v = normalize(vV); float rim = pow(1.0 - abs(dot(n, v)), uPower); float sp = pow(max(dot(n, normalize(normalize(vec3(-0.45, 0.65, 0.6)) + v)), 0.0), 48.0) * 0.4 * uGain; gl_FragColor = vec4(uColor * (0.84 + 0.16 * n.y) + sp, clamp(uBase + uGain * rim + sp, 0.0, 1.0)); }',
+        });
+      const me = new THREE.Mesh(geo, mat);
+      if (!solid) me.renderOrder = 900;
+      mesh[k] = me; group.add(me);
+    }
+    scene.add(group);
+    const box = (name) => { const b = new THREE.Box3(); for (const k in mesh) if (k === name || k.startsWith(name + '.')) { mesh[k].geometry.computeBoundingBox(); b.union(mesh[k].geometry.boundingBox); } return b; };
+    return { group, mesh, data, box };
+  };
+
+  // Camera keyframes in story seconds. They glide through the keys; two equal keys in a row hold still.
+  // 2D: { at, x, y, zoom } where (x, y) is the point to centre, as a share of the view (0.5, 0.5 = the middle).
+  //   const cam = ctx.cam2d([...]);  g.save(); cam.apply(g, view, st.t); ...draw in 0..view.w, 0..view.h...; g.restore();
+  scope.cam2d = (keys) => {
+    const f = keyed(keys.map((k) => ({ at: k.at, v: [k.x ?? 0.5, k.y ?? 0.5, Math.log(k.zoom ?? 1)] }))), v = [];
+    const at = (t) => { f(t, v); return { x: v[0], y: v[1], zoom: Math.exp(v[2]) }; };
+    return {
+      at,
+      apply(g, view, t) { const c = at(t); g.translate(view.w / 2, view.h / 2); g.scale(c.zoom, c.zoom); g.translate(-c.x * view.w, -c.y * view.h); return c; },
+      point(view, t, px, py) { const c = at(t); return [view.w / 2 + (px - c.x * view.w) * c.zoom, view.h / 2 + (py - c.y * view.h) * c.zoom]; },
+    };
+  };
+  // 3D: { at, pos: [x,y,z], look: [x,y,z], fov }. Frame each key for a square view: a narrower view (a phone)
+  // widens the lens so nothing at the sides is lost. Dragging the stage turns the view; it swings back by itself.
+  //   const cam = ctx.cam3(s3.camera, [...]);  cam.apply(st.t, aspect);
+  scope.cam3 = (camera, keys, { turn = true, yaw = 1.1, pitch = 0.5 } = {}) => {
+    const f = keyed(keys.map((k) => ({ at: k.at, v: [...k.pos, ...k.look, Math.log(k.fov ?? camera.fov)] }))), v = [];
+    const o = { yaw: 0, pitch: 0, held: false, rest: 9 };
+    if (turn) {
+      let from = null;
+      scope.drag(stage, {
+        start: (p) => { from = { x: p.x, y: p.y, a: o.yaw, b: o.pitch }; o.held = true; },
+        move: (p) => { o.yaw = clamp(from.a - (p.x - from.x) * 0.008, -yaw, yaw); o.pitch = clamp(from.b + (p.y - from.y) * 0.006, -pitch, pitch); },
+        end: () => { o.held = false; o.rest = 0; },
+      });
+      scope.loop((t, dt) => {
+        if (o.held || (!o.yaw && !o.pitch)) return;
+        o.rest += dt;
+        if (o.rest > 2) { const k = Math.exp(-dt * 2.5); o.yaw *= k; o.pitch *= k; if (Math.abs(o.yaw) + Math.abs(o.pitch) < 1e-3) o.yaw = o.pitch = 0; }
+      });
+    }
+    return {
+      turn: o,
+      apply(t, aspect = camera.aspect) {
+        f(t, v);
+        const dx = v[0] - v[3], dy = v[1] - v[4], dz = v[2] - v[5], r = Math.hypot(dx, dy, dz) || 1e-6;
+        const th = Math.atan2(dx, dz) + o.yaw, ph = clamp(Math.asin(clamp(dy / r, -1, 1)) + o.pitch, -1.5, 1.5);
+        camera.position.set(v[3] + r * Math.sin(th) * Math.cos(ph), v[4] + r * Math.sin(ph), v[5] + r * Math.cos(th) * Math.cos(ph));
+        const tan = Math.tan(Math.exp(v[6]) * Math.PI / 360) * Math.max(1, 1 / aspect);
+        camera.fov = Math.atan(tan) * 360 / Math.PI;
+        camera.aspect = aspect;
+        camera.lookAt(v[3], v[4], v[5]);
+        camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+      },
+    };
+  };
+
+  /* -- the story: one clock for both sides, with its beats in the control row (docs/story-plan.md) -- */
+  // Call it BEFORE ctx.canvas2d / ctx.loop, so a frame draws the moment the clock has just reached.
+  // Draw as a pure function of st.t: then pausing, seeking and the stills are exact.
+  scope.story = (beats, { hold = 1.2, still = 0, veil = true } = {}) => {
+    const starts = []; let total = 0;
+    for (const b of beats) { starts.push(total); total += b.s; }
+    const MAX = total - 1e-4;
+    let c = reducedMotion ? clamp(still, 0, MAX) : 0;      // the clock: 0 .. total + hold (st.t stops at total)
+    let on = !reducedMotion, wait = 0, looped = false;
+    const el = h('div', 'k-story'), btn = h('button', 'k-play'), row = h('div', 'k-beats'), dim = h('i', 'k-veil');
+    btn.type = 'button';
+    el.append(btn, row);
+    const segs = beats.map((b, i) => {
+      const s = h('button', 'k-beat' + (b.turn ? ' turn' : ''));
+      s.type = 'button'; s.style.flexGrow = Math.max(2.2, b.s);
+      const bar = h('i', 'k-beat-bar'), fill = h('i', 'k-beat-fill');
+      bar.append(fill); s.append(bar, h('span', 'k-beat-name', b.label));
+      s.addEventListener('click', () => { st.seek(i); });
+      row.append(s);
+      return { el: s, fill };
+    });
+    const st = {
+      beats, total, starts, still, seed: 0,
+      get t() { return Math.min(c, total); },
+      get beat() { let i = beats.length - 1; while (i > 0 && c < starts[i]) i--; return i; },
+      get k() { const i = st.beat; return clamp((c - starts[i]) / beats[i].s); },
+      get playing() { return on; },
+      at: (i, e = ease.inOut) => e(clamp((c - starts[i]) / beats[i].s)),
+      span: (a, b, e = ease.inOut) => e(clamp((Math.min(c, total) - a) / Math.max(1e-6, b - a))),
+      seek(i) { i = clamp(i | 0, 0, beats.length - 1); st.go(starts[i] + (reducedMotion && !on ? 0.6 * beats[i].s : 0)); },
+      go(t) { c = clamp(t, 0, total); wait = 0; looped = false; paint(); scope.invalidate(); },
+      pause() { on = false; paint(); scope.invalidate(); },
+      play() { on = true; wait = 0; if (c >= total) { c = 0; st.seed++; } paint(); scope.invalidate(); kick(); },
+      hold(sec) { wait = Math.max(wait, sec); },
+    };
+    let shown = null;
+    const paint = () => {
+      if (shown !== on) { shown = on; btn.innerHTML = on ? ICONS.pause : ICONS.play; btn.setAttribute('aria-label', on ? 'Pause' : 'Play'); }
+      const now = st.beat;
+      segs.forEach((s, i) => {
+        s.fill.style.transform = `scaleX(${clamp((c - starts[i]) / beats[i].s).toFixed(4)})`;
+        if (s.now !== (i === now)) { s.now = i === now; if (s.now) s.el.setAttribute('aria-current', 'true'); else s.el.removeAttribute('aria-current'); }
+      });
+      el.style.setProperty('--all', clamp(c / total).toFixed(4));
+      // the loop's seam: the picture dips to the stage colour and comes back, so nothing jumps
+      const v = !veil || !on ? 0 : Math.max(smooth(total + hold - 0.4, total + hold, c), looped ? 1 - smooth(0, 0.45, c) : 0);
+      if (dim.v !== v) { dim.v = v; dim.style.opacity = v; }
+    };
+    btn.addEventListener('click', () => (on ? st.pause() : st.play()));
+    controls.prepend(el);
+    stage.appendChild(dim);
+    scope.loop((t, dt) => {
+      if (!on || !(scope.settled || reducedMotion)) return;
+      if (wait > 0) { wait -= dt; return; }
+      c += dt;
+      if (c >= total + hold) { c = 0; st.seed++; looped = true; }
+      paint();
+      if (reducedMotion) scope.invalidate();
+    }, { still: false, gate: () => on || !reducedMotion });
+    paint();
+    undo.push(() => { el.remove(); dim.remove(); });
+    scope.storyState = st;
+    return st;
+  };
+  // The one experiment button, at the right of the control row. Returns { el, set(label), enabled(bool) }.
+  scope.action = ({ label, onPress }) => {
+    const b = h('button', 'k-action', label);
+    b.type = 'button';
+    scope.on(b, 'click', () => { if (onPress) onPress(); scope.invalidate(); });
+    controls.append(b);
+    undo.push(() => b.remove());
+    return { el: b, set(s) { b.textContent = s; }, enabled(v) { b.disabled = !v; } };
   };
 
   /* -- controls: they go into the frame's control area and redraw the demo when used -- */
