@@ -189,7 +189,7 @@ export function infrared(ctx) {
   ctx.canvas2d((g, v, t) => {
     if (!v.perfect) return;
     const warm = 0.22 + 0.78 * smooth(0.6, 0.84, run.at(run.len * (0.45 * st.span(0, 2.8) + 0.55 * st.span(3.6, 7.2)))[1]);
-    const big = v.w > 560, iw = clamp(v.w * 0.42, 150, 250), ih = Math.round(iw * 0.56), ix = 10, iy = 10;
+    const big = v.w > 560, iw = clamp(v.w * 0.42, 150, 250), ih = Math.round(iw * 0.56), ix = 10, iy = ctx.split ? 36 : 10;      // below the side's name when both sides show
     panel(g, ix, iy, iw, ih, 12, 0.82);
     g.save(); g.beginPath(); g.roundRect(ix, iy, iw, ih, 12); g.clip();
     const my = iy + ih * 0.56, th = ih * 0.11, fs = big ? 12 : 10.5;
