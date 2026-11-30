@@ -156,11 +156,11 @@ and skin. The arteries and nerves are tubes drawn in code along the courses the 
 
 | Demo | Value | Used for |
 |---|---|---|
-| airway | a swallow lasts 1.9 s on screen (slowed down; a real one takes about 1 s) | the animation |
-| airway | 1.7 s to 0.12 s between swallows | the "Eating" slider |
-| airway | every 3rd swallow goes wrong above the slider's middle, every 2nd near "Fast" | how often the Original coughs. Not a measured rate: eating fast raises the risk, the notes give no number |
-| airway | breathing 0.27 breaths a second | the air dots |
-| nerve | signal speed 0.1 m/s on screen (a real nerve: tens of m/s) | slow motion, so the two paths can be followed |
+| airway | a swallow lasts 2.2 s on screen (slowed down; a real one takes about 1 s) | the story |
+| airway | two mouthfuls in the story, at 2.6 s and 6.1 s; the second, hurried one sends a crumb into the windpipe and the cough comes at 9 s | the story. Not a measured rate: eating fast raises the risk, the notes give no number |
+| airway | breathing 0.27 breaths a second; the Original's air stops for each swallow, the Perfect's never does | the air dots |
+| nerve | the command takes 7.4 s to travel the Original's long route, about 0.05 m/s on screen (a real nerve: tens of m/s) | slow motion, so the two paths can be followed; the Perfect's arrives first at the same speed |
+| nerve | the voice box rocks and brightens and rings of sound leave the mouth when the command arrives | the end of the story. Not a measurement |
 | nerve | path from brain stem to voice box about 0.37 m (left, Original) and about 0.11 m (Perfect), measured on the model | the "Nerve length" bars, drawn to scale with no number |
 | nerve | artery radii 4–12.5 mm, nerve radius 2 mm (thicker than life) | visibility |
 

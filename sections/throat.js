@@ -26,12 +26,14 @@ const FOOD_PATH = [[26, 56.3], [38, 55.3], [49, 57.3], [55.6, 63], [59.6, 72], [
 const WRONG = [[60.4, 80], [59.2, 88], [56.6, 94], [55.5, 99], [55.4, 103.5]];   // into the windpipe
 const TUBE = [[[55, 88.5], [56.6, 80], [58.2, 70], [59.4, 60], [59.8, 52.4]], [[61.2, 88.6], [62, 80], [63, 70], [64, 60], [64.4, 52.4]]];   // Perfect: the windpipe's own way up to the nose
 const VERT = [[72.5, 61.5], [71.6, 71], [71.2, 80], [71.2, 89], [71.6, 98], [72.4, 107.5], [73.8, 117.5], [75.6, 128], [77.6, 138.5], [79.8, 149], [82.2, 159.5], [84.8, 170]];
-const SWALLOW = 1.9;                                                        // seconds a swallow takes on screen (slowed down)
 
 function paintHead(g, kit, perfect) {
   const { spline, rng, TAU } = kit, r = rng(7);
   const poly = (pts, t = 0.5) => spline(pts, true, t);
   const skin = poly(SKIN, 0.45);
+  // the cut is a slab with some thickness: its far edge shows behind it, and it throws a soft shadow
+  g.save(); g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = 46; g.shadowOffsetX = 16; g.shadowOffsetY = 22;
+  g.translate(1.7, 1.2); g.fillStyle = '#43262f'; g.fill(skin); g.restore();
   // soft tissue of the face and neck
   const sk = g.createLinearGradient(10, 0, 100, 0);
   sk.addColorStop(0, '#c08a80'); sk.addColorStop(0.45, '#a36a68'); sk.addColorStop(1, '#6f4450');
@@ -95,6 +97,9 @@ function paintHead(g, kit, perfect) {
   const cg = g.createLinearGradient(10, 0, 70, 0);
   cg.addColorStop(0, '#1a1018'); cg.addColorStop(1, '#0c0a12');
   g.fillStyle = cg; g.fill(cav);
+  g.save(); g.clip(cav);                                                               // its walls curve away into the dark
+  for (const [w, a] of [[9, 0.1], [5.5, 0.14], [2.8, 0.2]]) { g.strokeStyle = `rgba(214,128,132,${a})`; g.lineWidth = w; g.stroke(cav); }
+  g.restore();
   g.strokeStyle = '#e39a98'; g.lineWidth = 1.1; g.stroke(cav);                         // its moist pink lining
   g.strokeStyle = 'rgba(255,220,214,.5)'; g.lineWidth = 0.3; g.stroke(cav);
   // the food pipe below: closed flat until something is swallowed
@@ -136,52 +141,79 @@ function paintHead(g, kit, perfect) {
     g.fillStyle = '#b9505c';
     for (const [x, y] of [[58.6, 55.4], [65.2, 55.2]]) { g.beginPath(); g.ellipse(x, y, 1.25, 2.7, 0.08, 0, TAU); g.fill(); }
   }
+  // light from the upper left: the face of the cut catches it and falls into shade toward the back of the neck
+  g.save(); g.clip(skin);
+  const lit = g.createLinearGradient(8, 18, 104, 150);
+  lit.addColorStop(0, 'rgba(255,236,214,.16)'); lit.addColorStop(0.45, 'rgba(0,0,0,0)'); lit.addColorStop(1, 'rgba(4,4,18,.5)');
+  g.fillStyle = lit; g.fillRect(-10, -10, 130, 190);
+  for (const [w, a] of [[9, 0.1], [4.5, 0.14]]) { g.strokeStyle = `rgba(24,8,18,${a})`; g.lineWidth = w; g.stroke(skin); }   // and rounds away at its rim
+  g.restore();
   g.strokeStyle = 'rgba(255,226,214,.5)'; g.lineWidth = 0.45; g.stroke(skin);
   g.fillStyle = '#d9a59a';                                                           // lips
   g.beginPath(); g.ellipse(15.5, 58.6, 1.4, 2.3, 0.2, 0, TAU); g.fill();
   g.beginPath(); g.ellipse(15.6, 63.4, 1.4, 2.2, -0.2, 0, TAU); g.fill();
 }
 
+// The story, in story seconds: breathe, a swallow, a hurried swallow that goes wrong, the cough.
+const S1 = 2.6, S2 = 6.1, S3 = 9.6, GULP = 2.2;         // when the mouthfuls set off, and how long one takes on screen (slowed down)
+const CRUMB_IN = S2 + 0.38 * GULP, COUGH = 9;            // a crumb slips into the windpipe; the cough that brings it back
+const OUT = [[60.4, 80], [60.6, 70], [57.5, 62.5], [49, 57.8], [38, 56.6]];                                               // coughed back up into the mouth
+const BLAST = [[55.4, 104], [56.4, 95], [59.2, 88], [60.5, 80], [60.7, 70], [57.5, 62.5], [49, 57.8], [32, 57.2], [12, 61]];   // the cough's air leaves by the mouth
+const UNITS = [-8, -6, 116, 176];                        // the part of the cut that is painted: x, y, width, height
+
 function airway(ctx) {
   const kit = ctx.kit, { clamp, lerp, smooth, track, spline, TAU, rgba } = kit;
+  const st = ctx.story([{ label: 'Breathe', s: 2.6 }, { label: 'Swallow', s: 3.4 }, { label: 'Wrong way', s: 3, turn: true }, { label: 'Cough', s: 3.4 }], { hold: 1, still: 8.3 });
+  // The camera: the whole head, in to where the two ways cross, down to the windpipe's mouth, out for the cough.
+  const cam = ctx.cam2d([{ at: 0, x: 50, y: 79, zoom: 1 }, { at: 2, x: 50, y: 79, zoom: 1 }, { at: 3.7, x: 55, y: 78, zoom: 1.9 }, { at: 6.1, x: 56, y: 82, zoom: 2.05 },
+    { at: 8.3, x: 56.5, y: 89, zoom: 2.3 }, { at: 8.95, x: 56.5, y: 89, zoom: 2.3 }, { at: 9.7, x: 47, y: 76, zoom: 1.45 }, { at: 10.6, x: 47, y: 76, zoom: 1.45 }, { at: 11.9, x: 50, y: 79, zoom: 1 }, { at: 12.4, x: 50, y: 79, zoom: 1 }]);
   const bump = (u, a, b, c, d) => smooth(a, b, u) - smooth(c, d, u);
-  const tracks = [track(AIR_O), track(AIR_P)], food = track(FOOD_PATH), wrong = track(WRONG);
+  const tracks = [track(AIR_O), track(AIR_P)], food = track(FOOD_PATH), wrong = track(WRONG), out = track(OUT), blast = track(BLAST);
+  const glowWay = [spline(AIR_O, false), spline(AIR_P, false)];
   const cut = (i) => { let s = 0; for (let k = 1; k <= i; k++) s += Math.hypot(FOOD_PATH[k][0] - FOOD_PATH[k - 1][0], FOOD_PATH[k][1] - FOOD_PATH[k - 1][1]); return s; };
   const F1 = cut(2), F2 = cut(6);
-  let pace = 0.62;
-  // u: how far the swallow in progress is (0..1, -1 = between swallows). It starts mid-swallow, so the still picture shows one.
-  const sw = { u: 0.5, fail: false, n: 0, wait: 0 };
-  const breath = [0.9, 0.9];                               // each side's own breathing clock (the Original has to hold it)
-  let lastT = -1;
-  ctx.slider({ label: 'Eating', ends: ['Slow', 'Fast'], value: pace, onInput: (x) => { pace = x; } });
   ctx.legend([{ color: AIR, label: 'Air' }, { color: FOOD, label: 'Food' }]);
-  const start = () => { const every = pace > 0.85 ? 2 : pace > 0.5 ? 3 : 0; sw.n++; sw.u = 0; sw.fail = every > 0 && sw.n % every === 0; };
-  ctx.on(ctx.stage, 'pointerdown', () => { if (sw.u < 0) start(); ctx.invalidate(); });
 
-  function step(dt) {
-    if (sw.u >= 0) { sw.u += dt / (SWALLOW * (sw.fail ? 1.55 : 1)); if (sw.u >= 1) { sw.u = -1; sw.wait = lerp(1.7, 0.12, pace); } }
-    else { sw.wait -= dt; if (sw.wait <= 0) start(); }
-    const u = sw.u, held = u >= 0 && u > 0.1 && u < (sw.fail ? 0.9 : 0.82);
-    if (!held) breath[0] += dt * 0.27;
-    breath[1] += dt * 0.27;
-  }
+  // Everything below is a function of the story's clock.
+  const gulp = (t, perfect) => { for (const a of perfect ? [S1, S2, S3] : [S1, S2]) if (t >= a && t < a + GULP) return a; return -1; };
+  // the Original cannot breathe while it swallows, nor with a crumb in its windpipe
+  const held = (t) => clamp(t - S1 - 0.1 * GULP, 0, 0.72 * GULP) + clamp(t - S2 - 0.1 * GULP, 0, COUGH - S2 - 0.1 * GULP);
+  const breath = (t, perfect) => 0.9 + 0.27 * (perfect ? t : t - held(t) + 1.3 * Math.max(0, t - COUGH - 1.3));       // and it gasps afterwards
+  const holding = (t) => (t > S1 + 0.1 * GULP && t < S1 + 0.82 * GULP) || (t > S2 + 0.1 * GULP && t < COUGH);
+  const coughs = (t) => bump(t, COUGH, COUGH + 0.1, COUGH + 0.3, COUGH + 0.55) + 0.7 * bump(t, COUGH + 0.75, COUGH + 0.85, COUGH + 1.05, COUGH + 1.3);
   const dot = [0, 0];
 
-  function side(g, v, t) {
-    const perfect = v.perfect, s = Math.min(v.w / (VIEW[2] - VIEW[0]), v.h / (VIEW[3] - VIEW[1]));
-    const ox = (v.w - (VIEW[2] - VIEW[0]) * s) / 2 - VIEW[0] * s, oy = (v.h - (VIEW[3] - VIEW[1]) * s) / 2 - VIEW[1] * s;
-    const base = ctx.layer('head' + v.i, `${v.w}x${v.h}@${v.dpr}`, v.w, v.h, v.dpr, (lg) => {
-      const bgd = lg.createRadialGradient(v.w * 0.45, v.h * 0.5, 10, v.w * 0.5, v.h * 0.5, Math.max(v.w, v.h) * 0.8);
-      bgd.addColorStop(0, '#10141f'); bgd.addColorStop(1, '#06080c');
-      lg.fillStyle = bgd; lg.fillRect(0, 0, v.w, v.h);
-      lg.translate(ox, oy); lg.scale(s, s);
-      paintHead(lg, kit, perfect);
-    });
-    g.drawImage(base, 0, 0, base.width / v.dpr, base.height / v.dpr);
-    const u = sw.u, on = u >= 0, fail = on && sw.fail && !perfect;
+  function blob(g, x, y, rx, ry, ang, a) {
+    g.save(); g.translate(x, y); g.rotate(ang); g.globalAlpha = a;
+    g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 7; g.shadowOffsetY = 2;
+    const gr = g.createRadialGradient(-rx * 0.3, -ry * 0.35, 0.1, 0, 0, rx);
+    gr.addColorStop(0, '#fff0c8'); gr.addColorStop(0.45, FOOD); gr.addColorStop(1, '#94601f');
+    g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, TAU); g.fill();
+    g.restore();
+  }
+
+  function side(g, v) {
+    const t = st.t, perfect = v.perfect, c = cam.at(t), jolt = perfect ? 0 : coughs(t);
+    const fit = Math.min(v.w / (VIEW[2] - VIEW[0]), v.h / (VIEW[3] - VIEW[1])), s = fit * c.zoom;
+    const ox = v.w / 2 - (c.x + 0.8 * jolt) * s, oy = v.h / 2 - (c.y - 0.6 * jolt) * s;
+    const bgd = g.createRadialGradient(v.w * 0.4, v.h * 0.36, 10, v.w * 0.5, v.h * 0.5, Math.max(v.w, v.h) * 0.85);
+    bgd.addColorStop(0, '#161d2c'); bgd.addColorStop(1, '#05070b');
+    g.fillStyle = bgd; g.fillRect(0, 0, v.w, v.h);
+    // the head is painted once, finely enough for the closest the camera comes
+    const px = Math.min(fit * 2.3 * v.dpr, Math.sqrt(5.5e6 / (UNITS[2] * UNITS[3])));
+    const base = ctx.layer('head' + v.i, px.toFixed(2), UNITS[2], UNITS[3], px, (lg) => { lg.translate(-UNITS[0], -UNITS[1]); paintHead(lg, kit, perfect); });
+    g.save(); g.translate(ox, oy); g.scale(s, s);
+    g.drawImage(base, UNITS[0], UNITS[1], UNITS[2], UNITS[3]);
+
+    const start = gulp(t, perfect), on = start >= 0, u = on ? (t - start) / GULP : -1, fail = on && start === S2 && !perfect;
     const lift = on && !perfect ? bump(u, 0.1, 0.26, 0.62, 0.82) : 0;                       // the soft palate shuts off the nose
     const shut = on && !perfect ? bump(u, 0.18, 0.36, 0.66, 0.86) * (fail ? 0.3 + 0.7 * smooth(0.5, 0.6, u) : 1) : 0;   // the flap covers the windpipe (late, when it goes wrong)
-    g.save(); g.translate(ox, oy); g.scale(s, s);
+    const ph = breath(t, perfect), stopped = !perfect && holding(t);
+
+    // the airway glows with the air in it: dimmer while the breath is held
+    g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+    for (const [w, a] of [[6, 0.035], [3, 0.06]]) { g.strokeStyle = rgba(AIR, a * (stopped ? 0.35 : 1)); g.lineWidth = w; g.stroke(glowWay[v.i]); }
+    g.restore();
 
     // the tongue: it pushes the mouthful back
     const fs = on ? clamp(u < 0.3 ? F1 * smooth(0, 0.3, u) : u < 0.62 ? F1 + (F2 - F1) * smooth(0.3, 0.62, u) : F2 + (food.len - F2) * smooth(0.62, 1, u), 0, food.len) : 0;
@@ -189,30 +221,24 @@ function airway(ctx) {
     const press = on ? bump(u, 0.02, 0.2, 0.4, 0.6) : 0, back = on ? bump(u, 0.22, 0.4, 0.6, 0.8) : 0;
     const tg = TONGUE.map(([x, y], i) => [x + (i >= 4 && i <= 7 ? back * 1.6 : 0) - (perfect && i >= 4 && i <= 7 ? 1.2 : 0), y - (i >= 1 && i <= 3 ? press * 0.9 * (x < bx - 3 ? 1 : 0.2) : 0)]);
     const tp = spline(tg, true, 0.5);
-    const tgr = g.createRadialGradient(36, 62, 3, 40, 70, 30);
-    tgr.addColorStop(0, '#d0606a'); tgr.addColorStop(1, '#8c3446');
+    const tgr = g.createRadialGradient(34, 60, 2, 40, 70, 30);
+    tgr.addColorStop(0, '#e07880'); tgr.addColorStop(0.35, '#c4586a'); tgr.addColorStop(1, '#742a3e');
     g.fillStyle = tgr; g.fill(tp);
     g.save(); g.clip(tp);
     g.strokeStyle = 'rgba(70,14,30,.3)'; g.lineWidth = 0.3;
     for (let i = 0; i < 15; i++) { const a = -2.5 + i * 0.165; g.beginPath(); g.moveTo(25, 75.5); g.quadraticCurveTo(25 + Math.cos(a) * 14, 75.5 + Math.sin(a) * 9, 26 + Math.cos(a * 0.82 + 0.1) * 34, 75.5 + Math.sin(a * 0.82 + 0.1) * 24); g.stroke(); }
-    g.strokeStyle = 'rgba(255,196,196,.55)'; g.lineWidth = 1; g.stroke(tp);
+    g.strokeStyle = 'rgba(40,6,20,.4)'; g.lineWidth = 3.4; g.stroke(tp);                    // it rounds away at its edge
+    g.strokeStyle = 'rgba(255,206,206,.6)'; g.lineWidth = 0.8; g.stroke(tp);                // and is wet
     g.restore();
 
     // the mouthful (drawn first on the Perfect side: there it passes on both sides of the airway, out of this cut)
     const mouthful = () => {
-      if (!on) { blob(g, 31, 57.5, 3.1, 1.2, -0.03, 0.85); return; }                          // the next one waits on the tongue
+      if (!on) { if (t < (perfect ? S3 : S2) + GULP) blob(g, 31, 57.5, 3.1, 1.2, -0.03, 0.85); return; }   // the next one waits on the tongue
       const fa = food.at(Math.min(food.len, fs + 0.6), [0, 0]), ang = Math.atan2(fa[1] - by, fa[0] - bx);
       const long = fs > F2 ? 1 : 0, around = perfect ? bump(by, 62, 68, 82, 88) : 0;
       blob(g, bx, by, lerp(3, 4.2, long) * (fail ? 0.86 : 1), lerp(2.1, 1.75, long), ang, 1 - 0.55 * around);
       if (fs > F2) { g.strokeStyle = '#d98f8e'; g.lineWidth = 0.7; g.beginPath(); g.ellipse(bx, by, 4.7, 2.3, ang, 0, TAU); g.stroke(); }   // the food pipe stretched around it
     };
-    function blob(gg, x, y, rx, ry, ang, a) {
-      gg.save(); gg.translate(x, y); gg.rotate(ang); gg.globalAlpha = a;
-      const gr = gg.createRadialGradient(-rx * 0.3, -ry * 0.35, 0.1, 0, 0, rx);
-      gr.addColorStop(0, '#ffe6ae'); gr.addColorStop(0.5, FOOD); gr.addColorStop(1, '#a8702a');
-      gg.fillStyle = gr; gg.beginPath(); gg.ellipse(0, 0, rx, ry, 0, 0, TAU); gg.fill();
-      gg.restore();
-    }
     if (perfect) {
       mouthful();
       // ...so the airway's own walls are drawn over it
@@ -220,50 +246,69 @@ function airway(ctx) {
     }
 
     // the soft palate
-    const pa = lerp(1.02, 0.2, lift), pl = perfect ? 9.2 : lerp(13.2, 13, lift), px = 50.6, py = 54.8;
-    const tipx = perfect ? 58.4 : px + Math.cos(pa) * pl, tipy = perfect ? 58.2 : py + Math.sin(pa) * pl;
+    const pa = lerp(1.02, 0.2, lift), pl = perfect ? 9.2 : lerp(13.2, 13, lift), px0 = 50.6, py0 = 54.8;
+    const tipx = perfect ? 58.4 : px0 + Math.cos(pa) * pl, tipy = perfect ? 58.2 : py0 + Math.sin(pa) * pl;
     g.lineCap = 'round';
-    for (const [w, col] of [[3, '#b85462'], [1.7, '#dc8088']]) {
-      g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(px, py);
-      g.quadraticCurveTo(px + (tipx - px) * 0.55 + (perfect ? 0 : 1.6 * (1 - lift)), py + (tipy - py) * 0.3, tipx, tipy); g.stroke();
+    for (const [w, col] of [[3, '#9c4252'], [1.9, '#dc8088'], [0.5, '#f6b8b8']]) {
+      g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(px0, py0 - (w < 1 ? 0.5 : 0));
+      g.quadraticCurveTo(px0 + (tipx - px0) * 0.55 + (perfect ? 0 : 1.6 * (1 - lift)), py0 + (tipy - py0) * 0.3 - (w < 1 ? 0.5 : 0), tipx, tipy - (w < 1 ? 0.4 : 0)); g.stroke();
     }
     // the flap over the windpipe
     if (!perfect) {
       const ea = lerp(-1.28, 0.02, shut), el = lerp(9.9, 8, shut), ex = 55.2 + Math.cos(ea) * el, ey = 88.2 + Math.sin(ea) * el;
-      for (const [w, col] of [[1.9, '#b9a878'], [1.05, '#f1e8c6']]) {
+      for (const [w, col] of [[1.9, '#a8966a'], [1.05, '#f1e8c6']]) {
         g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(55.2, 88.2); g.quadraticCurveTo(55.2 + Math.cos(ea - 0.35) * el * 0.55, 88.2 + Math.sin(ea - 0.35) * el * 0.55, ex, ey); g.stroke();
       }
     }
     if (!perfect) mouthful();
 
     // air: breathing in and out through the nose
-    const tr = tracks[v.i], ph = breath[v.i], N = 46;
-    const cough = fail ? bump(u, 0.66, 0.72, 0.8, 0.9) : 0;
-    const off = 30 * (0.5 - 0.5 * Math.cos(TAU * ph)) - cough * 26;                        // in ... and out again (a cough is a hard push out)
-    const stopped = on && !perfect && u > 0.1 && u < (sw.fail ? 0.66 : 0.82);
+    const tr = tracks[v.i], N = 46;
+    const off = 30 * (0.5 - 0.5 * Math.cos(TAU * ph)) - jolt * 26;                          // in ... and out again (a cough is a hard push out)
     for (let i = 0; i < N; i++) {
       const sp = ((i / N) * tr.len + off + 2 * tr.len) % tr.len, p = tr.at(sp, dot);
       const edge = smooth(0, 6, sp) * smooth(0, 6, tr.len - sp), wide = sp > 52 && sp < 92 ? 1.5 : 0.9;
       const x = p[0] + Math.cos(i * 2.4) * wide * Math.sin(i * 7.1 + t * 0.7), y = p[1] + Math.sin(i * 2.4) * wide * Math.sin(i * 7.1 + t * 0.7);
-      g.fillStyle = rgba(AIR, (stopped ? 0.32 : 0.24) * edge); g.beginPath(); g.arc(x, y, 1.35, 0, TAU); g.fill();
-      g.fillStyle = rgba(AIR, (stopped ? 0.5 : 0.95) * edge); g.beginPath(); g.arc(x, y, 0.55, 0, TAU); g.fill();
+      g.fillStyle = rgba(AIR, (stopped ? 0.2 : 0.24) * edge); g.beginPath(); g.arc(x, y, 1.35, 0, TAU); g.fill();
+      g.fillStyle = rgba(AIR, (stopped ? 0.4 : 0.95) * edge); g.beginPath(); g.arc(x, y, 0.55, 0, TAU); g.fill();
     }
-    // a crumb that went down the windpipe, and is coughed back up
-    if (fail && u > 0.38 && u < 0.9) {
-      const k = u < 0.6 ? smooth(0.38, 0.6, u) : 1 - smooth(0.7, 0.86, u), p = wrong.at(k * wrong.len, dot), hot = bump(u, 0.5, 0.6, 0.76, 0.88);
-      g.fillStyle = `rgba(255,70,70,${0.3 * hot})`; g.beginPath(); g.arc(55.6, 97, 7 + 3 * Math.sin(t * 16), 0, TAU); g.fill();
-      g.fillStyle = '#ff7a5c'; g.beginPath(); g.arc(p[0], p[1], 1.25, 0, TAU); g.fill();
-      g.strokeStyle = '#fff'; g.lineWidth = 0.35; g.stroke();
+    if (!perfect) {
+      // the crumb that went down the windpipe: the alarm, then the cough that throws it back up
+      if (t > CRUMB_IN && t < COUGH + 1.6) {
+        const alarm = smooth(CRUMB_IN + 0.5, CRUMB_IN + 1.1, t) * (1 - smooth(COUGH + 0.3, COUGH + 0.9, t));
+        const down = smooth(CRUMB_IN, CRUMB_IN + 0.9, t), up = smooth(COUGH + 0.03, COUGH + 0.4, t), flown = smooth(COUGH + 0.4, COUGH + 1.05, t);
+        const p = flown > 0 ? out.at(flown * out.len, dot) : wrong.at((down - up) * wrong.len, dot);
+        const halo = g.createRadialGradient(55.6, 97, 0.5, 55.6, 97, 9 + 1.5 * Math.sin(t * 15));
+        halo.addColorStop(0, `rgba(255,70,60,${0.55 * alarm})`); halo.addColorStop(1, 'rgba(255,70,60,0)');
+        g.fillStyle = halo; g.beginPath(); g.arc(55.6, 97, 11, 0, TAU); g.fill();
+        g.globalAlpha = 1 - smooth(COUGH + 1.05, COUGH + 1.6, t);
+        g.fillStyle = '#ff7a5c'; g.beginPath(); g.arc(p[0], p[1], 1.25, 0, TAU); g.fill();
+        g.strokeStyle = '#fff'; g.lineWidth = 0.35; g.stroke();
+        g.globalAlpha = 1;
+      }
+      // the cough: a hard blast of air up the windpipe and out by the mouth
+      for (const [at, power] of [[COUGH, 1], [COUGH + 0.75, 0.7]]) {
+        const k = (t - at) / 0.6;
+        if (k <= 0 || k >= 1) continue;
+        for (let i = 0; i < 16; i++) {
+          const sp = blast.len * clamp(k * 1.35 - i * 0.03), p = blast.at(sp, dot), a = (1 - k) * power * (sp > 0 ? 1 : 0);
+          g.fillStyle = rgba(AIR, 0.3 * a); g.beginPath(); g.arc(p[0] + Math.sin(i * 5.3) * 1.1, p[1] + Math.cos(i * 3.7) * 1.1, 1.9, 0, TAU); g.fill();
+          g.fillStyle = rgba('#ffffff', 0.9 * a); g.beginPath(); g.arc(p[0] + Math.sin(i * 5.3) * 1.1, p[1] + Math.cos(i * 3.7) * 1.1, 0.6, 0, TAU); g.fill();
+        }
+      }
     }
     g.restore();
 
     // the same place seen from above: one shared space, or a pipe of its own in the middle
     const R = clamp(Math.min(v.w, v.h) * 0.135, 40, 74), cx = v.w - R - 12, cy = (ctx.split ? 46 : 12) + R, big = v.w > 480;
-    const lvl = [ox + 62 * s, oy + 75 * s];
-    g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 1; g.setLineDash([3, 4]);
-    g.beginPath(); g.moveTo(ox + 54 * s, lvl[1]); g.lineTo(ox + 67 * s, lvl[1]); g.lineTo(cx - R * 0.5, cy + R * 0.88); g.stroke(); g.setLineDash([]);
-    g.fillStyle = 'rgba(12,15,23,.94)'; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.fill();
-    g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 1; g.stroke();
+    const lvl = oy + 75 * s;
+    if (lvl > cy + R + 20 && lvl < v.h - 8) {
+      g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 1; g.setLineDash([3, 4]);
+      g.beginPath(); g.moveTo(ox + 54 * s, lvl); g.lineTo(ox + 67 * s, lvl); g.lineTo(cx - R * 0.5, cy + R * 0.88); g.stroke(); g.setLineDash([]);
+    }
+    g.save(); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 14;
+    g.fillStyle = 'rgba(12,15,23,.96)'; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.fill(); g.restore();
+    g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.stroke();
     g.save(); g.beginPath(); g.arc(cx, cy, R - 1, 0, TAU); g.clip();
     g.fillStyle = '#cfc2a4'; g.beginPath(); g.ellipse(cx, cy + R * 0.98, R * 0.42, R * 0.3, 0, 0, TAU); g.fill();                    // a neck bone behind
     g.fillStyle = '#8c3446'; g.beginPath(); g.ellipse(cx, cy - R * 0.92, R * 0.62, R * 0.36, 0, 0, TAU); g.fill();                   // the root of the tongue in front
@@ -272,23 +317,21 @@ function airway(ctx) {
     g.strokeStyle = 'rgba(255,220,214,.45)'; g.lineWidth = 1; g.stroke();
     const inCut = on ? bump(by, 62, 70, 80, 90) : 0, puff = 0.75 + 0.25 * Math.sin(TAU * ph * 2);
     const airDots = (r0, a) => { for (let i = 0; i < 6; i++) { const an = i * 1.05 + 0.4, rr = i ? r0 : 0; g.fillStyle = rgba(AIR, a); g.beginPath(); g.arc(cx + Math.cos(an) * rr, cy + R * 0.06 + Math.sin(an) * rr * 0.8, R * 0.05 * puff, 0, TAU); g.fill(); } };
+    const piece = (x, y, rx, ry) => { g.fillStyle = FOOD; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill(); };
     if (perfect) {
-      for (const sg of [-1, 1]) if (inCut > 0.02) blob(g, cx + sg * R * 0.47, cy + R * 0.06, R * 0.17 * inCut, R * 0.26 * inCut, 0, 1);
+      for (const sg of [-1, 1]) if (inCut > 0.02) piece(cx + sg * R * 0.47, cy + R * 0.06, R * 0.17 * inCut, R * 0.26 * inCut);
       g.fillStyle = '#0c0a12'; g.strokeStyle = '#a9c2d2'; g.lineWidth = R * 0.075;
       g.beginPath(); g.arc(cx, cy + R * 0.06, R * 0.22, 0, TAU); g.fill(); g.stroke();
       airDots(R * 0.11, 0.95);
     } else {
-      airDots(R * 0.3, 0.95 * (1 - inCut) * (stopped ? 0.45 : 1));
-      if (inCut > 0.02) blob(g, cx, cy + R * 0.06, R * 0.5 * inCut, R * 0.33 * inCut, 0, 1);
+      airDots(R * 0.3, 0.95 * (1 - inCut) * (stopped ? 0.4 : 1));
+      if (inCut > 0.02) piece(cx, cy + R * 0.06, R * 0.5 * inCut, R * 0.33 * inCut);
     }
     g.restore();
     label(g, kit, 'From above', cx, cy + R + 11, { size: big ? 13 : 11, align: 'center', color: '#9aa3b5' });
   }
 
-  ctx.canvas2d((g, v, t, dt) => {
-    if (t !== lastT) { lastT = t; if (dt > 0) step(dt); }
-    side(g, v, t);
-  });
+  ctx.canvas2d((g, v) => side(g, v));
   return null;
 }
 
@@ -331,10 +374,11 @@ const VESSELS = [
   [0.0038, [[0.006, 1.392, 0.008], [0.019, 1.42, 0.004], [0.026, 1.455, 0.001], [0.031, 1.5, -0.001], [0.034, 1.54, -0.004]]],
   [0.0042, [[0.017, 1.389, -0.008], [0.028, 1.412, -0.01], [0.045, 1.428, -0.008], [0.1, 1.42, -0.008]]],
 ];
-const SPEED = 0.1, GAP = 0.9;          // slow motion: metres a second along the nerve, and the pause before the next signal
+const START = 1, TRAVEL = 7.4;         // story seconds: when the command leaves, and how long the Original's long way round takes (slow motion)
 
 async function nerve(ctx) {
   const kit = ctx.kit, { clamp, smooth } = kit;
+  const st = ctx.story([{ label: 'Command', s: 3 }, { label: 'Detour', s: 3.4, turn: true }, { label: 'Back up', s: 3 }, { label: 'Compare', s: 3 }], { hold: 1, still: 5.2 });
   const s3 = await ctx.three({ fov: 26 });
   if (!s3) return null;
   const { THREE, scene, camera, renderer } = s3;
@@ -385,67 +429,101 @@ async function nerve(ctx) {
   ];
   const lens = routes.map((r) => r.map((c) => c.getLength()));
   const longest = Math.max(...lens[0]);
-  const period = longest / SPEED + GAP;
+
+  // The same command leaves the brain stem on both screens at the same moment and travels at the same speed.
+  const speed = lens[0][0] / TRAVEL;                                       // metres a story second
+  const arrive = lens.map((l) => Math.max(...l) / speed + START);          // when the voice box has heard from both nerves
+  const said = (i, t) => smooth(0, 0.3, t - arrive[i]) * (1 - smooth(2.3, 3.1, t - arrive[i]));
+
+  // the voice box turns about its own middle when it speaks
+  box.geometry.computeBoundingBox();
+  const mid = box.geometry.boundingBox.getCenter(new THREE.Vector3());
+  box.geometry.translate(-mid.x, -mid.y, -mid.z); box.position.copy(mid);
 
   const glow = M.glowTexture(THREE);
-  const sprite = (size) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xfff6d0, blending: THREE.AdditiveBlending, depthTest: false, transparent: true })); sp.scale.setScalar(size); sp.renderOrder = 9; scene.add(sp); return sp; };
+  const hoop = M.glowTexture(THREE, [[0, 'rgba(255,255,255,0)'], [0.6, 'rgba(255,255,255,0)'], [0.8, 'rgba(255,255,255,.95)'], [1, 'rgba(255,255,255,0)']]);
+  const sprite = (size, map = glow, color = 0xfff6d0) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, blending: THREE.AdditiveBlending, depthTest: false, transparent: true })); sp.scale.setScalar(size); sp.renderOrder = 9; scene.add(sp); return sp; };
   const TRAIL = 8;
   const dots = [0, 1].map(() => Array.from({ length: TRAIL }, (_, j) => sprite(0.024 * (1 - j / TRAIL * 0.65))));
   const rings = [0, 1].map(() => sprite(0.01));
+  const spark = sprite(0.03);                                              // the command forming in the brain stem
+  // the voice: rings of sound leaving the voice box, up the throat and out of the mouth
+  const VOICES = 5, voices = Array.from({ length: VOICES }, () => sprite(0.02, hoop, 0xffffff));
+  const way = curve([[0, 1.492, 0.006], [0, 1.53, -0.004], [0, 1.557, 0.02], [0, 1.562, 0.075], [0, 1.556, 0.16]]);
 
-  let now = 0, t0 = 0;
-  const view = M.orbit(ctx, camera, { target: [0.004, 1.448, -0.005], size: [0.21, 0.43], yaw: 0.52, pitch: 0.06, yawRange: [-1.25, 1.25], onTap: () => { t0 = now; } });
-  const turn = ctx.slider({ label: 'Turn', min: -1.25, max: 1.25, value: view.st.yaw, ends: ['Left', 'Right'], onInput: (x) => { view.st.yaw = x; } });
+  // The camera goes with the signal: the whole neck, then in close where the signal is, then back out.
+  const WHOLE = { pos: [0.444, 1.502, 0.765], look: [0.004, 1.448, -0.005] };
+  const AT_BOX = { pos: [0.33, 1.52, 0.45], look: [0.02, 1.49, -0.002] }, AT_HOOK = { pos: [0.36, 1.425, 0.23], look: [0.02, 1.375, -0.012] };
+  const BACK = { pos: [0.294, 1.495, 0.412], look: [0.012, 1.47, 0] }, SPEAKS = { pos: [0.245, 1.51, 0.383], look: [0.01, 1.49, 0] };
+  const cams = [
+    ctx.cam3(camera, [{ at: 0, ...WHOLE }, { at: 1.2, ...WHOLE }, { at: 3.2, ...AT_BOX }, { at: 6, ...AT_HOOK }, { at: 7, ...AT_HOOK }, { at: 8.6, ...BACK }, { at: 9.8, ...BACK }, { at: 11.2, ...WHOLE }, { at: st.total, ...WHOLE }]),
+    ctx.cam3(camera, [{ at: 0, ...WHOLE }, { at: 1.2, ...WHOLE }, { at: 3.2, ...SPEAKS }, { at: 6.2, ...SPEAKS }, { at: 8.2, ...WHOLE }, { at: st.total, ...WHOLE }]),
+  ];
   const over = ctx.canvas();
   const NOTES = [['Voice box', [-0.02, 1.492, 0.02], -1], ['Brain stem', [-0.014, 1.585, -0.02], -1], ['Aorta', [0.01, 1.39, 0.004], 1]];
   const pt = [0, 0], v3 = new THREE.Vector3();
 
-  function draw(mix, i, aspect) {
-    const perfect = mix > 0.5, sd = perfect ? 1 : 0, s = ((now - t0) % period) * SPEED;
-    view.place(aspect, now);
-    upper.paint(col.lerpColors(YELLOW, TEAL, mix), 0.4, 1);
-    lower.paint(col.lerpColors(YELLOW, DIM, mix), 0.4 - 0.36 * mix, 1);
+  function draw(i, aspect) {
+    const t = st.t, s = Math.max(0, t - START) * speed;
+    cams[i].apply(t, aspect);
+    upper.paint(i ? TEAL : YELLOW, 0.4, 1);
+    lower.paint(i ? DIM : YELLOW, i ? 0.04 : 0.4, 1);
     rest.paint(DIM, 0.04, 1);
-    loop.paint(YELLOW, 0.4, 1 - mix);
-    direct.paint(TEAL, 0.5, mix);
-    let hit = 0;
+    loop.paint(YELLOW, 0.4, 1 - i);
+    direct.paint(TEAL, 0.5, i);
+    const ready = smooth(0.2, START, t) * (1 - smooth(START, START + 0.5, t));
+    routes[i][0].getPointAt(0, v3);
+    spark.position.set(0, v3.y + 0.004, v3.z); spark.scale.setScalar(0.02 + 0.03 * ready); spark.material.opacity = ready; spark.visible = ready > 0.01;
     for (let k = 0; k < 2; k++) {
-      const c = routes[sd][k], L = lens[sd][k];
+      const c = routes[i][k], L = lens[i][k];
       for (let j = 0; j < TRAIL; j++) {
         const d = dots[k][j], sj = s - j * 0.0055;
-        d.visible = sj > 0 && sj < L;
+        d.visible = t > START && sj > 0 && sj < L;
         if (d.visible) { c.getPointAt(sj / L, v3); d.position.copy(v3); d.material.opacity = 1 - j / TRAIL; }
       }
-      const since = (s - L) / SPEED, ring = rings[k];                    // seconds since this side's signal arrived
+      const since = (s - L) / speed, ring = rings[k];                     // seconds since this side's signal arrived
       ring.visible = since > 0 && since < 0.7;
       if (ring.visible) { ring.position.set(VOICE[k][0], VOICE[k][1], VOICE[k][2]); ring.scale.setScalar(0.02 + since * 0.12); ring.material.opacity = 0.9 * (1 - since / 0.7); }
-      if (since > 0) hit = Math.max(hit, 1 - smooth(0, 0.9, since));
     }
-    box.material.emissiveIntensity = 0.8 * hit;
+    // the voice box answers: it rocks and swells, and the sound leaves by the mouth
+    const sp = said(i, t), beat = Math.sin((t - arrive[i]) * 13);
+    box.material.emissiveIntensity = sp * (0.55 + 0.3 * beat);
+    box.scale.setScalar(1 + 0.05 * sp * beat);
+    box.rotation.x = 0.13 * sp * Math.sin((t - arrive[i]) * 7);
+    box.position.y = mid.y + 0.004 * sp;
+    for (let j = 0; j < VOICES; j++) {
+      const u = (((t - arrive[i]) * 0.55 + j / VOICES) % 1 + 1) % 1, v = voices[j];
+      v.visible = sp > 0.02 && t - arrive[i] > u / 0.55 - 0.05;
+      if (v.visible) { way.getPointAt(u, v3); v.position.copy(v3); v.scale.setScalar(0.018 + 0.06 * u); v.material.opacity = sp * Math.sin(Math.PI * u) * 0.85; }
+    }
+  }
 
-    // labels, and the nerve laid out straight, on the 2D layer over this side
-    const g = over.g, x0 = ctx.split ? i * over.w / 2 : 0, w = ctx.split ? over.w / 2 : over.w, h = over.h, big = w > 520, fs = big ? 13.5 : 11.5;
+  // labels, and the nerve laid out straight, on the 2D layer over a side
+  function notes(g, i, x0, w) {
+    const t = st.t, s = Math.max(0, t - START) * speed, h = over.h, big = w > 520, fs = big ? 13.5 : 11.5;
     g.save(); g.beginPath(); g.rect(x0, 0, w, h); g.clip();
+    cams[i].apply(t, w / h);
     for (const [name, p, dir] of NOTES) {
       M.project(THREE, camera, p, x0, w, h, pt);
+      if (pt[1] < 26 || pt[1] > h - 54) continue;
       const lx = pt[0] + dir * (big ? 70 : 38);
       g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 1; g.beginPath(); g.moveTo(pt[0], pt[1]); g.lineTo(lx, pt[1]); g.stroke();
       label(g, kit, name, lx + dir * 5, pt[1], { size: fs, align: dir < 0 ? 'right' : 'left' });
     }
-    const bx = x0 + 16, by = h - (big ? 28 : 18), full = w - 32, L = lens[sd][0], len = full * L / longest;
+    const bx = x0 + 16, by = h - (big ? 28 : 18), full = w - 32, L = lens[i][0], len = full * L / longest;
     label(g, kit, 'Nerve length', bx, by - 15, { size: fs, color: '#9aa3b5' });
     g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,.1)'; g.lineWidth = 5; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + full, by); g.stroke();
-    g.strokeStyle = perfect ? ctx.accent : '#f6d868'; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + len, by); g.stroke();
+    g.strokeStyle = i ? ctx.accent : '#f6d868'; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + len, by); g.stroke();
     g.fillStyle = '#fff'; g.beginPath(); g.arc(bx + len * clamp(s / L), by, 5.5, 0, kit.TAU); g.fill();
     g.restore();
   }
 
-  ctx.loop((t) => {
-    now = t;
-    if (view.st.held) turn.set(view.st.yaw);
-    over.g.setTransform(over.dpr, 0, 0, over.dpr, 0, 0); over.g.clearRect(0, 0, over.w, over.h);
-    M.renderSides(ctx, s3, draw);
-  }, { stillAt: 1.15 });
+  ctx.loop(() => {
+    const g = over.g;
+    g.setTransform(over.dpr, 0, 0, over.dpr, 0, 0); g.clearRect(0, 0, over.w, over.h);
+    s3.sides(draw);
+    if (ctx.split) { notes(g, 0, 0, over.w / 2); notes(g, 1, over.w / 2, over.w / 2); } else notes(g, ctx.mix > 0.5 ? 1 : 0, 0, over.w);
+  });
   return null;
 }
 
@@ -454,14 +532,14 @@ export const demos = [
   {
     id: 'airway', title: 'Airway separate from the food pipe, as in whales.',
     caption: { original: 'Airway and food pipe are not separate.' }, borrowed: ['Whales'],
-    help: 'Tap the picture to swallow. Eat faster and see what goes wrong.',
-    labels: ['Eating', 'Slow', 'Fast', 'Air', 'Food', 'From above'],
+    help: 'Two mouthfuls, the second one hurried. Watch the air while each goes down.',
+    labels: ['Breathe', 'Swallow', 'Wrong way', 'Cough', 'Air', 'Food', 'From above'],
     mount: airway,
   },
   {
     id: 'nerve', title: 'Recurrent laryngeal nerve rerouted.',
-    help: 'Drag to turn the view. Tap to send a signal.',
-    labels: ['Turn', 'Left', 'Right', 'Voice box', 'Brain stem', 'Aorta', 'Nerve length'],
+    help: 'One command to speak leaves the brain stem. Drag to turn the view.',
+    labels: ['Command', 'Detour', 'Back up', 'Compare', 'Voice box', 'Brain stem', 'Aorta', 'Nerve length'],
     mount: nerve,
   },
 ];

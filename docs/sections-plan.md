@@ -358,8 +358,8 @@ Animals: Pit viper, Birds, Sharks and platypus, Seals, Desert ant, Cat.
 
 | Line | Kind | Visual idea | Status |
 |---|---|---|---|
-| Airway separate from the food pipe, as in whales. | change | A real side cut of head and neck: press to swallow; food crosses the airway behind a flap that can fail, or travels its own tube while breathing goes on. | built (`airway`) |
-| Recurrent laryngeal nerve rerouted. | change | Neck and chest in 3D: the nerve loops down under the great artery and back up to the voice box, or runs straight. A signal travels both. | built (`nerve`) |
+| Airway separate from the food pipe, as in whales. | change | Story, a lit side cut of head and neck: a breath, a mouthful, the camera moves into the crossing, a hurried mouthful sends a crumb down the windpipe and the cough throws it out; on the Perfect side the food passes its own tube and the air never stops. | built (`airway`) |
+| Recurrent laryngeal nerve rerouted. | change | Story, neck and chest in 3D on the real model: one command to speak leaves the brain stem, the camera follows it down under the great artery and back up; the Perfect's short branch arrives first, the voice box moves and sound leaves the mouth. Drag turns the view. | built (`nerve`) |
 
 ### Gut (open)
 
