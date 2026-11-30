@@ -5,7 +5,7 @@
 
 const Q = new URL(import.meta.url).search;
 const { label, swimmer, fish, walker } = await import('./senses/draw.js' + Q);
-const { story, tick, look } = await import('./senses/story.js' + Q);
+const { look } = await import('./senses/cam.js' + Q);
 const views = await import('./senses/views.js' + Q);
 const { righting } = await import('./senses/fall.js' + Q);
 const straight = (x) => x;
@@ -15,7 +15,7 @@ const straight = (x) => x;
 // them, so that swimmer follows the trail to the fish while the other searches the wrong water.
 function wake(ctx) {
   const kit = ctx.kit, { clamp, lerp, TAU, rng, track, splinePoints, ease } = kit;
-  const st = story(ctx, [{ label: 'Fish passes', s: 3.2 }, { label: 'Lost', s: 2.6, turn: true }, { label: 'Trail', s: 5 }, { label: 'Found', s: 2.4 }], { hold: 1.4, still: 8.6 });
+  const st = ctx.story([{ label: 'Fish', s: 3.2 }, { label: 'Lost', s: 2.6, turn: true }, { label: 'Trail', s: 5 }, { label: 'Found', s: 2.4 }], { hold: 1.4, still: 8.6 });
   const SIGHT = 0.17, FEEL = 0.1, LEN = 0.27, GAP = 0.03, SWIM = 9.5, POW = 2.2, MOTES = 300;       // world units: the pool is 1 high
   let made = null;
 
@@ -58,7 +58,6 @@ function wake(ctx) {
   ctx.legend([{ color: '#cfeee8', label: 'Wake' }, { color: 'rgba(150,215,210,.5)', label: 'Sight' }]);
 
   ctx.canvas2d((g, v, t) => {
-    tick(st, t);
     const T = st.t, s = v.h, A = v.w / v.h;
     if (!made || Math.abs(made.A - A) > 0.002) made = make(A);
     const M = made, way = M.ways[v.i], join = M.joins[v.i];
@@ -146,7 +145,7 @@ function wake(ctx) {
 function ant(ctx) {
   const kit = ctx.kit, { clamp, lerp, smooth, TAU, rng, track, splinePoints } = kit;
   const OUT = 6, TURN = 1.6, BACK = 6.2, PACE = 0.2, HOME = [-0.3, 0.27];
-  const st = story(ctx, [{ label: 'Wander', s: OUT }, { label: 'Turn back', s: TURN, turn: true }, { label: 'Way home', s: BACK }], { hold: 1.6, still: 10.6 });
+  const st = ctx.story([{ label: 'Wander', s: OUT }, { label: 'Turn back', s: TURN, turn: true }, { label: 'Way home', s: BACK }], { hold: 1.6, still: 10.6 });
   const inked = 'rgba(96,66,36,.6)';
 
   // The way back without the sense: a rough guess at the direction, then drifting round in loops.
@@ -183,7 +182,6 @@ function ant(ctx) {
   }
 
   ctx.canvas2d((g, v, t) => {
-    tick(st, t);
     const T = st.t, u = Math.min(v.w, v.h);
     // the sand: painted once
     const sand = ctx.layer('sand' + v.i, `${v.w}x${v.h}@${v.dpr}`, v.w, v.h, v.dpr, (lg) => {
@@ -282,7 +280,7 @@ function ant(ctx) {
 // and the skin feels the water it pushes. The other swimmer is simply in the dark.
 function also(ctx) {
   const kit = ctx.kit, { clamp, lerp, TAU, rng, spline, splinePoints, track } = kit;
-  const st = story(ctx, [{ label: 'Dark', s: 2 }, { label: 'Echolocation', s: 4.6, turn: true }, { label: 'Flow sensing', s: 5.2 }], { hold: 1.4, still: 4.9 });
+  const st = ctx.story([{ label: 'Dark', s: 2 }, { label: 'Echolocation', s: 4.6, turn: true }, { label: 'Flow sensing', s: 5.2 }], { hold: 1.4, still: 4.9 });
   const SOUND = 0.5, FADE = 2.8, CLICKS = [2.1, 4.3], HY = 0.72, LEN = 0.27;      // how fast a click spreads (pool heights a second), how long an echo stays in mind
   const r0 = rng(21);
   const rocks = [[0.2, 0.26, 0.13], [0.72, 0.17, 0.11], [0.86, 0.5, 0.1], [0.12, 0.6, 0.085], [0.5, 0.36, 0.06]].map(([x, y, rad]) => {
@@ -302,7 +300,6 @@ function also(ctx) {
   let made = null;
 
   ctx.canvas2d((g, v, t) => {
-    tick(st, t);
     const T = st.t, A = v.w / v.h, s = v.h, hx = 0.5 * A, L = LEN * s;
     if (!made || Math.abs(made.A - A) > 0.002) made = { A, pass: track(splinePoints([[hx + 0.4, HY - 0.72], [hx + 0.2, HY - 0.36], [hx + 0.095, HY - 0.06], [hx + 0.1, HY + 0.13], [hx + 0.26, HY + 0.4]], false, 10)) };
     const fd = made.pass.len * st.span(6.9, 11.5, straight), F = made.pass.at(fd).slice(), F2 = made.pass.at(Math.min(made.pass.len, fd + 0.01));
@@ -378,7 +375,7 @@ function also(ctx) {
 // room, and in the end it no longer fits the skull. Units: a box about 1 wide; x to the right (the face is to the left), y down.
 function cortex(ctx) {
   const kit = ctx.kit, { TAU, rng, spline, splinePoints, inPolygon, smooth, lerp } = kit;
-  const st = story(ctx, [{ label: 'Today', s: 2.2 }, { label: 'New senses', s: 6 }, { label: 'No room', s: 3, turn: true }], { hold: 1.6, still: 9.8 });
+  const st = ctx.story([{ label: 'Today', s: 2.2 }, { label: 'New senses', s: 6 }, { label: 'No room', s: 3, turn: true }], { hold: 1.6, still: 9.8 });
   const GROW = 0.4;                                             // extra cortex with every new sense switched on (the notes say ~30-50%)
   const RIM = [[0.06, 0.47], [0.1, 0.29], [0.24, 0.14], [0.43, 0.065], [0.62, 0.08], [0.79, 0.165], [0.9, 0.3], [0.95, 0.46], [0.9, 0.58], [0.76, 0.635], [0.61, 0.66], [0.47, 0.75], [0.33, 0.775], [0.225, 0.7], [0.245, 0.6], [0.14, 0.585]];
   const SYLVIAN = [[0.245, 0.6], [0.4, 0.535], [0.56, 0.46], [0.69, 0.4]], CENTRAL = [[0.51, 0.075], [0.485, 0.2], [0.45, 0.33], [0.425, 0.45]];
@@ -390,7 +387,6 @@ function cortex(ctx) {
   const rim = splinePoints(RIM, true, 8);
 
   ctx.canvas2d((g, v, t) => {
-    tick(st, t);
     const added = st.span(2.4, 8, straight), tight = st.at(2), T = st.t;
     g.fillStyle = '#0b0f17'; g.fillRect(0, 0, v.w, v.h);
     const u = Math.min(v.w / 1.16, v.h / 1.1), ox = (v.w - 1.0 * u) / 2 + 0.01 * u, oy = (v.h - 0.94 * u) / 2 + 0.04 * u;
@@ -498,7 +494,7 @@ export const demos = [
   {
     id: 'magnetic', title: 'Magnetoreception.',
     borrowed: ['Birds'],
-    labels: ['Set out', 'Fog', 'Walk blind', 'Fog lifts', 'North'],
+    labels: ['Set out', 'Fog', 'Blind', 'Clear', 'North'],
     mount: views.magnetic,
   },
   {
@@ -510,7 +506,7 @@ export const demos = [
   {
     id: 'whiskers', title: 'Whiskers that track wakes.',
     borrowed: ['Seals'],
-    labels: ['Fish passes', 'Lost', 'Trail', 'Found', 'Wake', 'Sight'],
+    labels: ['Fish', 'Lost', 'Trail', 'Found', 'Wake', 'Sight'],
     mount: wake,
   },
   {

@@ -5,7 +5,6 @@
 
 const Q = new URL(import.meta.url).search;
 const { label, panel } = await import('./draw.js' + Q);
-const { story, tick } = await import('./story.js' + Q);
 
 const SHAPES = `
 float ell(vec2 p, vec2 c, vec2 r) { vec2 q = (p - c) / r; return (length(q) - 1.0) * min(r.x, r.y); }
@@ -158,7 +157,7 @@ void main() {
 
 export function infrared(ctx) {
   const { clamp, lerp, smooth, TAU, track, splinePoints, ease } = ctx.kit;
-  const st = story(ctx, [{ label: 'Night', s: 3 }, { label: 'Dark', s: 3.2 }, { label: 'Strike', s: 2.6, turn: true }, { label: 'Caught', s: 2.6 }], { hold: 1.4, still: 7.9 });
+  const st = ctx.story([{ label: 'Night', s: 3 }, { label: 'Dark', s: 3.2 }, { label: 'Strike', s: 2.6, turn: true }, { label: 'Caught', s: 2.6 }], { hold: 1.4, still: 7.9 });
   const run = track(splinePoints([[1.08, 0.6], [0.88, 0.63], [0.72, 0.7], [0.6, 0.76], [0.5, 0.8], [0.42, 0.84]], false, 10));
   const flee = track(splinePoints([[0.42, 0.84], [0.3, 0.87], [0.1, 0.89], [-0.2, 0.9]], false, 8));
   const REST = [0.62, 1.3], SEEN = [0.72, 0.73], P = [[0, 0], [0, 0]], H = [[0, 0, 0.3], [0, 0, 0.3]], step = [0, 0], grip = [0, 0], cam = [0.5, 0.5];
@@ -183,12 +182,11 @@ export function infrared(ctx) {
     sh.set('uPrey0', P[0]); sh.set('uPrey1', P[1]); sh.set('uStep', step); sh.set('uHand0', H[0]); sh.set('uHand1', H[1]); sh.set('uGrip', grip);
     sh.set('uDark', st.span(3.0, 4.6)); sh.set('uZoom', 1 + 0.5 * push); sh.set('uCam', cam);
   }
-  ctx.loop((t) => { tick(st, t); frame(); sh.draw(t); });
+  ctx.loop((t) => { frame(); sh.draw(t); });
 
   // How it is sensed: heat warms a thin membrane, and TRPA1 channels in its nerve endings open.
   ctx.canvas2d((g, v, t) => {
     if (!v.perfect) return;
-    tick(st, t);
     const warm = 0.22 + 0.78 * smooth(0.6, 0.84, run.at(run.len * (0.45 * st.span(0, 2.8) + 0.55 * st.span(3.6, 7.2)))[1]);
     const big = v.w > 560, iw = clamp(v.w * 0.42, 150, 250), ih = Math.round(iw * 0.56), ix = 10, iy = 10;
     panel(g, ix, iy, iw, ih, 12, 0.82);
@@ -315,7 +313,7 @@ void main() {
 
 export function magnetic(ctx) {
   const { clamp, smooth, TAU } = ctx.kit;
-  const st = story(ctx, [{ label: 'Set out', s: 3 }, { label: 'Fog', s: 3, turn: true }, { label: 'Walk blind', s: 4.6 }, { label: 'Fog lifts', s: 3.2 }], { hold: 1.6, still: 9.4 });
+  const st = ctx.story([{ label: 'Set out', s: 3 }, { label: 'Fog', s: 3, turn: true }, { label: 'Blind', s: 4.6 }, { label: 'Clear', s: 3.2 }], { hold: 1.6, still: 9.4 });
   const TOTAL = 13.8, PACE = 2.6;
   // Which way each walker faces. Without a cue a walker drifts round without knowing it; with the field in
   // view every small drift is seen against the band and put right.
@@ -330,7 +328,6 @@ export function magnetic(ctx) {
   const sh = ctx.shader({ frag: MAGNETIC, uniforms: { uYaw: yaw, uPitch: 0.1, uPos0: pos[0], uPos1: pos[1], uNear: closer, uFog: 0 } });
   const fog = () => st.span(3, 5.4) - st.span(10.4, 12.6);
   ctx.loop((t) => {
-    tick(st, t);
     const T = st.t;
     for (let i = 0; i < 2; i++) { const tr = trail(i, T), e = tr[tr.length - 1]; yaw[i] = facing(i, T); pos[i][0] = e[0]; pos[i][1] = e[1]; }
     closer[0] = 1; closer[1] = 1 + 1.3 * T / TOTAL;
@@ -339,7 +336,6 @@ export function magnetic(ctx) {
     sh.draw(t);
   });
   ctx.canvas2d((g, v, t) => {
-    tick(st, t);
     const T = st.t, i = v.i, a = facing(i, T);
     // the walk seen from above: the hut at the top, the start at the bottom
     const m = clamp(v.w * 0.3, 96, 150), mx = 10, my = v.h - m - 10, far = PACE * TOTAL * 1.12, k = (m - 26) / far;
@@ -465,13 +461,12 @@ void main() {
 
 export function electric(ctx) {
   const { lerp, track, splinePoints, ease } = ctx.kit;
-  const st = story(ctx, [{ label: 'Search', s: 5 }, { label: 'Found', s: 3.2, turn: true }, { label: 'Flushed out', s: 3.4 }], { hold: 1.5, still: 7.2 });
+  const st = ctx.story([{ label: 'Search', s: 5 }, { label: 'Found', s: 3.2, turn: true }, { label: 'Flushed out', s: 3.4 }], { hold: 1.5, still: 7.2 });
   const aspect = () => (ctx.split ? ctx.w / 2 : ctx.w) / Math.max(1, ctx.h);
   const H = [[0, 0, 0], [0, 0, 0]], lair = [0, 0], fishAt = [0, 0], cam = [0, 0];
   const sh = ctx.shader({ frag: ELECTRIC, uniforms: { uHand0: H[0], uHand1: H[1], uLair: lair, uFish: fishAt, uTurn0: 0.55, uTurn: 0.55, uOut: 0, uPuff: 0, uShow: 0, uZoom: 1, uCam: cam } });
   let made = 0, sweep = null, away = null;
   ctx.loop((t) => {
-    tick(st, t);
     const T = st.t, a = aspect();
     if (Math.abs(a - made) > 0.002) {                           // the paths, laid out for this shape of view
       made = a;

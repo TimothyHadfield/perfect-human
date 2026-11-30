@@ -324,22 +324,22 @@ Status: **built** or **open**. The idea column is a starting point, not an order
 | Hard limit: heat density. A compact brain needs dedicated cooling. | trade-off | Caption of the cooling screen, or the same power glowing hotter in a smaller volume. | open |
 | Hard limit: head size at birth (wider pelvis, or babies born less developed). | trade-off | Caption (do not draw a redesigned pelvis: rule 5). | open |
 
-### Extra senses (open, id `senses`)
+### Extra senses (built, id `senses`)
 
 Animals: Pit viper, Birds, Sharks and platypus, Seals, Desert ant, Cat.
 
 | Line | Kind | Visual idea | Status |
 |---|---|---|---|
-| Infrared through the TRPA1 channel. | change | A dark scene with a warm animal to drag around: nothing, or its heat picture laid over the view. | open |
-| Magnetoreception. | change | A first-person view to turn by dragging; the Perfect side lays the planet's field over it so north is always felt. | open |
-| Electroreception. | change | A sea floor with a fish hidden under the sand; the Perfect side shows its electric field as the hand moves near. | open |
-| Whiskers that track wakes. | change | A fish swims through, leaving swirls in the water (fluid shader); the whiskers still feel the trail after it is gone. | open |
-| Desert ant navigation. | change | Drag a wandering path away from home, then let go: a wandering search back, or one straight line home. | open |
-| Cat righting reflex. | change | A body dropped upside down in slow motion, in 3D: it lands as it fell, or twists and lands on its feet. Drop button. | open |
-| Also echolocation (Ears) and flow sensing (Skin). | change | Small live previews of the Ears and Skin visuals (import their draw code once those parts exist). | open |
-| Bottleneck: brain processing. | trade-off | Caption. | open |
-| Adding major senses means ~30–50% more cortex. | trade-off | A cortex map filling up as senses are switched on. `sides: false`. | open |
-| The brain adapts well to new inputs. | trade-off | Caption. | open |
+| Infrared through the TRPA1 channel. | change | Story: a mouse runs across a moonlit clearing, the moon clouds over, a hand reaches for it: to where it was last seen, or to its heat picture. | built (`infrared`) |
+| Magnetoreception. | change | Story: a first-person walk toward a lit hut due north; fog closes in; the walker drifts into a curve, or feels the planet's field and holds the line. | built (`magnetic`) |
+| Electroreception. | change | Story: a hand sweeps over a sea floor from above; it passes over the buried flatfish, or feels its field, stops and flushes it out. | built (`electric`) |
+| Whiskers that track wakes. | change | Story: a fish passes a swimmer and is lost in the murk; the swimmer guesses, or follows the swirls it left to the fish. | built (`whiskers`) |
+| Desert ant navigation. | change | Story: a long wandering walk out from a tent; at the turn, a search in loops, or one straight line home. | built (`ant`) |
+| Cat righting reflex. | change | Story in 3D with the real skeleton and skin: one slip in slow motion; lands on the back, or bends, turns in the air and lands on hands and feet. | built (`righting`) |
+| Also echolocation (Ears) and flow sensing (Skin). | change | Story: a dark pool from above; clicks light the near sides of the rocks, then a passing fish is felt along the flank. Its own drawing (the Ears and Skin parts are built by others). | built (`also`) |
+| Bottleneck: brain processing. | trade-off | Caption of the cortex screen. | built (`cortex`, caption) |
+| Adding major senses means ~30–50% more cortex. | trade-off | Story: the senses light up one by one on the brain, the cortex grows with each, until it no longer fits the skull of today. `sides: false`. | built (`cortex`) |
+| The brain adapts well to new inputs. | trade-off | Caption of the infrared screen (the notes name no mechanism to draw). | built (`infrared`, caption) |
 
 ### Ears (open)
 

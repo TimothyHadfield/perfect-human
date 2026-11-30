@@ -5,7 +5,6 @@
 // Part of sections/senses.js. Numbers in here drive the picture and are never printed.
 
 const HERE = new URL(import.meta.url);
-const { story, tick } = await import('./story.js' + HERE.search);
 const KEEP = ['spine.bone', 'spine.disc', 'pelvis.bone', 'knees.bone', 'limbs.leg', 'limbs.arm', 'limbs.hand', 'limbs.foot', 'skull.bone', 'skull.teeth', 'ribs.bone', 'ribs.cartilage', 'girdle.bone'];
 // The joints. An arm is ARM + 3 * side (upper arm, then forearm, then hand); a leg is LEG + 3 * side (thigh, shank, foot).
 const LUMBAR = 1, THORAX = 6, NECK = 7, HEAD = 9, ARM = 10, LEG = 16, BONES = 22;
@@ -234,6 +233,9 @@ function buildShell(THREE, gltf, bonePos, boneIndex, boneCount, skeletonMesh) {
 
 export async function righting(ctx) {
   const { clamp, lerp, smooth, ease } = ctx.kit;
+  // The story: one slip in slow motion; the turn in the air is the turning point. (The kit wants the clock first.)
+  const st = ctx.story([{ label: 'Slip', s: 1.2 }, { label: 'Twist', s: 4.4, turn: true }, { label: 'Landing', s: 3.4 }], { hold: 1.4, still: 3.7 });
+  ctx.tag('Slow motion');
   const s3 = await ctx.three({ fov: 30, near: 0.1, far: 60 });
   if (!s3) return null;
   const { THREE, renderer, scene, camera } = s3;
@@ -279,7 +281,7 @@ export async function righting(ctx) {
   const SOLE = basis([0, 0, 1], [0, 1, 0], [-1, 0, 0]);           // a foot flat on the floor, toes toward the head end
   const PALM = basis([0, 0, -1], [1, 0, 0], [0, -1, 0]);          // a hand flat on the floor, fingers toward the head end
   const mk = () => ({ q: Array.from({ length: BONES }, () => new THREE.Quaternion()), y: 0 });
-  const A = mk(), B = mk(), t1 = new THREE.Quaternion(), t2 = new THREE.Quaternion(), w1 = new THREE.Quaternion(), ax = new THREE.Vector3();
+  const A = mk(), t1 = new THREE.Quaternion(), t2 = new THREE.Quaternion(), w1 = new THREE.Quaternion(), ax = new THREE.Vector3();
   const rot = (out, x, y, z, a) => out.setFromAxisAngle(ax.set(x, y, z), a);
   const hit = [null, null];                                       // when each body meets the ground
   let reach = 0.2;                                                // how far the trunk tips forward once the hands are down (solved below)
@@ -362,24 +364,16 @@ export async function righting(ctx) {
     pose(true, hit[1] + 2, A); place(A);
     if (low[1] > low[2]) hi = reach; else lo = reach;
   }
-  const END = Math.max(hit[0], hit[1]) + 1.0, HOLD = 1.5, TOTAL = END + HOLD;
 
-  /* ---- the story: one slip in slow motion; the turn in the air is the turning point ---- */
   const RATE = 0.5;                                               // seconds of fall for each second of story
-  const st = story(ctx, [{ label: 'Slip', s: 1.2 }, { label: 'Twist', s: 4.4, turn: true }, { label: 'Landing', s: 3.4 }], { hold: 1.4, still: 3.7 });
-  ctx.tag('Slow motion');
   let tau = 0, yaw = 0.16, lift = 0.12, last = null;
   ctx.drag(ctx.stage, {                                           // drag to walk around the fall
     start: (p) => { last = p; },
     move: (p) => { yaw = clamp(yaw - (p.x - last.x) * 0.008, -1.5, 1.5); lift = clamp(lift + (p.y - last.y) * 0.004, 0.02, 0.6); last = p; },
   });
   const eye = new THREE.Vector3(), look = new THREE.Vector3(0, 1.12, 0);
-  function shoot(side, mixed) {
-    if (mixed > 0.001 && mixed < 0.999) {                         // changing sides: one body eases into the other
-      pose(false, tau, A); pose(true, tau, B);
-      for (let i = 0; i < BONES; i++) A.q[i].slerp(B.q[i], mixed);
-      A.y = lerp(A.y, B.y, mixed);
-    } else pose(side === 1, tau, A);
+  function shoot(side, aspect) {
+    pose(side === 1, tau, A);
     place(A);
     const h = hit[side], since = tau - h;
     if (since > 0 && !side) bones[0].position.y += 0.05 * Math.exp(-since * 5) * Math.abs(Math.sin(since * 9));     // a hard landing bounces
@@ -392,27 +386,12 @@ export async function righting(ctx) {
     look.y = lerp(1.12, clamp(bones[0].position.y, 0.45, 2.3), 0.25 + 0.65 * close + 0.3 * st.span(5.6, 7.2));
     const around = yaw + 0.22 * st.span(0.6, 6.5, ease.inOut);    // and it drifts round the body a little as it falls
     eye.set(Math.sin(around) * Math.cos(lift) * dist, look.y + Math.sin(lift) * dist + shake, Math.cos(around) * Math.cos(lift) * dist);
+    camera.fov = Math.atan(Math.tan(15 * Math.PI / 180) * Math.max(1, 0.8 / aspect)) * 360 / Math.PI;     // a narrow view (a phone) widens the lens
     camera.position.copy(eye); camera.lookAt(look);
   }
-  ctx.loop((t) => {
-    tick(st, t);
+  ctx.loop(() => {
     tau = st.t * RATE;
-    s3.el.style.opacity = ctx.reducedMotion ? 1 : clamp(st.t / 0.3);
-    const w = ctx.w, h = ctx.h;
-    if (ctx.split) {
-      renderer.setScissorTest(true);
-      for (const side of [0, 1]) {
-        shoot(side, side);
-        renderer.setViewport(side * w / 2, 0, w / 2, h); renderer.setScissor(side * w / 2, 0, w / 2, h);
-        camera.aspect = Math.max(0.01, w / 2 / Math.max(1, h)); camera.updateProjectionMatrix();
-        renderer.render(scene, camera);
-      }
-    } else {
-      renderer.setScissorTest(false); renderer.setViewport(0, 0, w, h);
-      camera.aspect = Math.max(0.01, w / Math.max(1, h)); camera.updateProjectionMatrix();
-      shoot(ctx.mix > 0.5 ? 1 : 0, ctx.mix);
-      renderer.render(scene, camera);
-    }
-  }, { stillAt: 1.5 });
+    s3.sides(shoot);
+  });
   return null;
 }
