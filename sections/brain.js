@@ -18,7 +18,7 @@ export const demos = [
   {
     id: 'myelin', title: 'Shrimp-style myelin: fast signals through thin fibers.',
     borrowed: ['Shrimp'],
-    labels: ['Fiber', 'Thick', 'Thin', 'Same space', 'Signal speed'],
+    labels: ['Fiber', 'Thick', 'Thin', 'Axon', 'Myelin', 'Same space', 'Signal speed'],
     mount: micro.myelin,
   },
   {

@@ -6,9 +6,10 @@ const { backdrop, text, spark } = await import('./anat.js' + Q);
 
 /* ================= roughly 2-3x processing power ================= */
 const RATE = [58, 145];   // maze squares searched per second: original, perfect (2.5x, inside Tim's 2-3x)
+const TINT = ['120,170,255', '86,199,176'];
 
 function makeMaze(cols, rows, r) {
-  // walls[i] bit 0 = open to the right, bit 1 = open downward
+  // open[i] bit 0 = no wall to the right, bit 1 = no wall below
   const n = cols * rows, open = new Uint8Array(n), seen = new Uint8Array(n), stack = [0];
   seen[0] = 1;
   const link = (a, b) => { if (b === a + 1) open[a] |= 1; else if (b === a - 1) open[b] |= 1; else if (b === a + cols) open[a] |= 2; else open[b] |= 2; };
@@ -40,8 +41,31 @@ function makeMaze(cols, rows, r) {
 export function power(ctx) {
   const kit = ctx.kit, { clamp, TAU } = kit;
   let M = null, goals = [], sims = [], lastT = -1, clock = 0;
-  const lay = { x0: 0, y0: 0, cs: 1 };
+  const round = { at: 0, goal: 0, t0: 0, k: 0 };
+  const lay = { x0: 0, y0: 0 };
 
+  function begin(at, goal) {                                          // the same problem for both brains, at the same moment
+    round.at = at; round.goal = goal; round.t0 = clock;
+    for (const s of sims) { s.stamp.fill(-1); s.from.fill(-1); s.queue = [at]; s.head = 0; s.stamp[at] = clock; s.path = null; s.budget = 0; s.time = 0; }
+  }
+  function step(dt) {
+    clock += dt;
+    for (const s of sims) {
+      if (s.path) continue;
+      s.time = clock - round.t0;
+      s.budget += RATE[s.i] * dt;
+      while (s.budget >= 1 && s.head < s.queue.length && !s.path) {
+        s.budget--;
+        const c = s.queue[s.head++];
+        for (const d of M.next(c)) {
+          if (s.stamp[d] >= 0) continue;
+          s.stamp[d] = clock; s.from[d] = c; s.queue.push(d);
+          if (d === round.goal) { s.path = [d]; let p = c; while (p >= 0) { s.path.push(p); p = s.from[p]; } s.foundAt = clock; break; }
+        }
+      }
+    }
+    if (sims[0].path && sims[1].path && clock - Math.max(sims[0].foundAt, sims[1].foundAt) > 1.4) { round.k++; begin(round.goal, goals[(round.k + 1) % goals.length]); }
+  }
   function setup(v) {
     const u = Math.min(v.w, v.h) / 367, cs = Math.round(15.5 * u), top = Math.round(46 * u);
     const cols = Math.max(8, Math.floor((v.w - 14) / cs)), rows = Math.max(8, Math.floor((v.h - top - 8) / cs));
@@ -51,78 +75,62 @@ export function power(ctx) {
     M.cs = cs; M.top = top; M.u = u;
     const far = (a, b) => Math.abs((a % cols) - (b % cols)) + Math.abs(((a / cols) | 0) - ((b / cols) | 0));
     goals = [((rows / 2) | 0) * cols];
-    while (goals.length < 60) { const c = (r() * M.n) | 0; if (far(c, goals[goals.length - 1]) > (cols + rows) * 0.42) goals.push(c); }
-    sims = [0, 1].map((i) => {
-      const s = { i, solved: 0, k: 0, at: goals[0], goal: goals[1], stamp: new Float32Array(M.n), from: new Int32Array(M.n), queue: [], head: 0, budget: 0, path: null, foundAt: 0 };
-      s.start = (from, goal) => { s.at = from; s.goal = goal; s.stamp.fill(-1); s.from.fill(-1); s.queue = [from]; s.head = 0; s.stamp[from] = clock; s.path = null; s.budget = 0; };
-      s.step = (dt) => {
-        if (s.path) { if (clock - s.foundAt > 0.9) { s.solved++; s.k++; s.start(s.goal, goals[(s.k + 1) % goals.length]); } return; }
-        s.budget += RATE[i] * dt;
-        while (s.budget >= 1 && s.head < s.queue.length && !s.path) {
-          s.budget--;
-          const c = s.queue[s.head++];
-          for (const d of M.next(c)) {
-            if (s.stamp[d] >= 0) continue;
-            s.stamp[d] = clock; s.from[d] = c; s.queue.push(d);
-            if (d === s.goal) { s.path = [d]; let p = c; while (p >= 0) { s.path.push(p); p = s.from[p]; } s.foundAt = clock; break; }
-          }
-        }
-      };
-      s.start(goals[0], goals[1]);
-      return s;
-    });
-    clock = 0;
-    for (let n = 0; n < 78; n++) { clock += 1 / 30; sims[0].step(1 / 30); sims[1].step(1 / 30); }   // both already at work when the visitor arrives
+    while (goals.length < 60) { const c = (r() * M.n) | 0; if (far(c, goals[goals.length - 1]) > (cols + rows) * 0.45) goals.push(c); }
+    sims = [0, 1].map((i) => ({ i, stamp: new Float32Array(M.n), from: new Int32Array(M.n), queue: [], head: 0, budget: 0, path: null, foundAt: 0, time: 0 }));
+    clock = 0; round.k = 0;
+    begin(goals[0], goals[1]);
+    for (let n = 0; n < 84; n++) step(1 / 30);                         // both already at work when the visitor arrives
   }
 
-  // a tap sets the same new goal for both brains
+  // a tap moves the goal, and both brains start again
   ctx.on(ctx.stage, 'pointerdown', (e) => {
     if (!M) return;
     const r = ctx.stage.getBoundingClientRect();
     let x = e.clientX - r.left; const y = e.clientY - r.top;
     if (ctx.split) x %= r.width / 2;
     const cx = Math.floor((x - lay.x0) / M.cs), cy = Math.floor((y - lay.y0) / M.cs);
-    if (cx < 0 || cy < 0 || cx >= M.cols || cy >= M.rows) return;
-    const goal = cy * M.cols + cx;
-    for (const s of sims) if (goal !== s.at) s.start(s.at, goal);
+    if (cx < 0 || cy < 0 || cx >= M.cols || cy >= M.rows || cy * M.cols + cx === round.at) return;
+    begin(round.at, cy * M.cols + cx);
     ctx.invalidate();
   });
 
   ctx.canvas2d((g, v, t, dt) => {
     setup(v);
-    if (t !== lastT) { lastT = t; clock += dt; if (dt > 0) { sims[0].step(dt); sims[1].step(dt); } }
+    if (t !== lastT) { lastT = t; if (dt > 0) step(dt); }
     backdrop(g, v.w, v.h);
     const { cols, rows, cs, top, u } = M, x0 = Math.round((v.w - cols * cs) / 2), y0 = top + Math.round((v.h - top - rows * cs) / 2);
     lay.x0 = x0; lay.y0 = y0;
-    const s = sims[v.i], C = (c) => [x0 + (c % cols + 0.5) * cs, y0 + (((c / cols) | 0) + 0.5) * cs];
+    const C = (c) => [x0 + (c % cols + 0.5) * cs, y0 + (((c / cols) | 0) + 0.5) * cs];
+    const mine = sims[v.i], other = sims[1 - v.i];
 
-    // the search spreading: fresh squares glow, older ones fade to a dim trail
+    // the search spreading through the maze: the other brain faintly, this one brightly
     g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; g.lineJoin = 'round';
-    const rgb = v.perfect ? '86,199,176' : '120,170,255';
-    for (let pass = 0; pass < 2; pass++) {
+    const tree = (s, pass) => {
       g.beginPath();
       for (let j = 1; j < s.queue.length; j++) {
-        const c = s.queue[j], fresh = clock - s.stamp[c] < 0.35;
-        if (fresh !== (pass === 1)) continue;
+        const c = s.queue[j], fresh = clock - s.stamp[c] < 0.3 && !s.path;
+        if (pass < 2 && fresh !== (pass === 1)) continue;
         const a = C(s.from[c]), b = C(c);
         g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]);
       }
-      g.strokeStyle = pass ? 'rgba(255,255,255,.95)' : `rgba(${rgb},.5)`; g.lineWidth = cs * (pass ? 0.42 : 0.34); g.stroke();
-    }
-    if (s.path) {
-      const k = clamp((clock - s.foundAt) / 0.35);
-      g.beginPath();
-      const upto = Math.max(2, Math.round(s.path.length * k));
-      for (let j = 0; j < upto; j++) { const p = C(s.path[s.path.length - 1 - j]); if (j) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }
-      g.strokeStyle = 'rgba(255,214,110,.4)'; g.lineWidth = cs * 0.8; g.stroke();
-      g.strokeStyle = 'rgba(255,226,140,1)'; g.lineWidth = cs * 0.36; g.stroke();
-    }
+    };
+    tree(other, 2); g.strokeStyle = `rgba(${TINT[other.i]},.2)`; g.lineWidth = cs * 0.62; g.stroke();
+    tree(mine, 0); g.strokeStyle = `rgba(${TINT[v.i]},.62)`; g.lineWidth = cs * 0.36; g.stroke();
+    tree(mine, 1); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = cs * 0.44; g.stroke();
     g.restore();
+    if (mine.path) {
+      const k = clamp((clock - mine.foundAt) / 0.35), upto = Math.max(2, Math.round(mine.path.length * k));
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      g.beginPath();
+      for (let j = 0; j < upto; j++) { const p = C(mine.path[mine.path.length - 1 - j]); if (j) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }
+      g.strokeStyle = 'rgba(255,196,80,.35)'; g.lineWidth = cs * 0.82; g.stroke();
+      g.strokeStyle = '#ffd66e'; g.lineWidth = cs * 0.34; g.stroke();
+    }
 
     // the walls, painted once
     const stamp = `${Math.round(v.w)}x${Math.round(v.h)}@${v.dpr}`;
     g.drawImage(ctx.layer('walls' + v.i, stamp, v.w, v.h, v.dpr, (lg) => {
-      lg.strokeStyle = 'rgba(176,192,226,.6)'; lg.lineWidth = Math.max(1, 1.3 * u); lg.lineCap = 'square';
+      lg.strokeStyle = 'rgba(176,192,226,.62)'; lg.lineWidth = Math.max(1, 1.3 * u); lg.lineCap = 'square';
       lg.beginPath();
       for (let c = 0; c < M.n; c++) {
         const x = x0 + (c % cols) * cs, y = y0 + ((c / cols) | 0) * cs;
@@ -133,23 +141,19 @@ export function power(ctx) {
       lg.stroke();
     }), 0, 0, v.w, v.h);
 
-    const a = C(s.at), b = C(s.goal), pulse = 0.5 + 0.5 * Math.sin(t * 6);
+    const a = C(round.at), b = C(round.goal), pulse = 0.5 + 0.5 * Math.sin(t * 6);
     g.fillStyle = '#e8ebf2'; g.beginPath(); g.arc(a[0], a[1], cs * 0.3, 0, TAU); g.fill();
-    g.strokeStyle = '#ffd66e'; g.lineWidth = 2; g.beginPath(); g.arc(b[0], b[1], cs * (0.34 + 0.16 * pulse), 0, TAU); g.stroke();
-    g.fillStyle = '#ffd66e'; g.beginPath(); g.arc(b[0], b[1], cs * 0.16, 0, TAU); g.fill();
+    g.strokeStyle = '#ffd66e'; g.lineWidth = 2; g.beginPath(); g.arc(b[0], b[1], cs * (0.36 + 0.16 * pulse), 0, TAU); g.stroke();
+    g.fillStyle = '#ffd66e'; g.beginPath(); g.arc(b[0], b[1], cs * 0.17, 0, TAU); g.fill();
 
-    // solved so far, by each brain
-    const size = clamp(12 * u, 11, 14), rowH = size * 1.45, lx = x0, dx = lx + size * 5.2, dot = size * 0.3, room = Math.max(4, Math.floor((v.w - dx - x0) / (dot * 3)));
-    const most = Math.max(sims[0].solved, sims[1].solved), cut = Math.floor(most / room) * room;
+    // the time each brain has taken on this maze
+    const size = clamp(12 * u, 11, 14), rowH = size * 1.5, lx = x0, bx = lx + size * 5.3, bw = x0 + cols * cs - bx, full = M.n / RATE[0] * 0.8;
     ['Original', 'Perfect'].forEach((name, i) => {
-      const y = (top - rowH * 2) / 2 + rowH * (i + 0.5) + 2, mine = i === v.i, n = clamp(sims[i].solved - cut, 0, room);
-      text(g, kit, name, lx, y, { size, color: mine ? '#e8ebf2' : '#7f899c', weight: mine ? 600 : 500 });
-      for (let k = 0; k < room; k++) {
-        g.fillStyle = k < n ? (i ? ctx.accent : '#78aaff') : 'rgba(255,255,255,.09)';
-        g.globalAlpha = k < n && !mine ? 0.6 : 1;
-        g.beginPath(); g.arc(dx + k * dot * 3 + dot, y, dot, 0, TAU); g.fill();
-      }
-      g.globalAlpha = 1;
+      const y = (top - rowH * 2) / 2 + rowH * (i + 0.5) + 2, me = i === v.i, s = sims[i], len = Math.max(7 * u, bw * Math.min(1, s.time / full));
+      text(g, kit, name, lx, y, { size, color: me ? '#e8ebf2' : '#8791a4', weight: me ? 600 : 500 });
+      g.fillStyle = 'rgba(255,255,255,.08)'; g.beginPath(); g.roundRect(bx, y - 3.5 * u, bw, 7 * u, 3.5 * u); g.fill();
+      g.fillStyle = `rgba(${TINT[i]},${me ? 1 : 0.6})`; g.beginPath(); g.roundRect(bx, y - 3.5 * u, len, 7 * u, 3.5 * u); g.fill();
+      if (s.path) { g.fillStyle = '#ffd66e'; g.beginPath(); g.arc(bx + len, y, 5 * u, 0, TAU); g.fill(); }
     });
   }, { stillAt: 0 });
   return null;
@@ -169,7 +173,7 @@ export function wiring(ctx) {
   function build(N) {
     // every neuron keeps the same few links: its nearest neighbours, and one to somewhere far away
     const links = [], nb = Array.from({ length: N }, () => []);
-    const add = (a, b) => { if (a === b || nb[a].includes(b)) return; nb[a].push(b); nb[b].push(a); links.push([a, b, Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1])]); };
+    const add = (a, b) => { if (a === b || nb[a].includes(b)) return; nb[a].push(b); nb[b].push(a); links.push([a, b]); };
     for (let i = 0; i < N; i++) {
       const near = [];
       for (let j = 0; j < N; j++) if (j !== i) near.push([(pts[i][0] - pts[j][0]) ** 2 + (pts[i][1] - pts[j][1]) ** 2, j]);
@@ -177,8 +181,9 @@ export function wiring(ctx) {
       for (let k = 0; k < K; k++) add(i, near[k][1]);
       add(i, (far[i] * N) | 0);
     }
-    const reach = new Uint8Array(N); reach[0] = 1;                    // what neuron 0 reaches in two steps
-    for (const a of nb[0]) { if (!reach[a]) reach[a] = 2; for (const b of nb[a]) if (!reach[b]) reach[b] = 3; }
+    const reach = new Uint8Array(N); reach[0] = 1;                    // what the neuron in the middle reaches in two steps
+    for (const a of nb[0]) if (!reach[a]) reach[a] = 2;
+    for (const a of nb[0]) for (const b of nb[a]) if (!reach[b]) reach[b] = 3;
     return { N, links, reach };
   }
 
@@ -188,34 +193,30 @@ export function wiring(ctx) {
     if (!net || net.N !== N) net = build(N);
     const w = v.w, h = v.h, u = Math.min(w, h) / 367, size = clamp(12 * u, 11, 14);
     const barsH = size * 1.55 * 2 + 30 * u, R = Math.min(w * 0.44, (h - barsH) * 0.47), cx = w / 2, cy = (h - barsH) * 0.5;
-    const grow = Math.sqrt(N / MIN), dot = clamp(R * 0.075 / grow, 1.3, 9);   // the brain is `grow` times wider; the picture zooms out to fit it
+    const grow = Math.sqrt(N / MIN), dot = clamp(R * 0.05 / grow, 1.1, 6);   // the brain is `grow` times wider; the picture zooms out to fit it
     const X = (p) => cx + p[0] * R, Y = (p) => cy + p[1] * R;
     const halo = g.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 1.08);
-    halo.addColorStop(0, 'rgba(120,150,220,.12)'); halo.addColorStop(1, 'rgba(120,150,220,.03)');
+    halo.addColorStop(0, 'rgba(120,150,220,.13)'); halo.addColorStop(1, 'rgba(120,150,220,.03)');
     g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, R * 1.06, 0, TAU); g.fill();
     g.strokeStyle = 'rgba(190,205,240,.35)'; g.lineWidth = 1.2; g.stroke();
 
     g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
-    g.strokeStyle = `rgba(150,176,235,${clamp(0.5 / Math.sqrt(grow), 0.14, 0.5)})`; g.lineWidth = clamp(1.4 / Math.sqrt(grow), 0.5, 1.4);
+    g.strokeStyle = `rgba(150,176,235,${clamp(0.5 / Math.sqrt(grow), 0.16, 0.5)})`; g.lineWidth = clamp(1.3 / Math.sqrt(grow), 0.5, 1.3);
     g.beginPath();
     for (const [a, b] of net.links) { g.moveTo(X(pts[a]), Y(pts[a])); g.lineTo(X(pts[b]), Y(pts[b])); }
     g.stroke();
     g.strokeStyle = 'rgba(86,199,176,.85)'; g.lineWidth = clamp(2.2 / Math.sqrt(grow), 1, 2.2);
     g.beginPath();
-    for (const [a, b] of net.links) if (Math.min(net.reach[a], net.reach[b]) > 0 && Math.max(net.reach[a], net.reach[b]) - Math.min(net.reach[a], net.reach[b]) === 1) { g.moveTo(X(pts[a]), Y(pts[a])); g.lineTo(X(pts[b]), Y(pts[b])); }
+    for (const [a, b] of net.links) { const p = net.reach[a], q = net.reach[b]; if (p && q && Math.abs(p - q) === 1) { g.moveTo(X(pts[a]), Y(pts[a])); g.lineTo(X(pts[b]), Y(pts[b])); } }
     g.stroke();
     // a signal crossing the whole brain: the same speed in the tissue, so a wider brain takes longer
     const cross = 0.55 * grow, k = (t % (cross + 0.5)) / cross, sx = cx - R + 2 * R * k;
     for (let i = 0; i < N; i++) {
-      const p = pts[i], x = X(p), y = Y(p), hit = k <= 1 ? Math.max(0, 1 - Math.abs(x - sx) / (R * 0.16)) * Math.max(0, 1 - Math.abs(p[1]) / 0.3) : 0;
-      spark(g, x, y, dot * (net.reach[i] === 1 ? 1.5 : 1), net.reach[i] ? '86,199,176' : '176,196,240', net.reach[i] ? 1 : 0.75);
-      if (hit > 0.05) spark(g, x, y, dot * 1.3, '255,236,170', hit);
+      const p = pts[i], x = X(p), y = Y(p), hit = k <= 1 ? Math.max(0, 1 - Math.abs(x - sx) / (R * 0.14)) * Math.max(0, 1 - Math.abs(p[1]) / 0.34) : 0;
+      spark(g, x, y, dot * (net.reach[i] === 1 ? 1.7 : 1), net.reach[i] ? '86,199,176' : '176,196,240', net.reach[i] ? 1 : 0.8);
+      if (hit > 0.05) spark(g, x, y, dot * 1.6, '255,236,170', hit);
     }
-    if (k <= 1) {
-      const band = g.createLinearGradient(sx - R * 0.2, 0, sx + R * 0.04, 0);
-      band.addColorStop(0, 'rgba(255,236,170,0)'); band.addColorStop(0.85, 'rgba(255,236,170,.5)'); band.addColorStop(1, 'rgba(255,236,170,0)');
-      g.fillStyle = band; g.fillRect(sx - R * 0.2, cy - R * 0.07, R * 0.24, R * 0.14);
-    }
+    if (k <= 1) spark(g, sx, cy, R * 0.035, '255,236,170', 0.9);
     g.restore();
 
     // how much of each there is, against the smallest brain on the slider

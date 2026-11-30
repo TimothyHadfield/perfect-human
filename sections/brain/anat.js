@@ -87,11 +87,25 @@ export function text(g, kit, s, x, y, { size = 11.5, color = '#aab3c5', align = 
   g.font = kit.font(size, weight); g.textAlign = align; g.textBaseline = base; g.fillStyle = color; g.fillText(s, x, y);
 }
 
-// A glowing dot (additive): blood, signals, firing neurons.
+// A glowing dot of core radius r: blood, signals, firing neurons. Each colour's dot is painted once
+// (48 px, a few KB) and then only copied, which is what keeps hundreds of them cheap on a phone.
+const dots = new Map();
 export function spark(g, x, y, r, rgb, a = 1) {
-  if (a <= 0.01) return;
-  g.fillStyle = `rgba(${rgb},${0.22 * a})`; g.beginPath(); g.arc(x, y, r * 2.4, 0, 6.2832); g.fill();
-  g.fillStyle = `rgba(${rgb},${a})`; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill();
+  if (a <= 0.01 || r <= 0) return;
+  const key = typeof rgb === 'string' ? rgb : rgb.map((c) => c & 0xf8).join(',');
+  let el = dots.get(key);
+  if (!el) {
+    if (dots.size > 160) { for (const d of dots.values()) d.width = d.height = 0; dots.clear(); }
+    el = document.createElement('canvas'); el.width = el.height = 48;
+    const c = el.getContext('2d'), gr = c.createRadialGradient(24, 24, 0, 24, 24, 24);
+    gr.addColorStop(0, `rgba(${key},1)`); gr.addColorStop(0.3, `rgba(${key},.92)`); gr.addColorStop(0.44, `rgba(${key},.3)`); gr.addColorStop(1, `rgba(${key},0)`);
+    c.fillStyle = gr; c.fillRect(0, 0, 48, 48);
+    dots.set(key, el);
+  }
+  const old = g.globalAlpha;
+  g.globalAlpha = old * Math.min(1, a);
+  g.drawImage(el, x - r * 2.6, y - r * 2.6, r * 5.2, r * 5.2);
+  g.globalAlpha = old;
 }
 
 // A glass thermometer from y0 (hi) down to y1 (lo) with its name underneath. Returns y of a temperature.

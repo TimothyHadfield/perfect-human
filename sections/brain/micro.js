@@ -110,10 +110,11 @@ export function density(ctx) {
     for (let z = 2; z >= 0; z--) {
       const L = F.layers[z], sharp = 1 - smooth(0.12, 1, Math.abs(z - focus)), par = [1, 0.8, 0.62][z], depthA = [1, 0.9, 0.8][z];
       const tile = ctx.layer(`t${v.i}${z}`, stamp, F.W, F.H, v.dpr, (lg) => paintTile(lg, F, L));
-      const soft = ctx.layer(`s${v.i}${z}`, stamp, F.W / 7, F.H / 7, v.dpr, (lg) => lg.drawImage(tile, 0, 0, F.W / 7, F.H / 7));
+      let soft = tile;                                                // out of focus: the same cells, halved three times and stretched back
+      for (const d of [2, 4, 8]) { const from = soft; soft = ctx.layer(`s${d}${v.i}${z}`, stamp, F.W / d, F.H / d, v.dpr, (lg) => lg.drawImage(from, 0, 0, F.W / d, F.H / d)); }
       const ox = ((pan.x * par) % F.W + F.W) % F.W, oy = ((pan.y * par) % F.H + F.H) % F.H;
       for (const dx of [ox - F.W, ox]) for (const dy of [oy - F.H, oy]) {
-        if (sharp < 0.98) { g.globalAlpha = (1 - sharp) * 0.75 * depthA; g.drawImage(soft, dx, dy, F.W, F.H); }
+        if (sharp < 0.98) { g.globalAlpha = (1 - sharp) * 0.95 * depthA; g.drawImage(soft, dx, dy, F.W, F.H); }
         if (sharp > 0.02) { g.globalAlpha = sharp * depthA; g.drawImage(tile, dx, dy, F.W, F.H); }
       }
       g.globalAlpha = 1;
@@ -161,10 +162,10 @@ export function myelin(ctx) {
 
   ctx.canvas2d((g, v, t, dt) => {
     backdrop(g, v.w, v.h);
-    const w = v.w, h = v.h, u = Math.min(w, h) / 367, cy = h * 0.27;
-    const ro = lerp(30, 10, thin) * u;
+    const w = v.w, h = v.h, u = Math.min(w, h) / 367, cy = h * 0.24;
+    const ro = lerp(46, 17, thin) * u;
     // the signal jumps from gap to gap; each jump takes about the same time, so longer jumps are faster
-    const Li = 7 * ro, Lw = Math.max(150 * u, w * 0.44);
+    const Li = 6 * ro, Lw = Math.max(150 * u, w * 0.44);
     const hop = v.perfect ? Lw : Li, dwell = v.perfect ? 0.24 : 0.35, speed = hop / dwell, top = Lw / 0.24;
     const cyc = w + 220 * u;
     if (pos[v.i] === null) pos[v.i] = w * 0.52 + 60 * u;
@@ -215,13 +216,23 @@ export function myelin(ctx) {
     // the signal itself, between two gaps
     if (s > -40 * u && s < w + 40 * u) {
       g.save(); g.globalCompositeOperation = 'lighter';
-      const core = v.perfect ? ro * 0.8 : ro * 0.5;
-      for (let k = 0; k < 7; k++) spark(g, s - k * hop * 0.05, cy, core * (1 - k * 0.1), '255,244,200', 0.8 - k * 0.11);
+      g.translate(s, cy); g.scale(2.6, 1);
+      spark(g, 0, 0, ro * 0.42, '255,244,200', 0.95);
       g.restore();
     }
+    // what is what
+    const size = clamp(12 * u, 11, 14), ly = cy + ro + 20 * u;
+    const point = (name, x, toY) => {
+      g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, ly - size * 0.75); g.lineTo(x, toY); g.stroke();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(x, toY, 1.8, 0, TAU); g.fill();
+      text(g, kit, name, x, ly, { size, align: 'center', color: '#c9d1e0' });
+    };
+    const first = gaps.find((x) => x > 34 * u) ?? w * 0.3;
+    if (v.perfect) { point('Axon', w * 0.2, cy); point('Myelin', w * 0.62, cy + ro * 0.9); }
+    else { point('Axon', first, cy + ro * 0.3); point('Myelin', Math.min(w - 40 * u, first + hop / 2), cy + ro * 0.7); }
 
     // below: how many such fibers fit in the same space, and how fast they carry a signal
-    const size = clamp(12 * u, 11, 14), Rb = Math.min(w * 0.21, h * 0.2), bx = w * 0.27, by = h * 0.7;
+    const Rb = Math.min(w * 0.2, h * 0.18), bx = w * 0.27, by = h * 0.72;
     g.fillStyle = '#0a0d14'; g.beginPath(); g.arc(bx, by, Rb, 0, TAU); g.fill();
     g.save(); g.beginPath(); g.arc(bx, by, Rb, 0, TAU); g.clip();
     const rf = Rb * lerp(0.31, 0.105, thin);
@@ -271,7 +282,7 @@ export function noise(ctx) {
   ctx.canvas2d((g, v, t) => {
     backdrop(g, v.w, v.h);
     const w = v.w, h = v.h, u = Math.min(w, h) / 367, now = t % LOOP;
-    const P = smooth(MARK - 0.1, MARK + 0.14, thin), cy = h * 0.27, rad = Math.max(5 * u, h * lerp(0.15, 0.016, Math.pow(thin, 0.7)));
+    const P = smooth(MARK - 0.1, MARK + 0.14, thin), cy = h * 0.27, rad = Math.max(8 * u, h * lerp(0.15, 0.016, Math.pow(thin, 0.7)));
     // the fiber: a tube of membrane
     const mem = g.createLinearGradient(0, cy - rad, 0, cy + rad);
     mem.addColorStop(0, 'rgba(196,204,255,.95)'); mem.addColorStop(0.12, 'rgba(112,122,200,.6)'); mem.addColorStop(0.5, 'rgba(70,80,150,.32)'); mem.addColorStop(0.88, 'rgba(90,100,180,.6)'); mem.addColorStop(1, 'rgba(160,170,240,.95)');
