@@ -93,22 +93,22 @@ function geometry(THREE, part, keep) {
 const VS = `
 uniform float uGrow, uFold; uniform vec3 uPivot;
 attribute float shade;
-varying vec3 vN, vV, vP; varying float vAo;
+varying vec3 vN, vV, vP; varying float vAo, vW;
 void main() {
   vP = position; vAo = shade;
   float face = smoothstep(0.03, 0.075, position.z) * (1.0 - smoothstep(1.63, 1.69, position.y));
   float w = smoothstep(1.565, 1.66, position.y) * (1.0 - face);
   vec3 p = position - normal * (1.0 - shade) * uFold;
-  p = mix(p, uPivot + (p - uPivot) * uGrow, w);
+  p = mix(p, uPivot + (p - uPivot) * uGrow, w); vW = w;
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
   gl_Position = projectionMatrix * mv;
 }`;
 const FS = `
 precision highp float;
-uniform vec3 uBase, uRim; uniform float uAlpha, uGlass, uHot, uFail, uSpark, uTime, uDeep, uCut, uFade, uPow;
+uniform vec3 uBase, uRim; uniform float uAlpha, uGlass, uHot, uFail, uSpark, uTime, uDeep, uCut, uFade, uPow, uPress;
 uniform vec4 uSrc[8]; uniform vec4 uGlow[8];
-varying vec3 vN, vV, vP; varying float vAo;
+varying vec3 vN, vV, vP; varying float vAo, vW;
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -122,12 +122,14 @@ void main() {
   float key = max(dot(n, L), 0.0), fill = 0.5 + 0.5 * n.y;
   float fres = pow(1.0 - abs(dot(n, v)), 2.4);
   float ao = pow(vAo, 1.0 + uDeep);
-  vec3 hot = mix(vec3(1.0, 0.42, 0.14), vec3(1.0, 0.78, 0.36), smoothstep(0.7, 1.0, uHot));
-  vec3 base = mix(uBase, hot, smoothstep(0.0, 0.8, uHot) * 0.82);
-  base = mix(base, vec3(0.36, 0.3, 0.36), uFail * 0.7);
+  vec3 hot = mix(vec3(1.0, 0.34, 0.16), vec3(1.0, 0.58, 0.24), smoothstep(0.7, 1.0, uHot));
+  vec3 base = mix(uBase, hot, smoothstep(0.0, 0.8, uHot) * 0.7);
+  float quiet = smoothstep(0.6, 0.86, (noise(vP * 104.0) * 0.6 + noise(vP * 37.0) * 0.4) * 0.62 + uFail * 0.8);   // cells stop in patches, then everywhere
+  base = mix(base, vec3(0.33, 0.3, 0.37), quiet * 0.82);
   vec3 col = base * (0.2 + 0.26 * fill + 0.8 * key) * ao;
   col += vec3(0.5, 0.66, 1.0) * fres * 0.2 * ao;
   col += pow(max(dot(reflect(-L, n), v), 0.0), 28.0) * 0.2 * ao;
+  col += hot * (smoothstep(0.3, 1.0, uHot) * 0.16 * (1.0 - quiet));
   if (!gl_FrontFacing) col *= 0.42;
   float pn = noise(vP * 240.0 + vec3(0.0, uTime * 0.5, 0.0));
   float tw = step(0.8, hash(floor(vP * 820.0) + floor(uTime * 7.0)));
@@ -137,8 +139,9 @@ void main() {
     act += uGlow[i].rgb * (uGlow[i].a * smoothstep(uSrc[i].w, uSrc[i].w * 0.15, d));
   }
   col += act * (0.3 + 0.95 * pn) * (0.45 + 0.55 * ao) + act * tw * 0.9;
-  col += vec3(1.0, 0.86, 0.6) * (tw * uSpark * step(0.45, ao) * (1.0 - uFail));
+  col += vec3(1.0, 0.86, 0.6) * (tw * uSpark * step(0.45, ao) * (1.0 - quiet));
   col = mix(col, uRim, uGlass);
+  col = mix(col, vec3(1.0, 0.3, 0.2), uPress * vW);                              // bone under strain: the braincase only
   float alpha = mix(uAlpha, uAlpha * (pow(1.0 - abs(dot(n, v)), uPow) * 0.85 + 0.03), uGlass) * smoothstep(uFade, uFade + 0.07, vP.y);
   gl_FragColor = vec4(col, alpha);
 }`;
@@ -149,7 +152,7 @@ export function lit(THREE, { color = 0xdcaaa2, rim = 0x8fb4e8, alpha = 1, glass 
     vertexShader: VS, fragmentShader: FS, transparent: see || alpha < 1 || glass > 0, side: double ? THREE.DoubleSide : THREE.FrontSide,
     uniforms: {
       uBase: { value: hex(THREE, color) }, uRim: { value: hex(THREE, rim) }, uAlpha: { value: alpha }, uGlass: { value: glass },
-      uHot: { value: 0 }, uFail: { value: 0 }, uSpark: { value: 0 }, uTime: { value: 0 }, uDeep: { value: 0 }, uCut: { value: 1e3 }, uFade: { value: -1e3 }, uPow: { value: 2.4 },
+      uHot: { value: 0 }, uFail: { value: 0 }, uSpark: { value: 0 }, uTime: { value: 0 }, uDeep: { value: 0 }, uCut: { value: 1e3 }, uFade: { value: -1e3 }, uPow: { value: 2.4 }, uPress: { value: 0 },
       uGrow: { value: 1 }, uFold: { value: 0 }, uPivot: { value: new THREE.Vector3(0, 1.6, -0.02) }, uSrc: { value: four() }, uGlow: { value: four() },
     },
   });
@@ -175,15 +178,17 @@ export const AREA = {
 };
 
 // Glowing points (signals, blood). begin(); put(x, y, z, [r, g, b], radius in metres, strength); end().
-export function points(THREE, max = 400) {
+// solid: the points cover what is behind them (blue on pink stays blue) instead of adding their light.
+export function points(THREE, max = 400, { depth = true, solid = false } = {}) {
   const pos = new Float32Array(max * 3), tint = new Float32Array(max * 4), geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('tint', new THREE.BufferAttribute(tint, 4));
   const mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uPx: { value: 1000 } },
+    transparent: true, depthWrite: false, depthTest: depth, blending: solid ? THREE.NormalBlending : THREE.AdditiveBlending, premultipliedAlpha: solid, uniforms: { uPx: { value: 1000 }, uSolid: { value: solid ? 1 : 0 } },
     vertexShader: `uniform float uPx; attribute vec4 tint; varying vec3 vC;
       void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vC = tint.rgb; gl_PointSize = max(1.0, tint.a * uPx / -mv.z); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `precision mediump float; varying vec3 vC;
-      void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(1.0, 0.0, d); a = a * a * 0.6 + smoothstep(0.42, 0.2, d); gl_FragColor = vec4(vC * a, a); }`,
+    fragmentShader: `precision mediump float; uniform float uSolid; varying vec3 vC;
+      void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(1.0, 0.0, d); a = a * a * 0.6 + smoothstep(0.42, 0.2, d); a = min(a, 1.0);
+        gl_FragColor = vec4(vC * a, mix(a, a * max(vC.r, max(vC.g, vC.b)), uSolid)); }`,
   });
   const mesh = new THREE.Points(geo, mat);
   mesh.frustumCulled = false;
@@ -273,6 +278,8 @@ export async function stage(ctx, want, { fov = 24 } = {}) {
   return S;
 }
 
+// The piece of the skin a head screen uses: down to the shoulders (it fades out at the bottom).
+export const SKIN = (x, y) => y > 1.385 && Math.abs(x) < 0.3;
 // The head's usual cast. Returns the meshes by name; every material is lit().
 //   skin (cut at the neck), skull, cortex, cerebellum, stem, eyes, ear, nose
 export function head(S, { skin = true, skull = true, eyes = true, organs = true } = {}) {
@@ -290,7 +297,7 @@ export function head(S, { skin = true, skull = true, eyes = true, organs = true 
   }
   if (skull) { H.skull = S.add('skull.bone', lit(T, { color: 0xe6dcc6, rim: 0xe8dcc0, see: true, double: true })); H.skull.renderOrder = 3; }
   if (skin) {
-    H.skin = S.add('skin.skin', lit(T, { color: 0xc99f88, rim: 0x8fb4e8, see: true }), (x, y) => y > 1.385 && Math.abs(x) < 0.16);
+    H.skin = S.add('skin.skin', lit(T, { color: 0xc99f88, rim: 0x8fb4e8, see: true }), SKIN);
     H.skin.material.uniforms.uFade.value = 1.39; H.skin.renderOrder = 5;
   }
   return H;

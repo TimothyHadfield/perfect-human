@@ -17,7 +17,7 @@ export async function skull(ctx) {
   const S = await M.stage(ctx, M.HEAD_PARTS);
   if (!S) return null;
   const H = M.head(S, { organs: false });
-  const ghost = S.add('skin.skin', M.lit(S.THREE, { glass: 1, see: true }), (x, y) => y > 1.385 && Math.abs(x) < 0.16);
+  const ghost = S.add('skin.skin', M.lit(S.THREE, { glass: 1, see: true }), M.SKIN);
   ghost.material.depthTest = false; ghost.material.depthWrite = false; ghost.renderOrder = 9;
   ghost.material.uniforms.uFade.value = 1.42; ghost.material.uniforms.uPow.value = 5;
   const WAVE = [['plan', 0], ['move', 0.2], ['touch', 0.36], ['space', 0.52], ['vision', 0.7], ['hearing', 0.86]];
@@ -37,7 +37,7 @@ export async function skull(ctx) {
       M.glow(H.cortex.material, k, M.AREA[name], 0.04, [1, 0.78, 0.4], 0.5 * Math.exp(-(((d - 0.5) / 0.2) ** 2)) * open);
     });
     // the other body's outline, laid over this one at the end
-    const gu = ghost.material.uniforms, show = st.span(10.6, 12);
+    const gu = ghost.material.uniforms, show = Math.max(st.span(10.6, 12), 1 - st.span(0.3, 1.9));   // still there as the loop starts again
     gu.uGrow.value = i ? 1 : BIG; gu.uAlpha.value = show * 0.95; ghost.visible = show > 0.02;
     gu.uRim.value.set(...(i ? [1, 1, 1] : [0.34, 0.86, 0.74]));
     S.look(box, {
@@ -60,9 +60,9 @@ export async function grow(ctx) {
   const S = await M.stage(ctx, M.HEAD_PARTS);
   if (!S) return null;
   const H = M.head(S, {});
-  const ghost = S.add('skin.skin', M.lit(S.THREE, { glass: 1, see: true }), (x, y) => y > 1.385 && Math.abs(x) < 0.16);
+  const ghost = S.add('skin.skin', M.lit(S.THREE, { glass: 1, see: true }), M.SKIN);
   ghost.material.depthTest = false; ghost.material.depthWrite = false; ghost.renderOrder = 9;
-  ghost.material.uniforms.uFade.value = 1.42; ghost.material.uniforms.uPow.value = 5;
+  ghost.material.uniforms.uFade.value = 1.42; ghost.material.uniforms.uPow.value = 3.4;
   const pt = [0, 0], p3 = [0, 0, 0];
 
   S.run((mix, i, box) => {
@@ -74,16 +74,17 @@ export async function grow(ctx) {
     const brain = 1 + 0.0165 * swell + (1.121 - 1.066) * gave + settle, shell = 1 + 0.121 * gave + settle, press = clamp(swell / 4) * (1 - gave);
     M.each(H, (u, k) => { u.uGrow.value = k === 'cortex' || k === 'cerebellum' || k === 'stem' ? brain : shell; u.uTime.value = T; });
     const su = H.skin.material.uniforms; su.uGlass.value = 1; su.uAlpha.value = 0.9;
+    su.uRim.value.set(lerp(0.56, 1, gave), lerp(0.71, 0.56, gave), lerp(0.91, 0.42, gave));       // the head that is no longer ours: warm
     const sk = H.skull.material.uniforms; sk.uGlass.value = 0.86; sk.uAlpha.value = 1; sk.uPow.value = 1.5;
-    sk.uRim.value.set(lerp(0.91, 1, press), lerp(0.86, 0.3, press), lerp(0.75, 0.22, press));
+    sk.uPress.value = 0.9 * smooth(0.25, 1, press);
     for (const k of ['ear', 'nose']) { H[k].material.uniforms.uGlass.value = 0.75; H[k].material.uniforms.uAlpha.value = 0.9; }
     const cm = H.cortex.material;
     cm.uniforms.uSpark.value = 0.25;
     NOW.forEach(([name, rgb, rad], k) => M.glow(cm, k, M.AREA[name], rad, rgb, 0.85 * smooth(0.2 + k * 0.55, 0.9 + k * 0.55, T) * (0.82 + 0.18 * Math.sin(T * 2.2 + k))));
     NEW.forEach(([name, rgb], k) => { const on = clamp((T - 3.3 - k * 1.1) / 0.8); M.glow(cm, 4 + k, M.AREA[name], 0.012 + 0.03 * kit.ease.out(on), rgb, 1.1 * on * (0.85 + 0.15 * Math.sin(T * 3 + k * 2))); });
-    const gu = ghost.material.uniforms; gu.uGrow.value = 1; gu.uAlpha.value = gave * 0.9; gu.uRim.value.set(1, 1, 1); ghost.visible = gave > 0.02;
+    const gu = ghost.material.uniforms; gu.uGrow.value = 1; gu.uAlpha.value = gave; gu.uRim.value.set(0.8, 0.9, 1); ghost.visible = gave > 0.02;
     const out = st.span(8, 10.4);
-    S.look(box, { yaw: 0.1 + 0.3 * st.span(0, 12.5), pitch: 0.07, target: [0, lerp(1.6, 1.605, out), -0.008], size: [lerp(0.25, 0.28, out), lerp(0.33, 0.39, out)], margin: 1.02 });
+    S.look(box, { yaw: 0.1 + 0.3 * st.span(0, 12.5), pitch: 0.07, target: [0, lerp(1.6, 1.605, out), -0.008], size: [lerp(0.25, 0.265, out), lerp(0.33, 0.36, out)], margin: 1.02 });
 
     // the volume, in Tim's numbers
     const g = S.over.g, size = box.w > 520 ? 17 : 14;
@@ -104,21 +105,21 @@ export async function heat(ctx) {
   const S = await M.stage(ctx, ['brain.cortex', 'brain.cerebellum', 'brain.stem']);
   if (!S) return null;
   const H = M.head(S, { skin: false, skull: false, eyes: false, organs: false });
-  const dots = M.points(S.THREE, 260);
+  const dots = M.points(S.THREE, 260, { depth: false, solid: true });
   S.scene.add(dots.mesh);
   const r = kit.rng(5), seeds = Array.from({ length: 260 }, () => [r(), r(), r()]);
-  const p = [0, 0, 0], COOL = [0.36, 0.7, 1];
+  const p = [0, 0, 0], COOL = [0.2, 0.56, 1];
 
   S.run((mix, i, box) => {
     const T = st.t;
     const more = st.span(2.6, 4.4), cooling = smooth(9.4, 12.6, T);
-    const temp = 37.3 + 3.3 * smooth(3, 8.4, T) - 3 * cooling, fail = smooth(40, 40.5, temp) * (1 - smooth(9.6, 11, T));
-    M.each(H, (u) => { u.uTime.value = T; u.uHot.value = clamp((temp - 37.3) / 3.6); });
+    const temp = 37.3 + 3.3 * smooth(3, 8.4, T) - 3 * cooling, fail = 0.56 * smooth(40, 40.5, temp) * (1 - smooth(9.6, 11, T));
+    M.each(H, (u) => { u.uTime.value = T; u.uHot.value = clamp((temp - 37.3) / 3.6); u.uFail.value = fail; });
     const cu = H.cortex.material.uniforms;
     cu.uFold.value = 0.0024 * more; cu.uDeep.value = 0.34 * more; cu.uSpark.value = lerp(0.25, 0.55, more); cu.uFail.value = fail;
     M.dark(H.cortex.material);
     const near = st.span(5.6, 8) - st.span(9.2, 11);
-    S.look(box, { yaw: -0.2 + 0.5 * st.span(0, 13.4), pitch: 0.1, target: [0, 1.628, -0.022], size: [lerp(0.2, 0.15, near), lerp(0.21, 0.15, near)], shift: [box.w > box.h * 0.9 ? -0.06 : -0.04, 0], margin: 1.04 });
+    S.look(box, { yaw: -0.2 + 0.5 * st.span(0, 13.4), pitch: 0.1, target: [0, 1.628, -0.022], size: [lerp(0.215, 0.195, near), lerp(0.21, 0.17, near)], shift: [box.w > box.h * 0.9 ? -0.07 : -0.05, 0], margin: 1.04 });
     dots.begin();
     if (cooling > 0 || T > 9.2) {
       const flow = T - 9.2;
@@ -126,7 +127,7 @@ export async function heat(ctx) {
         const s = ((flow * (0.2 + 0.1 * c) - a * 1.4) % 1.25 + 1.25) % 1.25, born = flow * (0.2 + 0.1 * c) - a * 1.4;
         if (born < 0 || s > 1) return;
         M.over(k % 7, s, p);
-        dots.put(p[0] + (b - 0.5) * 0.008, p[1], p[2] + (c - 0.5) * 0.012, COOL, 0.0016, Math.sin(Math.PI * s) * 0.95);
+        dots.put(p[0] * 1.03 + (b - 0.5) * 0.003, p[1], p[2] + (c - 0.5) * 0.005, COOL, 0.0019, Math.sin(Math.PI * s));
       });
     }
     dots.end(S.camera, S.pxHigh());

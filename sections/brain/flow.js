@@ -22,7 +22,7 @@ export async function cooling(ctx) {
   const S = await M.stage(ctx, M.HEAD_PARTS);
   if (!S) return null;
   const H = M.head(S, {});
-  const dots = M.points(S.THREE, 640);
+  const dots = M.points(S.THREE, 640, { depth: false });
   S.scene.add(dots.mesh);
   const NET = [0.024, 1.566, 0.002];
   const artery = M.path(S, [[0.038, 1.4, 0.006], [0.036, 1.47, 0.002], [0.032, 1.53, -0.004], [0.03, 1.548, -0.004]]);
@@ -41,15 +41,15 @@ export async function cooling(ctx) {
   S.run((mix, i, box) => {
     const T = st.t, run = st.span(2.4, 5.6), e2 = st.span(4.2, 11.6);
     const body = 37 + 3.6 * run, off = i ? 2.7 * smooth(0.05, 0.85, run) : 0;
-    const brain = 37.2 + 3.6 * e2 - (i ? 2.7 * smooth(0.05, 0.85, e2) : 0), fail = smooth(40, 40.5, brain);
+    const brain = 37.2 + 3.6 * e2 - (i ? 2.7 * smooth(0.05, 0.85, e2) : 0), fail = 0.8 * smooth(40, 40.5, brain);
     M.each(H, (u) => { u.uTime.value = T; });
-    H.skin.material.uniforms.uGlass.value = 1; H.skin.material.uniforms.uAlpha.value = 0.9;
-    const sk = H.skull.material.uniforms; sk.uGlass.value = 0.9; sk.uPow.value = 1.7;
+    const near = st.span(5.6, 7.4) - st.span(9.2, 10.8);
+    H.skin.material.uniforms.uGlass.value = 1; H.skin.material.uniforms.uAlpha.value = lerp(0.9, 0.45, near);
+    const sk = H.skull.material.uniforms; sk.uGlass.value = 0.9; sk.uPow.value = 1.7; sk.uAlpha.value = lerp(1, 0.38, near);   // close up, the bone steps back for the vessels
     for (const k of ['ear', 'nose']) { H[k].material.uniforms.uGlass.value = 0.8; H[k].material.uniforms.uAlpha.value = 0.9; }
     for (const k of ['cortex', 'cerebellum', 'stem']) { const u = H[k].material.uniforms; u.uHot.value = clamp((brain - 37.2) / 3.7); u.uFail.value = fail; }
     H.cortex.material.uniforms.uSpark.value = 0.3;
     cool.visible = i === 1;
-    const near = st.span(5.6, 7.4) - st.span(9.2, 10.8);
     S.look(box, {
       yaw: lerp(0.3, 0.62, near) + 0.12 * st.span(9.6, 14), pitch: lerp(0.05, -0.08, near), target: mixv(HEAD, NET, near),
       size: [lerp(0.25, 0.085, near), lerp(0.36, 0.085, near)], shift: [box.w > box.h * 0.9 ? -0.05 : -0.035 * (1 - near), 0], margin: 1.02,
@@ -103,7 +103,7 @@ export async function organs(ctx) {
   const S = await M.stage(ctx, M.HEAD_PARTS);
   if (!S) return null;
   const H = M.head(S, {});
-  const dots = M.points(S.THREE, 700);
+  const dots = M.points(S.THREE, 700, { depth: false });
   S.scene.add(dots.mesh);
   const RAW = [1, 0.8, 0.42], DONE = [0.34, 0.92, 0.78];
   ctx.legend([{ color: 'rgb(255,204,107)', label: 'Raw signal' }, { color: 'rgb(87,235,199)', label: 'Processed' }]);
@@ -113,7 +113,7 @@ export async function organs(ctx) {
   const p = [0, 0, 0];
 
   S.run((mix, i, box) => {
-    const T = st.t, on = smooth(1.7, 2.9, T), load = smooth(3.2, 7.6, T);
+    const T = st.t, on = lerp(0.55, 1, smooth(1.7, 2.9, T)), load = smooth(3.2, 7.6, T);
     M.each(H, (u) => { u.uTime.value = T; });
     H.skin.material.uniforms.uGlass.value = 1; H.skin.material.uniforms.uAlpha.value = 0.9;
     const sk = H.skull.material.uniforms; sk.uGlass.value = 0.92; sk.uPow.value = 1.8;
@@ -128,14 +128,23 @@ export async function organs(ctx) {
     });
     M.glow(cm, 6, M.AREA.space, 0.05, RAW, i ? 0 : 0.7 * smooth(5, 8, T));
     const near = st.span(2.4, 4.6) - st.span(6.6, 8.4);
-    S.look(box, { yaw: lerp(0.5, 0.2, st.span(0, 11.4)), pitch: 0.07, target: mixv(HEAD, [0.01, 1.6, 0.012], near), size: [lerp(0.27, 0.2, near), lerp(0.34, 0.2, near)], margin: 1.02 });
+    S.look(box, { yaw: lerp(0.5, 0.2, st.span(0, 11.4)), pitch: 0.07, target: mixv(HEAD, [0.01, 1.612, 0.004], near), size: [lerp(0.27, 0.22, near), lerp(0.34, 0.235, near)], margin: 1.02 });
 
     dots.begin();
     seeds.forEach(([a, b, c, d], k) => {
       const which = k % 3, s3 = SENSES[which], way = ways[which], jx = (b - 0.5) * 2, jy = (c - 0.5) * 2, jz = (d - 0.5) * 2;
-      if (k < 150) {                                                  // what arrives from outside: light, sound, a smell
-        const s = (T * 0.55 + a * 3) % 1, sp = s3.spread * (1 - s * 0.7);
-        dots.put(lerp(s3.from[0], s3.organ[0], s) + jx * sp, lerp(s3.from[1], s3.organ[1], s) + jy * sp, lerp(s3.from[2], s3.organ[2], s) + jz * sp, s3.rgb, 0.0016, 0.75 * Math.sin(Math.PI * Math.min(1, s * 1.15)));
+      if (k < 150) {                                                  // what arrives from outside
+        const m = (k / 3) | 0, lane = m % 5, row = ((m / 5) | 0) / 10, F = s3.from, O = s3.organ;
+        if (which === 0) {                                            // light: straight rays that meet in the eye
+          const s = (T * 0.8 + row + lane * 0.037) % 1, off = (lane - 2) * 0.014 * (1 - s);
+          dots.put(lerp(F[0], O[0], s), lerp(F[1], O[1], s) + off, lerp(F[2], O[2], s), s3.rgb, 0.0015, 0.8 * Math.sin(Math.PI * Math.min(1, s * 1.1)));
+        } else if (which === 1) {                                     // sound: wave fronts from behind that close on the ear
+          const front = m % 3, s = (T * 0.4 + front / 3) % 1, ang = (((m / 3) | 0) / 16 - 0.5) * 1.5, rad = 0.02 + 0.2 * (1 - s);
+          dots.put(O[0] + 0.012, O[1] + rad * Math.sin(ang), O[2] - rad * Math.cos(ang), s3.rgb, 0.0015, 0.85 * Math.sin(Math.PI * Math.min(1, s * 1.08)));
+        } else {                                                      // a smell: drifting in on the air
+          const s = (T * 0.3 + a * 3) % 1, sp = s3.spread * (1 - s * 0.7), curl = 0.012 * (1 - s) * Math.sin(s * 9 + a * 20 + T);
+          dots.put(lerp(F[0], O[0], s) + jx * sp, lerp(F[1], O[1], s) + jy * sp + curl, lerp(F[2], O[2], s) + jz * sp, s3.rgb, 0.0016, 0.7 * Math.sin(Math.PI * Math.min(1, s * 1.15)));
+        }
         return;
       }
       if (k < 270) {                                                  // Perfect: the nerve cells at the organ, busy sorting

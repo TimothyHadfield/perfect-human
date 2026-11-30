@@ -177,11 +177,13 @@ export function wiring(ctx) {
 
   ctx.canvas2d((g, v, t) => {
     const T = st.t, w = v.w, h = v.h, u = Math.min(w, h) / 367, size = clamp(12 * u, 11, 14);
-    backdrop(g, w, h);
     const k = st.span(3.6, 8.4), N = sizes[Math.round(k * 29)], net = build(N), grow = Math.sqrt(N / MIN);
     const barsH = size * 1.55 * 2 + 34 * u, R = Math.min(w * 0.45, (h - barsH) * 0.47), cx = w / 2, cy = (h - barsH) * 0.5 + 2;
     const dot = clamp(R * 0.052 / grow, 1.2, 6.5);
     const X = (p) => cx + p[0] * R, Y = (p) => cy + p[1] * R * 0.94;
+    // The network itself changes only when a neuron is added, so it is painted once per size and copied.
+    const still = ctx.layer('net', `${N}|${w}|${h}|${v.dpr}`, w, h, v.dpr, (g) => {
+    backdrop(g, w, h);
     // the brain as a lit ball: it is `grow` times wider now, and the picture has stepped back to fit it
     const ball = g.createRadialGradient(cx - R * 0.3, cy - R * 0.36, R * 0.05, cx, cy, R * 1.1);
     ball.addColorStop(0, 'rgba(150,172,236,.24)'); ball.addColorStop(0.6, 'rgba(96,116,190,.1)'); ball.addColorStop(1, 'rgba(60,76,140,.02)');
@@ -201,6 +203,10 @@ export function wiring(ctx) {
       const p = pts[i], born = i < MIN ? 1 : clamp((N - i) / 6 + 0.3);
       spark(g, X(p), Y(p), dot * (0.75 + 0.5 * p[2]) * (net.reach[i] === 1 ? 1.7 : 1) * born, net.reach[i] ? '86,199,176' : '176,196,240', net.reach[i] ? 1 : 0.55 + 0.35 * p[2]);
     }
+    g.restore();
+    });
+    g.drawImage(still, 0, 0, w, h);
+    g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
     // the message: the same speed along every fibre, so longer fibres take longer
     const which = T >= SEND[1] ? 1 : 0, since = T - SEND[which], path = net.path, legs = [];
     let total = 0;
