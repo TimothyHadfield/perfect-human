@@ -26,6 +26,11 @@ const state = {
 let scene = null;      // the object js/scene.js returns, or null
 let shown;             // which part the panel currently shows (undefined = never rendered)
 let helpTimer = 0;
+// 2026-11-30, Tim: "Maybe clicking on the specific organ would enter you into that section and a simple
+// back arrow brings you back." A part with a section of visuals (js/sections.js, docs/sections-plan.md)
+// opens it on a pick; every other part keeps the text panel. If the frame fails to load, all parts do.
+let sections = null;
+const hasSection = (id) => !!sections && sections.has(id);
 
 /* ---------- helpers ---------- */
 function esc(s) {
@@ -42,7 +47,8 @@ function loadPick() {
   } catch { return null; }
 }
 function savePick() {
-  try { localStorage.setItem(KEY, JSON.stringify({ picked: state.picked })); } catch { /* storage blocked: the page still works */ }
+  // a section is remembered by the address (#/eyes), not here, so a plain visit never opens one by itself
+  try { localStorage.setItem(KEY, JSON.stringify({ picked: hasSection(state.picked) ? null : state.picked })); } catch { /* storage blocked: the page still works */ }
 }
 // The 3D module may be missing or broken; nothing it does may break the page.
 function sceneCall(name, ...args) {
@@ -63,10 +69,11 @@ function renderList() {
 const bullets = (items) => `<ul class="bullets">${items.map((t) => `<li>${txt(t)}</li>`).join('')}</ul>`;
 
 function renderPanel() {
-  el.app.classList.toggle('picked', !!state.picked);
-  if (shown === state.picked) return; // same part: nothing re-renders, nothing moves
-  shown = state.picked;
-  const p = byId.get(state.picked);
+  const text = hasSection(state.picked) ? null : state.picked; // a part with a section opens it instead of this panel
+  el.app.classList.toggle('picked', !!text);
+  if (shown === text) return; // same part: nothing re-renders, nothing moves
+  shown = text;
+  const p = byId.get(text);
   if (!p) { // laptop only (on a phone this area is the list)
     el.panel.innerHTML = `<div class="empty"><p class="intro">${esc(INTRO)}</p><p class="hint">Pick a part</p></div>`;
     return;
@@ -121,10 +128,11 @@ function pick(id, fromScene) {
   el.app.classList.toggle('went-back', id === null);
   renderList();
   renderPanel();
+  if (sections) sections.sync(id); // opens that part's section (after the camera has eased to it), or leaves one
   if (id === null) {
     // "When you click back on something it should always go to what you were on right before."
     el.list.querySelector(`[data-part="${before}"]`)?.focus({ preventScroll: true });
-  } else if (!fromScene && !wide.matches) {
+  } else if (!fromScene && !wide.matches && !hasSection(id)) {
     el.panel.querySelector('[data-action="back"]')?.focus({ preventScroll: true }); // phone: the list just left the screen
   }
 }
@@ -171,10 +179,22 @@ addEventListener('resize', () => sceneCall('resize'));
 
 /* ---------- start ---------- */
 state.picked = loadPick();
+try {
+  const m = await import('./sections.js' + Q);
+  sections = m.createSections({
+    parts: PARTS, app: el.app,
+    pick: (id) => pick(id, false), picked: () => state.picked,
+    refresh: () => { renderList(); renderPanel(); },      // a section that failed to load: back to the text panel
+    sceneOk: () => state.scene === 'ok',
+  });
+  window.__sections = sections; // for headless tests
+} catch { sections = null; }
+if (hasSection(state.picked)) state.picked = null; // remembered before this part had a section
 renderList();
 renderPanel();
 renderStage();
 renderHelp();
+if (sections) sections.start(); // a link or a reload with #/eyes in the address goes straight into that section
 
 // The stamp Tim reads to know his phone has the new build. Fetched once, never from a render.
 fetch(new URL('../version.json', import.meta.url).href + '?t=' + Date.now(), { cache: 'no-store' })
