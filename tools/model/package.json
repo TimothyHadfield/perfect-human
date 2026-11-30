@@ -1,0 +1,16 @@
+{
+  "name": "perfect-human-model-tools",
+  "private": true,
+  "type": "module",
+  "description": "Dev-time only: turns BodyParts3D OBJ files into the site's compressed GLB. The site itself has no build step.",
+  "scripts": {
+    "build": "node build-model.mjs"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "4.1.1",
+    "@gltf-transform/extensions": "4.1.1",
+    "@gltf-transform/functions": "4.1.1",
+    "meshoptimizer": "0.22.0",
+    "three": "0.170.0"
+  }
+}

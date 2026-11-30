@@ -2,11 +2,16 @@
 //
 // 2026-11-29, Tim: "Just build the repository with the simple 3D human design that you can
 // select the specific parts of the body and it will talk to you about it."
-//   -> "simple 3D human design": the figure is built from three.js primitives only (spheres,
-//      lathes, tubes, cylinders). No downloaded model, no texture files.
-//   -> "select the specific parts": each of the 13 part ids in docs/v1-plan.md is a tappable object.
+// 2026-11-30, Tim, after seeing the first figure (a mannequin made of spheres and tubes):
+// "i really don't like the 3D design of the human. Is there a way to make it look much much better?
+// I suspect just putting more effore into making it entirely custome by hand won't be enough to
+// satisfy me."
+//   -> the figure is now a real anatomical model: meshes made from medical data by anatomists
+//      (BodyParts3D, see assets/model/LICENSE.txt and docs/model-plan.md), loaded from
+//      assets/model/*.glb. Nothing anatomical is hand-made any more. Only the "one cell" bubble
+//      beside the body is still built here, because a cell is not part of that data set.
 //
-// Contract (docs/v1-plan.md, "Scene module contract"):
+// Contract (docs/v1-plan.md, "Scene module contract"), unchanged:
 //   createScene(containerEl, { onSelect, accent }) -> { select, selected, resize, screenPos, dispose, ok }
 //   - select(id) highlights + eases the camera, and never calls onSelect. null clears.
 //   - a tap on a part highlights it, eases to it and calls onSelect(id).
@@ -15,50 +20,113 @@
 //   - screenPos(id) -> { x, y, hit } in CSS px relative to the container. (x, y) is a point where a tap
 //     selects that id in the CURRENT camera view; hit is false when no such point is on screen (for
 //     example the spine while it is hidden behind the lungs): call select(id) first, wait for the
-//     ease (about 0.7 s), then ask again. Returns null when ok is false.
+//     ease (about 0.7 s), then ask again. Returns null when ok is false or the model is still loading.
+// One addition, because the model is a download now:
+//   - ready: a Promise that resolves true once the model is on screen, or false if it could not be
+//     loaded. In the false case ok turns false too and the canvas is removed, exactly as without WebGL.
+//     Until then select() is remembered and applied when the model arrives.
 //
-// Which body bits belong to which id: arms = limbs, everything else on the outside (head, neck,
-// torso, legs, feet) = skin. The plan's table says limbs sit on the "arms (hands to shoulders)".
+// Which anatomy belongs to which id: docs/model-plan.md. The rest of the skeleton (skull, ribs,
+// shoulder blades) and the heart and liver are context: drawn quietly, never selectable.
 
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
+import { GLTFLoader } from '../vendor/GLTFLoader.js';
+import { MeshoptDecoder } from '../vendor/meshopt_decoder.module.js';
+import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
 
 export const PART_IDS = [
   'brain', 'eyes', 'senses', 'ears', 'throat', 'lungs', 'gut',
   'spine', 'pelvis', 'knees', 'limbs', 'skin', 'cells',
 ];
 
-const DEFAULT_ACCENT = '#6ea8fe';
+// The model files sit next to the site and carry the same build stamp as this module.
+const HERE = new URL(import.meta.url);
+const STAMP = HERE.searchParams.get('v');
+const MODEL_FILES = ['human.glb', 'lungs.glb'];
+const modelUrl = (name) => { const u = new URL('../assets/model/' + name, HERE); if (STAMP) u.searchParams.set('v', STAMP); return u.href; };
+
+const DEFAULT_ACCENT = '#56c7b0';
 const FOV = 32;                      // narrow lens: less distortion on a standing figure
 const TAN = Math.tan((FOV / 2) * Math.PI / 180);
 const HOME_THETA = 0.3;              // a slight three-quarter turn so the figure reads as 3D
 const HOME_PHI = 1.44;               // a touch above eye level
 const EASE_MS = 620;                 // design-taste rule 9: "Visible motion instead of teleportation"
 const TAP_SLOP = 6;                  // px a pointer may move and still count as a tap
-const MIN_DIST = 0.45;
+const MIN_DIST = 0.42;
+const FIT_FILL = 0.965;             // the whole figure takes at most this share of the container, from any side
 
-// Picking order: organs and small parts first (nearest of them wins), then the arms, then skin.
+// Picking order: organs and small parts first (nearest of them wins), then arms and legs, then skin.
 // So an inner part always beats the shell it sits in, and skin is always last.
 const rankOf = (id) => (id === 'skin' ? 0 : id === 'limbs' ? 1 : 2);
 
-// Where the camera goes for each part: centre, framing radius, preferred side (theta 0 = front,
-// PI = back) and how far off that side the current view may be before the camera swings round.
-const FOCUS = {
-  brain:  { c: [0, 1.68, 0],        r: 0.17, pref: 0,       tol: 2.6 },
-  eyes:   { c: [0, 1.655, 0.04],    r: 0.16, pref: 0,       tol: 0.7 },
-  senses: { c: [0, 1.62, 0.04],     r: 0.16, pref: 0,       tol: 0.7 },
-  ears:   { c: [0, 1.645, 0],       r: 0.17, pref: 0,       tol: 1.9 },
-  throat: { c: [0, 1.5, 0],         r: 0.17, pref: 0,       tol: 1.1 },
-  lungs:  { c: [0, 1.32, 0],        r: 0.26, pref: 0,       tol: 0.9 },
-  gut:    { c: [0, 1.1, 0],         r: 0.24, pref: 0,       tol: 0.9 },
-  spine:  { c: [0, 1.25, -0.03],    r: 0.42, pref: Math.PI, tol: 0.7 },
-  pelvis: { c: [0, 0.95, 0],        r: 0.26, pref: 0,       tol: 1.1 },
-  knees:  { c: [0, 0.5, 0],         r: 0.27, pref: 0,       tol: 1.0 },
-  limbs:  { c: [0, 1.05, 0],        r: 0.52, pref: 0,       tol: 1.0 },
-  skin:   null,                     // whole figure, from wherever the camera already is
-  cells:  { c: [0.52, 1.32, 0.04],  r: 0.2,  pref: 0.3,     tol: 0.9 },
+// ---------------------------------------------------------------------------------------------
+// The look. Natural, muted colours; bone is ivory, cartilage a cool grey, organs soft and slightly
+// wet (clear coat). op = how solid a mesh is drawn when nothing is picked (1 = solid).
+// ---------------------------------------------------------------------------------------------
+const BONE = { color: 0xe2d6bd, rough: 0.6 };
+const LOOK = {
+  'brain.cortex': { color: 0xdcaaa2, rough: 0.5, coat: 0.3 },
+  'brain.cerebellum': { color: 0xcf958c, rough: 0.5, coat: 0.3 },
+  'brain.stem': { color: 0xe0c2ad, rough: 0.5, coat: 0.3 },
+  'eyes.sclera': { color: 0xe6e0d8, rough: 0.3, coat: 0.6 },
+  'eyes.iris': { color: 0x4d7396, rough: 0.35 },
+  'eyes.cornea': { color: 0xffffff, rough: 0.05, coat: 1, op: 0.22 },
+  'senses.nose': { color: 0xcdd3d3, rough: 0.55, coat: 0.2 },
+  'ears.ear': { color: 0xdcb9a4, rough: 0.6 },
+  'throat.cartilage': { color: 0xcfd8d8, rough: 0.5, coat: 0.2 },
+  'throat.windpipe': { color: 0xdcbcb0, rough: 0.5, coat: 0.2 },
+  'throat.foodpipe': { color: 0xba746a, rough: 0.5, coat: 0.3 },
+  'lungs.lobes': { color: 0xdc969b, rough: 0.5, coat: 0.25 },
+  'lungs.airways': { color: 0xeadbd3, rough: 0.5 },
+  'gut.stomach': { color: 0xd39186, rough: 0.45, coat: 0.4 },
+  'gut.small': { color: 0xdba28d, rough: 0.45, coat: 0.4 },
+  'gut.large': { color: 0xbb8475, rough: 0.45, coat: 0.4 },
+  'spine.bone': BONE,
+  'spine.disc': { color: 0xaebdc6, rough: 0.5 },
+  'pelvis.bone': BONE,
+  'knees.bone': BONE,
+  'limbs.leg': BONE, 'limbs.arm': BONE, 'limbs.hand': BONE, 'limbs.foot': BONE,
+  // context
+  'skull.bone': { color: 0xe3dac6, rough: 0.6, op: 0.4 },
+  'skull.teeth': { color: 0xf4f1e8, rough: 0.3, op: 0.75 },
+  'ribs.bone': { color: 0xe3dac6, rough: 0.6, op: 0.62 },
+  'ribs.cartilage': { color: 0xb9c6ca, rough: 0.5, op: 0.5 },
+  'girdle.bone': { color: 0xe3dac6, rough: 0.6, op: 0.62 },
+  'organs.heart': { color: 0xa0504e, rough: 0.5, coat: 0.3 },
+  'organs.liver': { color: 0x85503f, rough: 0.5, coat: 0.3 },
 };
+// When a part is picked, whatever lies in front of it turns see-through (value = how solid it stays).
+const SEE_THROUGH = {
+  brain: { 'ctx:skull': 0.3, eyes: 0.34 },       // the eyes too: bare eyeballs under a faded skull stare
+  throat: { 'ctx:ribs': 0.14, 'ctx:girdle': 0.2 },
+  lungs: { 'ctx:ribs': 0.1, 'ctx:girdle': 0.14, 'ctx:organs': 0.22 },
+  gut: { 'ctx:ribs': 0.14, 'ctx:organs': 0.14 },
+  spine: { 'ctx:ribs': 0.3, 'ctx:girdle': 0.3 },
+  pelvis: { gut: 0.12, 'ctx:organs': 0.3 },
+};
+// Where the camera goes for each part: preferred side (theta 0 = front, PI = back), how far off that
+// side the view may already be before the camera swings round, and a floor for the framing radius.
+const FOCUS = {
+  brain:  { pref: 0, tol: 2.6, r: 0.12 },
+  eyes:   { pref: 0, tol: 0.7, r: 0.11 },
+  senses: { pref: 0, tol: 0.7, r: 0.11 },
+  ears:   { pref: 0, tol: 1.9, r: 0.13 },
+  throat: { pref: 0, tol: 1.1, r: 0.17 },
+  lungs:  { pref: 0, tol: 0.9, r: 0.22 },
+  gut:    { pref: 0, tol: 0.9, r: 0.22 },
+  spine:  { pref: Math.PI, tol: 0.7, r: 0.4 },
+  pelvis: { pref: 0, tol: 1.1, r: 0.2 },
+  knees:  { pref: 0, tol: 1.0, r: 0.2 },
+  limbs:  { pref: 0, tol: 1.0, r: 9, home: true },      // arms and legs: the whole figure
+  skin:   null,                                            // whole figure, from wherever the camera already is
+  cells:  { pref: 0.3, tol: 0.9, r: 0.19 },
+};
+const AO_FLOOR = 0.3, AO_CURVE = 1.25;                     // how dark the baked shade gets in the deepest folds, and how fast
+const CELL = { c: [0.5, 1.4, 0.02], r: 0.105 };            // the "one cell" bubble, beside the body at chest height
 
+// See-through shell (skin, cell membrane): nearly clear face-on, brighter toward the silhouette,
+// with one soft highlight so it reads as glass rather than as a flat tint.
 const SHELL_VERT = /* glsl */`
   varying vec3 vN;
   varying vec3 vV;
@@ -68,34 +136,43 @@ const SHELL_VERT = /* glsl */`
     vV = -mv.xyz;
     gl_Position = projectionMatrix * mv;
   }`;
-// See-through shell: nearly clear face-on, brighter toward the silhouette (like glass).
 const SHELL_FRAG = /* glsl */`
   uniform vec3 uColor;
   uniform float uBase;
   uniform float uRim;
   uniform float uPower;
+  uniform float uGloss;
   varying vec3 vN;
   varying vec3 vV;
   void main() {
     vec3 n = normalize(vN);
-    float f = 1.0 - abs(dot(n, normalize(vV)));
-    float a = clamp(uBase + uRim * pow(f, uPower), 0.0, 1.0);
-    float top = 0.86 + 0.14 * n.y;
-    gl_FragColor = vec4(uColor * top, a);
+    vec3 v = normalize(vV);
+    float f = 1.0 - abs(dot(n, v));
+    float rim = pow(f, uPower);
+    vec3 h = normalize(normalize(vec3(-0.45, 0.65, 0.6)) + v);
+    float spec = pow(max(dot(n, h), 0.0), 48.0) * uGloss;
+    float top = 0.84 + 0.16 * n.y;
+    float a = clamp(uBase + uRim * rim + spec, 0.0, 1.0);
+    gl_FragColor = vec4(uColor * top + vec3(spec), a);
     #include <colorspace_fragment>
   }`;
+// Floor: a faint pool of light with a soft shadow where the figure stands.
+const FLOOR_VERT = /* glsl */`
+  varying vec2 vP;
+  void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const FLOOR_FRAG = /* glsl */`
   uniform vec3 uColor;
-  varying vec2 vUv;
+  uniform float uR;
+  uniform vec4 uFeet;                // x1, z1, x2, z2 of the two feet (floor plane)
+  varying vec2 vP;
+  float blob(vec2 p, vec2 c, vec2 s) { vec2 d = (p - c) / s; return exp(-dot(d, d)); }
   void main() {
-    float d = distance(vUv, vec2(0.5)) * 2.0;
-    float a = 0.16 * pow(clamp(1.0 - d, 0.0, 1.0), 1.7);
-    gl_FragColor = vec4(uColor, a);
+    float d = length(vP) / uR;
+    float glow = 0.2 * pow(clamp(1.0 - d, 0.0, 1.0), 1.6);
+    float sh = blob(vP, uFeet.xy, vec2(0.07, 0.12)) + blob(vP, uFeet.zw, vec2(0.07, 0.12)) + 0.55 * blob(vP, 0.5 * (uFeet.xy + uFeet.zw), vec2(0.26, 0.16));
+    gl_FragColor = vec4(uColor, glow * (1.0 - 0.85 * clamp(sh, 0.0, 1.0)));
     #include <colorspace_fragment>
   }`;
-const FLOOR_VERT = /* glsl */`
-  varying vec2 vUv;
-  void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 
 const wrapPi = (a) => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -106,6 +183,7 @@ function inertScene() {
   let sel = null;
   return {
     ok: false,
+    ready: Promise.resolve(false),
     select(id) { if (id == null) sel = null; else if (PART_IDS.includes(id)) sel = id; },
     selected: () => sel,
     resize() {},
@@ -115,322 +193,250 @@ function inertScene() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The figure. Units are metres, y is up, feet on y = 0, the figure faces +z, about 1.77 tall.
+// The figure, built from the loaded model files. Units are metres, y is up, feet on y = 0, the
+// figure faces +z. Every drawn mesh becomes a record { unit, mesh, pre, mat, kind, ... }; a "unit"
+// is what highlights and fades together: a site part id, or 'ctx:<name>' for context anatomy.
 // ---------------------------------------------------------------------------------------------
-function buildFigure() {
+function buildFigure(gltfs) {
   const root = new THREE.Group();
-  const geos = [];
-  const mats = [];
-  const parts = {};                  // id -> { mats: [records], meshes: [visible meshes], anchors: [Vector3] }
-  const picks = [];                  // every mesh a tap can land on (visible parts + invisible proxies)
-  for (const id of PART_IDS) parts[id] = { mats: [], meshes: [], anchors: [] };
-
+  const geos = [], mats = [];
+  const recs = [];                   // drawn meshes
+  const picks = [];                  // everything a tap can land on (never drawn)
+  const parts = {};                  // id -> { anchors: [Vector3], box: Box3 (tap targets), view: Box3 (drawn) }
+  for (const id of PART_IDS) parts[id] = { anchors: [], box: new THREE.Box3(), view: new THREE.Box3() };
   const G = (g) => { geos.push(g); return g; };
-  const sphere = G(new THREE.SphereGeometry(1, 32, 22));
-  const sphereLo = G(new THREE.SphereGeometry(1, 16, 12));
+  const M = (m) => { mats.push(m); return m; };
 
-  // Opaque, softly lit material for the inner parts.
-  function solid(id, hex, extra = {}) {
-    const m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.6, metalness: 0, ...extra });
-    mats.push(m);
-    parts[id].mats.push({ kind: 'std', m, base: new THREE.Color(hex), keep: !!extra.userData?.keep });
-    return m;
+  // Depth-only. Marked transparent so it is drawn in the same (ordered) pass as the pieces it belongs to.
+  const preMat = M(new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+  const proxyMat = M(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+
+  // A lit, solid-looking piece. It can still be faded: then a depth-only copy ("pre") is drawn first,
+  // so only its front-most surface shows and nothing sorts wrongly inside it.
+  function solid(unit, key, geo, extra = {}) {
+    const L = { ...(LOOK[key] || BONE), ...extra };
+    const mat = M(new THREE.MeshPhysicalMaterial({
+      color: L.color, roughness: L.rough ?? 0.55, metalness: 0, clearcoat: L.coat || 0, clearcoatRoughness: 0.35,
+      transparent: true, opacity: L.op ?? 1, vertexColors: !!geo.attributes.color,
+    }));
+    const mesh = new THREE.Mesh(geo, mat);
+    const pre = new THREE.Mesh(geo, preMat);
+    pre.visible = false;
+    root.add(pre, mesh);
+    const box = new THREE.Box3().setFromBufferAttribute(geo.attributes.position);
+    const rec = { kind: 'solid', unit, key, mesh, pre, mat, base: new THREE.Color(L.color), op0: L.op ?? 1, keep: !!L.keep, center: box.getCenter(new THREE.Vector3()), box };
+    recs.push(rec);
+    return rec;
   }
-  // See-through shell. It is drawn in two steps: first only its depth (pre), then its colour where it
-  // is the front-most shell surface. That way overlapping shell pieces (leg into torso, neck into
-  // head) read as one body instead of showing their seams through each other.
-  function shell(id, hex, base, rim, power, selBase, selRim) {
+  function shell(unit, geo, o) {
     const uniforms = {
-      uColor: { value: new THREE.Color(hex) }, uBase: { value: base }, uRim: { value: rim }, uPower: { value: power },
+      uColor: { value: new THREE.Color(o.color) }, uBase: { value: o.base }, uRim: { value: o.rim },
+      uPower: { value: o.power }, uGloss: { value: o.gloss ?? 0.5 },
     };
-    const m = new THREE.ShaderMaterial({
-      uniforms, vertexShader: SHELL_VERT, fragmentShader: SHELL_FRAG,
-      transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    });
-    const pre = new THREE.ShaderMaterial({
-      uniforms, vertexShader: SHELL_VERT, fragmentShader: SHELL_FRAG,
-      transparent: true, colorWrite: false, depthWrite: true, side: THREE.DoubleSide,
-      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
-    });
-    mats.push(m, pre);
-    parts[id].mats.push({ kind: 'shell', m, base: new THREE.Color(hex), b0: base, r0: rim, b1: selBase, r1: selRim });
-    m.userData.pre = pre;
-    return m;
+    const mat = M(new THREE.ShaderMaterial({ uniforms, vertexShader: SHELL_VERT, fragmentShader: SHELL_FRAG, transparent: true, depthWrite: false }));
+    const mesh = new THREE.Mesh(geo, mat);
+    const pre = new THREE.Mesh(geo, preMat);
+    pre.renderOrder = 900 + (o.order || 0); mesh.renderOrder = 901 + (o.order || 0);       // shells are drawn last
+    root.add(pre, mesh);
+    const box = new THREE.Box3().setFromBufferAttribute(geo.attributes.position);
+    const rec = { kind: 'shell', unit, mesh, pre, mat, base: new THREE.Color(o.color), b0: o.base, r0: o.rim, b1: o.selBase, r1: o.selRim, center: box.getCenter(new THREE.Vector3()), box };
+    recs.push(rec);
+    return rec;
   }
-  const proxyMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-  mats.push(proxyMat);
-
-  function place(mesh, o) {
-    if (o.p) mesh.position.set(o.p[0], o.p[1], o.p[2]);
-    if (o.s) mesh.scale.set(o.s[0], o.s[1], o.s[2]);
-    if (o.r) mesh.rotation.set(o.r[0], o.r[1], o.r[2]);
+  function pickable(id, geo, o = {}) {
+    const mesh = new THREE.Mesh(geo, proxyMat);
+    if (o.p) mesh.position.copy(o.p);
+    if (o.s) mesh.scale.copy(o.s);
     if (o.q) mesh.quaternion.copy(o.q);
-    return mesh;
-  }
-  // A visible piece of a part. o: { p, s, r, q, pick = true, anchor = false }
-  function add(id, geo, mat, o = {}) {
-    const mesh = place(new THREE.Mesh(geo, mat), o);
-    if (mat.userData.pre) {
-      mesh.renderOrder = 2;
-      const pre = place(new THREE.Mesh(geo, mat.userData.pre), o);
-      pre.renderOrder = 1;
-      root.add(pre);
-    }
-    root.add(mesh);
-    parts[id].meshes.push(mesh);
-    if (o.pick !== false) { mesh.userData.id = id; mesh.userData.rank = rankOf(id); picks.push(mesh); }
-    if (o.anchor) parts[id].anchors.push(new THREE.Vector3(...(o.anchor === true ? o.p : o.anchor)));
-    return mesh;
-  }
-  // An invisible, generous tap target. Small parts would be a few pixels wide on a phone otherwise.
-  function proxy(id, geo, o = {}) {
-    const mesh = place(new THREE.Mesh(geo, proxyMat), o);
     mesh.visible = false;            // never drawn; the raycaster still tests it
-    mesh.userData.id = id; mesh.userData.rank = rankOf(id); mesh.userData.proxy = true;
+    mesh.userData.id = id; mesh.userData.rank = rankOf(id);
+    mesh.userData.front = !!o.front;   // only counts when seen from the front half (never through the back of the head)
     root.add(mesh);
     picks.push(mesh);
     return mesh;
   }
-  // Smooth surface of revolution from a few [radius, y] points (y ascending).
-  function lathe(profile, segs = 40, steps = 56) {
-    const pts = new THREE.SplineCurve(profile.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(steps);
-    for (const p of pts) if (p.x < 0.0006) p.x = 0.0006;
-    return G(new THREE.LatheGeometry(pts, segs));
+
+  // ---- the model files: every mesh node carries extras { role, id, sub } ----
+  // The files store positions as small integers plus a node transform. Bake them into plain world
+  // coordinates here, so boxes, hit-testing and shading all work in metres.
+  const srcs = [];
+  for (const g of gltfs) {
+    g.scene.updateMatrixWorld(true);
+    g.scene.traverse((o) => { if (o.isMesh && o.userData && o.userData.role) srcs.push(o); });
   }
-  const tube = (pts, radius, segs = 48, radial = 10) =>
-    G(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), segs, radius, radial, false));
-  // Squash or stretch a shape sideways (x) and front-to-back (z) by amounts that depend on height.
-  // The normals are corrected by hand so the surface stays smooth across the geometry's seam.
-  function squash(geo, fn) {
-    const pos = geo.attributes.position, nor = geo.attributes.normal, n = new THREE.Vector3();
-    for (let i = 0; i < pos.count; i++) {
-      const [kx, kz] = fn(pos.getY(i));
-      pos.setX(i, pos.getX(i) * kx); pos.setZ(i, pos.getZ(i) * kz);
-      n.set(nor.getX(i) / kx, nor.getY(i), nor.getZ(i) / kz).normalize();
-      nor.setXYZ(i, n.x, n.y, n.z);
+  const v = new THREE.Vector3();
+  const bake = (o) => {
+    const src = o.geometry.attributes.position, out = new Float32Array(src.count * 3);
+    for (let i = 0; i < src.count; i++) { v.fromBufferAttribute(src, i).applyMatrix4(o.matrixWorld); out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z; }
+    const geo = G(new THREE.BufferGeometry());
+    geo.setAttribute('position', new THREE.BufferAttribute(out, 3));
+    geo.setIndex(o.geometry.index);
+    // Baked shade (red channel of the file's vertex colour: 0 = tucked away in a fold, 1 = in the open).
+    // Used as a grey vertex colour, it darkens folds, grooves and the gaps between bones.
+    const shade = o.geometry.attributes.color;
+    if (shade && o.userData.role !== 'pick') {
+      const c = new Uint8Array(src.count * 3);
+      for (let i = 0; i < src.count; i++) { const f = Math.round(255 * (AO_FLOOR + (1 - AO_FLOOR) * Math.pow(shade.getX(i), AO_CURVE))); c[i * 3] = f; c[i * 3 + 1] = f; c[i * 3 + 2] = f; }
+      geo.setAttribute('color', new THREE.BufferAttribute(c, 3, true));
     }
     return geo;
-  }
-  const sstep = THREE.MathUtils.smoothstep;
-
-  // ---- skin: the outer body surface (head, neck, torso, legs, feet) ----
-  const skinMat = shell('skin', 0xb4c0d4, 0.1, 0.8, 1.6, 0.26, 0.9);
-
-  // egg-shaped head: a little narrower toward the chin
-  const headGeo = squash(G(new THREE.SphereGeometry(1, 36, 28)), (y) => (y < 0 ? [1 - 0.2 * Math.pow(-y, 1.5), 1 - 0.08 * Math.pow(-y, 1.5)] : [1, 1]));
-  add('skin', headGeo, skinMat, { p: [0, 1.64, 0.008], s: [0.098, 0.125, 0.11] });
-  // torso and neck in one piece: flat front-to-back at the chest, round at the neck
-  add('skin', squash(lathe([
-    [0, 0.845], [0.07, 0.85], [0.14, 0.875], [0.172, 0.93], [0.176, 0.97], [0.162, 1.05], [0.146, 1.12],
-    [0.152, 1.2], [0.172, 1.29], [0.184, 1.36], [0.182, 1.4], [0.16, 1.436], [0.105, 1.462], [0.066, 1.485],
-    [0.054, 1.515], [0.05, 1.56], [0.048, 1.6],
-  ], 48, 96), (y) => [1, lerp(0.62, 1, sstep(y, 1.43, 1.5))]), skinMat);
-  const legGeo = lathe([
-    [0.03, 0.04], [0.036, 0.09], [0.04, 0.16], [0.056, 0.33], [0.058, 0.4], [0.055, 0.46], [0.059, 0.5],
-    [0.063, 0.56], [0.074, 0.7], [0.084, 0.84], [0.08, 0.92], [0.06, 0.97], [0, 0.985],
-  ], 32, 64);
-  for (const sx of [-1, 1]) {
-    add('skin', legGeo, skinMat, { p: [0.09 * sx, 0, 0] });
-    add('skin', sphere, skinMat, { p: [0.09 * sx, 0.032, 0.045], s: [0.043, 0.032, 0.105] });
-  }
-  parts.skin.anchors.push(new THREE.Vector3(0.09, 0.72, 0.06), new THREE.Vector3(-0.09, 0.72, 0.06),
-    new THREE.Vector3(0.09, 0.28, 0.04), new THREE.Vector3(-0.09, 0.28, 0.04));
-
-  // ---- limbs: the arms, shoulders to hands ----
-  const armMat = shell('limbs', 0xc3bcd8, 0.17, 0.8, 1.6, 0.3, 0.9);
-  // upper arm, forearm and a flat mitten hand in one piece
-  const armGeo = squash(lathe([
-    [0, -0.752], [0.018, -0.745], [0.03, -0.715], [0.034, -0.675], [0.03, -0.635], [0.026, -0.6],
-    [0.027, -0.55], [0.04, -0.4], [0.043, -0.34], [0.038, -0.29], [0.045, -0.16],
-    [0.054, -0.05], [0.056, 0], [0.051, 0.026], [0.036, 0.047], [0.016, 0.057], [0, 0.059],
-  ], 28, 88), (y) => { const t = 1 - sstep(y, -0.66, -0.58); return [lerp(1, 0.6, t), lerp(1, 1.2, t)]; });
-  const armProxyGeo = G(new THREE.CapsuleGeometry(0.062, 0.66, 4, 12));
-  for (const sx of [-1, 1]) {
-    const tilt = 0.18 * sx;                      // arms a little away from the body
-    const arm = add('limbs', armGeo, armMat, { p: [0.212 * sx, 1.405, 0], r: [0, 0, tilt] });
-    const at = (ly) => new THREE.Vector3(0, ly, 0).applyEuler(arm.rotation).add(arm.position);
-    proxy('limbs', armProxyGeo, { p: at(-0.34).toArray(), r: [0, 0, tilt] });
-    parts.limbs.anchors.push(at(-0.42), at(-0.12));
-  }
-
-  // ---- brain: inside the head ----
-  const brainMat = solid('brain', 0xb9a4c9);
-  const brainGeo = G(new THREE.SphereGeometry(1, 44, 32));
-  {                                  // shallow folds, so it reads as a brain and not as two balloons
-    const pos = brainGeo.attributes.position, p = new THREE.Vector3();
-    for (let i = 0; i < pos.count; i++) {
-      p.fromBufferAttribute(pos, i);
-      const d = 0.05 * Math.sin(9 * p.x + 4 * Math.sin(5 * p.y)) + 0.04 * Math.sin(11 * p.y + 4 * Math.sin(6 * p.z))
-        + 0.035 * Math.sin(10 * p.z + 3 * Math.sin(7 * p.x));
-      p.multiplyScalar(1 + d);
-      pos.setXYZ(i, p.x, p.y, p.z);
+  };
+  const pickGeo = {};
+  let triangles = 0;
+  for (const o of srcs) {
+    const { role, id, sub } = o.userData;
+    const geo = bake(o);
+    if (role === 'pick') { if (PART_IDS.includes(id)) pickGeo[id] = geo; continue; }
+    geo.computeVertexNormals();
+    triangles += geo.index.count / 3;
+    if (role === 'part' && id === 'skin') {
+      const r = shell('skin', geo, { color: 0xc2cde2, base: 0.085, rim: 0.74, power: 1.9, selBase: 0.3, selRim: 0.85, gloss: 0.45 });
+      parts.skin.view.union(r.box);
+    } else if (role === 'part' && PART_IDS.includes(id)) {
+      const r = solid(id, `${id}.${sub}`, geo);
+      parts[id].view.union(r.box);
+    } else if (role === 'ctx') {
+      solid('ctx:' + id, `${id}.${sub}`, geo);
     }
-    brainGeo.computeVertexNormals();
+    o.geometry.dispose();
   }
-  for (const sx of [-1, 1]) add('brain', brainGeo, brainMat, { p: [0.034 * sx, 1.702, -0.006], s: [0.036 * sx, 0.045, 0.072] });
-  add('brain', brainGeo, solid('brain', 0xa892ba), { p: [0, 1.655, -0.05], s: [0.036, 0.02, 0.028] });
-  proxy('brain', sphereLo, { p: [0, 1.708, -0.006], s: [0.078, 0.05, 0.09] });
-  parts.brain.anchors.push(new THREE.Vector3(0, 1.735, 0), new THREE.Vector3(0.034, 1.725, 0), new THREE.Vector3(-0.034, 1.725, 0));
+  for (const id of PART_IDS) if (id !== 'cells' && parts[id].view.isEmpty()) throw new Error('model has no meshes for ' + id);
 
-  // ---- eyes: quiet tones on purpose (a white ball with a black dot looks like a cartoon) ----
-  const eyeMat = solid('eyes', 0xc9d6e8, { roughness: 0.35 });
-  const irisMat = solid('eyes', 0x4a5873, { roughness: 0.3, userData: { keep: true } });
+  // ---- tap targets ----
+  const sphereLo = G(new THREE.SphereGeometry(1, 14, 10));
+  const sideBox = (geo, sign) => {                 // box of the vertices on the body's left (+1) or right (-1)
+    const p = geo.attributes.position, b = new THREE.Box3();
+    for (let i = 0; i < p.count; i++) if (p.getX(i) * sign > 0) b.expandByPoint(v.fromBufferAttribute(p, i));
+    return b;
+  };
+  const drawnGeo = (key) => recs.find((r) => r.key === key).mesh.geometry;
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  for (const id of PART_IDS) if (pickGeo[id]) pickable(id, pickGeo[id], { front: id === 'eyes' || id === 'senses' });
+  // Small parts get generous invisible targets: they are only a few pixels wide on a phone.
   for (const sx of [-1, 1]) {
-    add('eyes', sphere, eyeMat, { p: [0.036 * sx, 1.648, 0.089], s: [0.0165, 0.0108, 0.013] });
-    add('eyes', sphereLo, irisMat, { p: [0.036 * sx, 1.648, 0.0955], s: [0.0086, 0.0086, 0.0082] });
-    proxy('eyes', sphereLo, { p: [0.036 * sx, 1.648, 0.094], s: [0.034, 0.03, 0.03] });
-    parts.eyes.anchors.push(new THREE.Vector3(0.036 * sx, 1.648, 0.105));
+    const eye = sideBox(drawnGeo('eyes.sclera'), sx).getCenter(V());
+    pickable('eyes', sphereLo, { p: eye.clone().add(V(0, 0, 0.01)), s: V(0.033, 0.034, 0.03), front: true });
+    parts.eyes.anchors.push(eye.clone().add(V(0, 0, 0.012)));
+    const earB = sideBox(drawnGeo('ears.ear'), sx), ear = earB.getCenter(V());
+    pickable('ears', sphereLo, { p: ear.clone().add(V(0.008 * sx, 0, 0)), s: V(0.03, 0.044, 0.034) });
+    parts.ears.anchors.push(ear.clone().add(V(0.016 * sx, 0, 0)));
+    const knee = sideBox(drawnGeo('knees.bone'), sx).getCenter(V());
+    pickable('knees', sphereLo, { p: knee, s: V(0.07, 0.092, 0.07) });
+    parts.knees.anchors.push(knee.clone().add(V(0, 0, 0.05)));
   }
-
-  // ---- senses: nose and the cheek pits (the plan's "nose / cheek area of the face") ----
-  const senseMat = solid('senses', 0xcfae78);
-  const noseGeo = G(new THREE.SphereGeometry(1, 20, 16));
-  {                                  // narrow at the bridge, wider at the tip
-    const pos = noseGeo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const t = (pos.getY(i) + 1) / 2, k = 1 - 0.6 * Math.pow(t, 1.2);
-      pos.setX(i, pos.getX(i) * k); pos.setZ(i, pos.getZ(i) * k + 0.25 * (1 - t));
-    }
-    noseGeo.computeVertexNormals();
-  }
-  add('senses', noseGeo, senseMat, { p: [0, 1.604, 0.104], s: [0.013, 0.027, 0.016] });
-  proxy('senses', sphereLo, { p: [0, 1.586, 0.108], s: [0.03, 0.028, 0.028] });
-  parts.senses.anchors.push(new THREE.Vector3(0, 1.59, 0.128));
-  for (const sx of [-1, 1]) {
-    add('senses', sphereLo, senseMat, { p: [0.043 * sx, 1.598, 0.09], s: [0.0085, 0.0085, 0.006], r: [0, 0.42 * sx, 0] });
-    proxy('senses', sphereLo, { p: [0.046 * sx, 1.585, 0.086], s: [0.028, 0.028, 0.026] });
-    parts.senses.anchors.push(new THREE.Vector3(0.044 * sx, 1.59, 0.1));
-  }
-
-  // ---- ears ----
-  const earMat = solid('ears', 0x9cc3c4);
-  for (const sx of [-1, 1]) {
-    add('ears', sphere, earMat, { p: [0.1 * sx, 1.645, -0.006], s: [0.01, 0.031, 0.02], r: [0, -0.35 * sx, 0.08 * sx] });
-    proxy('ears', sphereLo, { p: [0.114 * sx, 1.645, -0.006], s: [0.03, 0.046, 0.036] });
-    parts.ears.anchors.push(new THREE.Vector3(0.118 * sx, 1.645, -0.004));
-  }
-
-  // ---- throat: windpipe in front, food pipe behind it ----
-  const windMat = solid('throat', 0x9bbbd6);
-  const foodMat = solid('throat', 0xcf9c92);
-  add('throat', tube([[0, 1.548, 0.02], [0, 1.5, 0.022], [0, 1.44, 0.02], [0, 1.395, 0.014]], 0.0125, 24, 12), windMat);
-  for (const sx of [-1, 1]) add('throat', tube([[0, 1.4, 0.014], [0.018 * sx, 1.378, 0.01], [0.042 * sx, 1.36, 0.004]], 0.008, 10, 8), windMat);
-  add('throat', tube([[0, 1.548, -0.002], [0, 1.5, -0.004], [0.002, 1.42, -0.014], [0.006, 1.32, -0.03], [0.018, 1.25, -0.012], [0.03, 1.225, 0.014]], 0.0075, 40, 8), foodMat);
-  add('throat', sphereLo, windMat, { p: [0, 1.548, 0.02], s: [0.0125, 0.0125, 0.0125] });     // round off the open tube ends
-  add('throat', sphereLo, foodMat, { p: [0, 1.548, -0.002], s: [0.0075, 0.0075, 0.0075] });
-  proxy('throat', G(new THREE.CylinderGeometry(0.046, 0.046, 0.095, 16)), { p: [0, 1.4975, 0.014] });
-  parts.throat.anchors.push(new THREE.Vector3(0, 1.495, 0.05), new THREE.Vector3(0, 1.475, 0.05));
-
-  // ---- lungs ----
-  // narrower toward the top, like a lung
-  const lungGeo = squash(G(new THREE.SphereGeometry(1, 28, 22)), (y) => { const k = 1 - 0.42 * Math.pow((y + 1) / 2, 1.6); return [k, k]; });
-  const lungMat = solid('lungs', 0xd3929b);
-  for (const sx of [-1, 1]) add('lungs', lungGeo, lungMat, { p: [0.08 * sx, 1.325, 0.004], s: [0.058, 0.1, 0.062], anchor: [0.085 * sx, 1.31, 0.06] });
-
-  // ---- gut: stomach and a coil of intestine in the belly ----
-  const gutMat = solid('gut', 0xcd9a70);
-  add('gut', sphere, solid('gut', 0xc08a66), { p: [0.04, 1.2, 0.028], s: [0.046, 0.03, 0.032], r: [0, 0, 0.5] });
+  const noseB = new THREE.Box3().setFromBufferAttribute(drawnGeo('senses.nose').attributes.position), nose = noseB.getCenter(V());
+  pickable('senses', sphereLo, { p: nose.clone().add(V(0, -0.004, 0.004)), s: V(0.028, 0.036, 0.03), front: true });
+  parts.senses.anchors.push(V(nose.x, nose.y - 0.008, noseB.max.z));
   {
-    const pts = [[0.058, 1.186, 0.03], [0.094, 1.1675, 0.026]];
-    for (let i = 0; i < 5; i++) {
-      const y = 1.15 - i * 0.035, d = i % 2 ? -1 : 1;
-      pts.push([0.075 * d, y, 0.03], [0, y - 0.003, 0.046], [-0.075 * d, y, 0.03]);
-      if (i < 4) pts.push([-0.094 * d, y - 0.0175, 0.026]);
-    }
-    add('gut', tube(pts, 0.0165, 200, 10), gutMat);
-    const end = pts[pts.length - 1];
-    add('gut', sphereLo, gutMat, { p: end, s: [0.0165, 0.0165, 0.0165] });       // round off the open end
+    // throat: a sleeve around the voice box and the windpipe in the neck
+    const b = new THREE.Box3().setFromBufferAttribute(drawnGeo('throat.cartilage').attributes.position)
+      .union(new THREE.Box3().setFromBufferAttribute(drawnGeo('throat.windpipe').attributes.position));
+    const y0 = Math.max(b.min.y, b.max.y - 0.125), c = b.getCenter(V());
+    pickable('throat', G(new THREE.CylinderGeometry(0.04, 0.04, b.max.y - y0, 14)), { p: V(c.x, (b.max.y + y0) / 2, c.z + 0.004) });
+    parts.throat.anchors.push(V(c.x, lerp(y0, b.max.y, 0.6), b.max.z), V(c.x, lerp(y0, b.max.y, 0.35), b.max.z));
   }
-  proxy('gut', sphereLo, { p: [0, 1.098, 0.03], s: [0.112, 0.105, 0.06] });
-  parts.gut.anchors.push(new THREE.Vector3(0, 1.08, 0.08), new THREE.Vector3(0, 1.115, 0.08));
-
-  // ---- spine: neck to pelvis, down the back ----
-  const spineMat = solid('spine', 0xdfd8c2);
-  const spinePts = [[0, 1.548, -0.025], [0, 1.5, -0.03], [0, 1.44, -0.05], [0, 1.34, -0.072], [0, 1.24, -0.068],
-    [0, 1.14, -0.05], [0, 1.06, -0.046], [0, 0.99, -0.055], [0, 0.935, -0.066]];
   {
-    const curve = new THREE.CatmullRomCurve3(spinePts.map((p) => new THREE.Vector3(...p)));
-    const disc = G(new THREE.CylinderGeometry(1, 1, 1, 14));
-    const up = new THREE.Vector3(0, 1, 0);
-    const N = 24;
-    for (let i = 0; i < N; i++) {
-      const u = (i + 0.5) / N;
-      const r = lerp(0.0115, 0.0195, Math.pow(u, 0.8));
-      add('spine', disc, spineMat, {
-        p: curve.getPointAt(u).toArray(), s: [r, (curve.getLength() / N) * 0.68, r * 0.9],
-        q: new THREE.Quaternion().setFromUnitVectors(up, curve.getTangentAt(u).multiplyScalar(-1).normalize()),
-      });
+    // arms and legs: a soft sleeve along each limb's bones (the bones themselves are finger-thin)
+    const limb = (keys, sign, radius) => {
+      const pts = [];
+      for (const key of keys) {
+        const p = drawnGeo(key).attributes.position;
+        for (let i = 0; i < p.count; i += 3) if (p.getX(i) * sign > 0) pts.push(V().fromBufferAttribute(p, i));
+      }
+      pts.sort((a, b) => a.y - b.y);
+      const n = 7, mids = [];
+      for (let k = 0; k < n; k++) {
+        const part = pts.slice(Math.floor((k * pts.length) / n), Math.floor(((k + 1) * pts.length) / n));
+        const c = V(); for (const q of part) c.add(q); mids.push(c.multiplyScalar(1 / Math.max(1, part.length)));
+      }
+      pickable('limbs', G(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(mids), 20, radius, 8, false)));
+      parts.limbs.anchors.push(mids[2].clone(), mids[4].clone());
+    };
+    for (const sx of [-1, 1]) { limb(['limbs.arm', 'limbs.hand'], sx, 0.042); limb(['limbs.leg', 'limbs.foot'], sx, 0.056); }
+  }
+
+  // ---- cells: one cell, floating beside the figure at chest height ----
+  buildCell();
+  function buildCell() {
+    const C = V(...CELL.c), R = CELL.r;
+    const rnd = (() => { let s = 7; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
+    const wobble = (geo, amp, f) => {            // a soft, irregular outline: cells are not perfect balls
+      const p = geo.attributes.position, q = V();
+      for (let i = 0; i < p.count; i++) {
+        q.fromBufferAttribute(p, i);
+        const d = 1 + amp * (Math.sin(f * q.x + 1.3) * Math.cos(f * q.y + 0.4) + 0.6 * Math.sin(f * 1.7 * q.z + 2.1) * Math.sin(f * 0.8 * q.x));
+        q.multiplyScalar(d); p.setXYZ(i, q.x, q.y, q.z);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    };
+    const at = (rec, p, s, e) => {
+      for (const m of [rec.mesh, rec.pre]) { m.position.copy(p); if (s) m.scale.copy(s); if (e) m.rotation.set(e[0], e[1], e[2]); }
+      rec.center.copy(p); rec.box.setFromCenterAndSize(p, V(1, 1, 1).multiplyScalar(2 * Math.max(s ? s.x : 1, s ? s.y : 1, s ? s.z : 1)));
+      return rec;
+    };
+    // membrane
+    const mem = shell('cells', wobble(G(new THREE.SphereGeometry(1, 48, 32)), 0.035, 2.4), { color: 0xb9c4ea, base: 0.07, rim: 0.62, power: 2.1, selBase: 0.2, selRim: 0.8, gloss: 0.5, order: 4 });
+    at(mem, C, V(R, R, R));
+    // nucleus: a see-through envelope with the nucleolus inside
+    const nucP = C.clone().add(V(-0.012, -0.006, 0));
+    at(solid('cells', 'cell.nucleus', wobble(G(new THREE.SphereGeometry(1, 32, 22)), 0.03, 3.1), { color: 0x8b7fc4, rough: 0.4, coat: 0.5, op: 0.78 }), nucP, V(R * 0.4, R * 0.38, R * 0.4));
+    at(solid('cells', 'cell.nucleolus', sphereLo, { color: 0x5b4b9a, rough: 0.5 }), nucP.clone().add(V(0.008, 0.006, 0.004)), V(R * 0.15, R * 0.15, R * 0.15));
+    // endoplasmic reticulum: folded sheets hugging the nucleus
+    const erMat = { color: 0xb59bd1, rough: 0.5, coat: 0.3 };
+    for (let k = 0; k < 4; k++) {
+      const r = R * (0.5 + 0.07 * k);
+      const geo = G(new THREE.TorusGeometry(r, R * 0.022, 8, 40, Math.PI * (0.75 - 0.08 * k)));
+      at(solid('cells', 'cell.er', geo, erMat), nucP, V(1, 1, 1.9), [0.5 + 0.12 * k, 0.35 - 0.3 * k, 2.2 + 0.5 * k]);
     }
-    add('spine', tube(spinePts, 0.0065, 48, 8), solid('spine', 0xc9c1a8));
-    proxy('spine', tube(spinePts, 0.034, 40, 10));
-    for (const u of [0.45, 0.35, 0.55, 0.7, 0.2]) parts.spine.anchors.push(curve.getPointAt(u).add(new THREE.Vector3(0, 0, -0.02)));
+    // mitochondria
+    const mito = G(new THREE.CapsuleGeometry(R * 0.07, R * 0.17, 6, 14));
+    for (const [dx, dy, dz, a, b] of [[0.6, 0.38, 0.2, 0.4, 1.1], [0.45, -0.52, -0.2, 1.9, 0.3], [-0.55, 0.52, 0.15, 2.6, 0.9], [-0.42, -0.6, 0.3, 0.9, 2.0], [0.7, -0.08, -0.35, 1.4, 1.5], [-0.72, 0.02, -0.3, 0.2, 0.5], [0.1, 0.72, -0.2, 1.2, 0.2]]) {
+      at(solid('cells', 'cell.mito', mito, { color: 0xe39a78, rough: 0.45, coat: 0.4 }), C.clone().add(V(dx * R, dy * R, dz * R)), null, [a, b, 0.3]);
+    }
+    // small vesicles
+    for (let k = 0; k < 11; k++) {
+      const d = V(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize().multiplyScalar(R * (0.55 + 0.25 * rnd()));
+      const s = R * (0.035 + 0.03 * rnd());
+      at(solid('cells', 'cell.vesicle', sphereLo, { color: k % 3 ? 0xe9d9a6 : 0xa9d0e8, rough: 0.35, coat: 0.5 }), C.clone().add(d), V(s, s, s));
+    }
+    parts.cells.view.setFromCenterAndSize(C, V(2 * R, 2 * R, 2 * R).multiplyScalar(1.05));
+    pickable('cells', sphereLo, { p: C, s: V(R * 1.2, R * 1.2, R * 1.2) });
+    parts.cells.anchors.push(C.clone());
   }
 
-  // ---- pelvis: the ring at the hips, two hip blades, the tail of the spine, the two hip joints ----
-  const pelvisMat = solid('pelvis', 0xc3c9c2);
-  add('pelvis', G(new THREE.TorusGeometry(0.084, 0.0125, 10, 44)), pelvisMat, { p: [0, 0.922, -0.002], s: [1, 0.62, 1], r: [Math.PI / 2 + 0.22, 0, 0] });
-  for (const sx of [-1, 1]) {
-    add('pelvis', sphere, pelvisMat, { p: [0.097 * sx, 0.982, -0.016], s: [0.056, 0.058, 0.011], r: [0.1, -0.85 * sx, -0.3 * sx] });
-    add('pelvis', sphereLo, pelvisMat, { p: [0.104 * sx, 0.898, 0.004], s: [0.025, 0.025, 0.025] });
-  }
-  add('pelvis', G(new THREE.ConeGeometry(0.036, 0.1, 14)), pelvisMat, { p: [0, 0.945, -0.062], s: [1, 1, 0.5], r: [Math.PI + 0.2, 0, 0] });
-  proxy('pelvis', sphereLo, { p: [0, 0.95, -0.002], s: [0.152, 0.082, 0.092] });
-  parts.pelvis.anchors.push(new THREE.Vector3(0.1, 0.95, 0.05), new THREE.Vector3(-0.1, 0.95, 0.05), new THREE.Vector3(0, 0.915, 0.06));
-
-  // ---- knees: the two bone ends, the hinge between them and the kneecap ----
-  const kneeMat = solid('knees', 0xb4cbd8);
-  const hinge = G(new THREE.CapsuleGeometry(0.025, 0.034, 6, 14));
-  const boneEnd = G(new THREE.CylinderGeometry(0.013, 0.023, 0.085, 14));
-  for (const sx of [-1, 1]) {
-    const x = 0.09 * sx;
-    add('knees', hinge, kneeMat, { p: [x, 0.5, 0.004], r: [0, 0, Math.PI / 2] });
-    add('knees', boneEnd, kneeMat, { p: [x, 0.558, 0.002] });
-    add('knees', boneEnd, kneeMat, { p: [x, 0.442, 0.002], r: [Math.PI, 0, 0] });
-    add('knees', sphereLo, kneeMat, { p: [x, 0.503, 0.036], s: [0.015, 0.019, 0.009] });
-    proxy('knees', sphereLo, { p: [x, 0.5, 0.01], s: [0.072, 0.085, 0.072] });
-    parts.knees.anchors.push(new THREE.Vector3(x, 0.5, 0.06));
-  }
-
-  // ---- cells: one cell with its nucleus, floating beside the figure at chest height ----
-  const C = [0.52, 1.32, 0.04];
-  add('cells', sphere, shell('cells', 0x9bd8b8, 0.1, 0.6, 1.8, 0.24, 0.8), { p: C, s: [0.11, 0.11, 0.11] });
-  add('cells', sphere, solid('cells', 0x5fae8c), { p: [C[0] - 0.014, C[1] - 0.008, C[2]], s: [0.042, 0.042, 0.042] });
-  const bitMat = solid('cells', 0xa9d9c0);
-  for (const [dx, dy, dz, r] of [[0.052, 0.04, 0.02, 0.014], [0.04, -0.05, -0.02, 0.012], [-0.05, 0.055, 0.01, 0.011], [-0.03, -0.06, 0.035, 0.013], [0.065, -0.005, -0.03, 0.01]]) {
-    add('cells', sphereLo, bitMat, { p: [C[0] + dx, C[1] + dy, C[2] + dz], s: [r * 1.5, r, r] , r: [0, 0, dx * 20] });
-  }
-  proxy('cells', sphereLo, { p: C, s: [0.135, 0.135, 0.135] });
-  parts.cells.anchors.push(new THREE.Vector3(...C));
-
-  // ---- floor: a faint pool of light so the figure stands on something ----
-  const floorMat = new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(0x8fa3c8) } }, vertexShader: FLOOR_VERT, fragmentShader: FLOOR_FRAG,
-    transparent: true, depthWrite: false,
-  });
-  mats.push(floorMat);
-  const floor = new THREE.Mesh(G(new THREE.CircleGeometry(0.62, 48)), floorMat);
+  // ---- floor: a faint pool of light and a soft shadow under the feet ----
+  const footGeo = drawnGeo('limbs.foot');
+  const fl = sideBox(footGeo, 1).getCenter(V()), fr = sideBox(footGeo, -1).getCenter(V());
+  const floorMat = M(new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(0x93a6cc) }, uR: { value: 0.78 }, uFeet: { value: new THREE.Vector4(fl.x, -fl.z, fr.x, -fr.z) } },
+    vertexShader: FLOOR_VERT, fragmentShader: FLOOR_FRAG, transparent: true, depthWrite: false,
+  }));
+  const floor = new THREE.Mesh(G(new THREE.CircleGeometry(0.78, 56)), floorMat);
   floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.002;
+  floor.position.y = -0.004;
+  floor.renderOrder = -5;
   root.add(floor);
 
   root.updateMatrixWorld(true);
 
-  // Size of everything that must stay in view: height range and widest reach from the body's axis.
+  // ---- measurements ----
   const box = new THREE.Box3();
-  const b = new THREE.Box3();
-  for (const id of PART_IDS) for (const m of parts[id].meshes) { b.setFromObject(m); box.union(b); }
+  for (const id of PART_IDS) box.union(parts[id].view);
   // The cell bubble sits on one side only, so the camera turns about the middle of figure + bubble.
   // That keeps the pair centred in the container from every side.
   const pivotX = (box.min.x + box.max.x) / 2;
-  const reach = Math.max(box.max.x - pivotX, Math.hypot(box.max.z, pivotX), Math.hypot(box.min.z, pivotX));
-  // Screen-scan area per part (its tap targets), for screenPos.
+  // Screen-scan area per part (its tap targets) and a few surface points to try first, for screenPos.
+  const b = new THREE.Box3();
+  for (const m of picks) { b.setFromObject(m); parts[m.userData.id].box.union(b); }
   for (const id of PART_IDS) {
-    const pb = new THREE.Box3();
-    for (const m of picks) if (m.userData.id === id) { b.setFromObject(m); pb.union(b); }
-    parts[id].box = pb;
+    const geo = pickGeo[id];
+    if (!geo) continue;
+    const p = geo.attributes.position, step = Math.max(1, Math.floor(p.count / 28));
+    for (let i = 0; i < p.count; i += step) parts[id].anchors.push(V().fromBufferAttribute(p, i));
   }
 
-  return { root, parts, picks, geos, mats, yMin: box.min.y, yMax: box.max.y, reach, pivotX };
+  return { root, recs, parts, picks, geos, mats, triangles, box, yMin: box.min.y, yMax: box.max.y, pivotX };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -454,25 +460,42 @@ export function createScene(container, opts = {}) {
   const madeRelative = getComputedStyle(container).position === 'static';
   if (madeRelative) container.style.position = 'relative';
   canvas.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none;'
-    + 'outline:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;cursor:grab';
+    + 'outline:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;cursor:grab;'
+    + 'opacity:0;transition:opacity .35s ease';     // fades in once the model is there
   container.appendChild(canvas);
 
   renderer.setClearColor(0x000000, 0);           // transparent: the page's dark background shows through
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.02;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.03, 40);
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 40);
   scene.add(camera);
-  scene.add(new THREE.HemisphereLight(0xe4ecff, 0x20242e, 1.25));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.7);   // rides with the camera, so the back is lit too
-  sun.position.set(-0.7, 0.9, 1.2);
-  camera.add(sun);
-  camera.add(sun.target);
-  sun.target.position.set(0, 0, -1);
-
-  const fig = buildFigure();
-  scene.add(fig.root);
-  const { parts, picks } = fig;
+  // Light: a soft studio room all around (reflections and fill), a key light from the upper left,
+  // a weak fill from the right and a rim light from behind. They ride with the camera, so the
+  // back is lit as well as the front.
+  let envRT = null;
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    envRT = pmrem.fromScene(room, 0.04);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = 0.5;
+    room.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+    pmrem.dispose();
+  } catch (e) { scene.add(new THREE.HemisphereLight(0xe4ecff, 0x20242e, 1.2)); }
+  const light = (color, power, x, y, z) => {
+    const l = new THREE.DirectionalLight(color, power);
+    l.position.set(x, y, z); camera.add(l); camera.add(l.target); l.target.position.set(0, 0, -1);
+    return l;
+  };
+  light(0xfff4e6, 1.85, -0.75, 0.95, 1.1);       // key, slightly warm
+  light(0xcfe0ff, 0.45, 1.0, 0.1, 0.8);          // fill, slightly cool
+  light(0xdfe8ff, 1.4, 0.25, 0.7, -1.6);         // rim, from behind
+  // No real-time shadows: tried 2026-11-30 (a 2048 px shadow map on the key light), it made no
+  // visible difference at this scale and doubled the work per frame. The depth in folds and gaps
+  // comes from shade baked into the model instead (see bake() below and tools/model/build-model.mjs).
 
   const accent = new THREE.Color(DEFAULT_ACCENT);
   if (typeof opts.accent === 'string' && opts.accent.trim()) { try { accent.set(opts.accent.trim()); } catch (e) { accent.set(DEFAULT_ACCENT); } }
@@ -488,36 +511,63 @@ export function createScene(container, opts = {}) {
   controls.minDistance = MIN_DIST;
 
   // --- state ---
+  let fig = null;                                // the figure, once the model has loaded
+  let failed = false;                            // the model could not be loaded
   let W = 0, H = 0, fit = 4, disposed = false;
   let selectedId = null;
   let ease = null;                               // the camera move in progress, or null
   let raf = 0, lastT = 0, sizeDue = true, dragging = false;
-  const homeTarget = new THREE.Vector3(fig.pivotX, (fig.yMin + fig.yMax) / 2, 0);
+  const homeTarget = new THREE.Vector3(0, 0.86, 0);
   const sph = new THREE.Spherical();
   const v3 = new THREE.Vector3();
-  const hl = {};
-  for (const id of PART_IDS) hl[id] = { sel: 0, dim: 0 };
+  const units = new Map();                       // unit -> { sel, dim, fade } (each 0..1, animated)
   let hlDirty = true;
+  const stats = { loadMs: 0, buildMs: 0, frames: 0, frameMs: 0, lastFrameMs: 0 };
 
-  // Distance at which the whole figure and the cell bubble fit, for the container's shape.
+  // Distance at which the whole figure and the cell bubble fit, for the container's shape, from every
+  // side the controls allow (turned all the way round, tipped as far as it goes). Worked out from the
+  // corners of every part's box: a corner at (a across, b up, c towards the camera) needs d >= c + |a| / (tan * aspect).
+  let fitPts = null;
   function fitDistance(aspect) {
-    const halfH = (fig.yMax - fig.yMin) / 2;
-    const byHeight = (halfH * 1.05) / TAN + 0.18;
-    const byWidth = (fig.reach * 1.06) / (TAN * aspect) + 0.12;
-    return Math.max(byHeight, byWidth);
+    if (!fig) return 4;
+    if (!fitPts) {
+      fitPts = [];
+      const cx = fig.pivotX, cy = (fig.yMin + fig.yMax) / 2;
+      for (const id of PART_IDS) {
+        const b = fig.parts[id].view;
+        for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) fitPts.push(x - cx, y - cy, z);
+      }
+    }
+    const kx = TAN * aspect * FIT_FILL, ky = TAN * FIT_FILL;
+    let d = 0;
+    for (const phi of [controls.minPolarAngle, 0.95, 1.2, HOME_PHI, Math.PI / 2]) {
+      const sp = Math.sin(phi), cp = Math.cos(phi);
+      for (let i = 0; i < 24; i++) {
+        const th = (i / 24) * Math.PI * 2, st = Math.sin(th), ct = Math.cos(th);
+        for (let k = 0; k < fitPts.length; k += 3) {
+          const x = fitPts[k], y = fitPts[k + 1], z = fitPts[k + 2];
+          const a = x * ct - z * st, b = -x * cp * st + y * sp - z * cp * ct, c = x * sp * st + y * cp + z * sp * ct;
+          d = Math.max(d, c + Math.abs(a) / kx, c + Math.abs(b) / ky);
+        }
+      }
+    }
+    return d;
   }
   function viewFor(id) {
     camera.getWorldPosition(v3).sub(controls.target);
     sph.setFromVector3(v3);
     const f = id ? FOCUS[id] : null;
     if (!id) return { target: homeTarget.clone(), radius: fit, theta: HOME_THETA, phi: HOME_PHI };
-    if (!f) return { target: homeTarget.clone(), radius: fit, theta: sph.theta, phi: THREE.MathUtils.clamp(sph.phi, 1.15, 1.5) };
-    const aspect = W / H || 1;
-    const radius = THREE.MathUtils.clamp((f.r / (TAN * Math.min(1, aspect))) * 1.2 + f.r, MIN_DIST + 0.1, fit);
+    if (!f || !fig) return { target: homeTarget.clone(), radius: fit, theta: sph.theta, phi: THREE.MathUtils.clamp(sph.phi, 1.15, 1.5) };
     const off = wrapPi(sph.theta - f.pref);
     // Already looking at the right side: stay there. Otherwise swing round to just off-centre.
     const theta = Math.abs(off) <= f.tol ? sph.theta : f.pref + Math.sign(off || 1) * Math.min(f.tol, 0.25);
-    return { target: new THREE.Vector3(...f.c), radius, theta, phi: THREE.MathUtils.clamp(sph.phi, 1.2, 1.5) };
+    if (f.home) return { target: homeTarget.clone(), radius: fit, theta, phi: THREE.MathUtils.clamp(sph.phi, 1.2, 1.5) };
+    const bx = fig.parts[id].view, c = bx.getCenter(new THREE.Vector3());
+    const r = Math.max(f.r, 0.5 * (bx.max.y - bx.min.y) * 1.12);
+    const aspect = W / H || 1;
+    const radius = THREE.MathUtils.clamp((r / (TAN * Math.min(1, aspect))) * 1.12 + r, MIN_DIST + 0.1, fit);
+    return { target: c, radius, theta, phi: THREE.MathUtils.clamp(sph.phi, 1.2, 1.5) };
   }
   function placeCamera(view) {
     controls.target.copy(view.target);
@@ -552,10 +602,10 @@ export function createScene(container, opts = {}) {
     const old = fit;
     fit = fitDistance(w / h);
     controls.maxDistance = fit * 1.2;
-    if (first) {
+    if (first || !fig) {
       placeCamera(viewFor(selectedId));
     } else if (ease) {
-      const v = viewFor(ease.forId); ease.r1 = v.radius;
+      const vw = viewFor(ease.forId); ease.r1 = vw.radius;
     } else {
       // Keep the same framing in the new shape: scale the distance with the fit distance.
       v3.copy(camera.position).sub(controls.target).multiplyScalar(fit / old);
@@ -566,37 +616,65 @@ export function createScene(container, opts = {}) {
     return true;
   }
 
-  // --- highlight: the selected part takes the accent colour and glows, the rest dims a little ---
-  const tmpC = new THREE.Color();
+  // --- highlight: the selected part takes the accent colour and glows, the rest dims, and whatever
+  //     stands in front of the selected part turns see-through ---
+  const tmpC = new THREE.Color(), grey = new THREE.Color();
+  const selC = accent.clone().multiplyScalar(0.72);    // lit surfaces brighten it back up to the accent
+  const GHOST = 0.27;
   function paint() {
-    for (const id of PART_IDS) {
-      const { sel, dim } = hl[id];
-      for (const rec of parts[id].mats) {
-        if (rec.kind === 'std') {
-          tmpC.copy(rec.base);
-          if (!rec.keep) tmpC.lerp(accent, sel);
-          rec.m.color.copy(tmpC).multiplyScalar(1 - 0.52 * dim);
-          if (!rec.keep) rec.m.emissive.copy(accent).multiplyScalar(0.5 * sel);
-        } else {
-          const u = rec.m.uniforms;
-          u.uColor.value.copy(rec.base).lerp(accent, sel);
-          u.uBase.value = lerp(rec.b0, rec.b1, sel) * (1 - 0.35 * dim);
-          u.uRim.value = lerp(rec.r0, rec.r1, sel) * (1 - 0.3 * dim);
-        }
+    if (!fig) return;
+    for (const rec of fig.recs) {
+      const u = units.get(rec.unit);
+      if (rec.kind === 'solid') {
+        tmpC.copy(rec.base);
+        const l = 0.3 * tmpC.r + 0.59 * tmpC.g + 0.11 * tmpC.b;
+        // dimmed: greyer and darker (a piece that is faded out of the way is quiet already, so less so)
+        tmpC.lerp(grey.setRGB(l, l, l), 0.4 * u.dim).multiplyScalar(1 - 0.64 * u.dim * (1 - 0.6 * u.fade));
+        // selected: the accent colour, keeping a trace of its own shade so its pieces stay readable
+        tmpC.lerp(selC, 0.9 * u.sel);
+        rec.mat.color.copy(tmpC);
+        rec.mat.emissive.copy(accent).multiplyScalar(0.17 * u.sel);
+        // how solid: its own value, less when it is in the way of the selected part
+        rec.op = lerp(rec.op0, Math.min(rec.op0, u.fadeTo), u.fade);
+        const see = rec.op < 0.995;
+        // Nearly gone ("ghost"): drawn as a faint veil that hides nothing behind it.
+        const ghost = rec.op < GHOST;
+        rec.mat.opacity = see ? rec.op : 1;
+        rec.mat.depthWrite = !see;
+        rec.pre.visible = see && !ghost;
+        rec.see = see;
+        if (!see) { rec.mesh.renderOrder = 0; }
+      } else {
+        const un = rec.mat.uniforms;
+        un.uColor.value.copy(rec.base).lerp(accent, u.sel);
+        un.uBase.value = lerp(rec.b0, rec.b1, u.sel) * (1 - 0.45 * u.dim);
+        un.uRim.value = lerp(rec.r0, rec.r1, u.sel) * (1 - 0.3 * u.dim);
       }
     }
   }
+  // See-through pieces are drawn after the solid ones, far ones first.
+  const seeList = [];
+  function orderSeeThrough() {
+    if (!fig) return;
+    seeList.length = 0;
+    for (const rec of fig.recs) if (rec.kind === 'solid' && rec.see) { rec.d = rec.center.distanceToSquared(camera.position); seeList.push(rec); }
+    seeList.sort((a, b) => b.d - a.d);
+    for (let i = 0; i < seeList.length; i++) { seeList[i].pre.renderOrder = 10 + 2 * i; seeList[i].mesh.renderOrder = 11 + 2 * i; }
+  }
   function stepHighlight(dt) {
-    if (!hlDirty) return false;
+    if (!hlDirty || !fig) return false;
     const k = 1 - Math.exp(-dt / 0.085);
     let moving = false;
-    for (const id of PART_IDS) {
-      const s = hl[id];
-      const selT = id === selectedId ? 1 : 0;
-      const dimT = selectedId && id !== selectedId ? 1 : 0;
-      s.sel += (selT - s.sel) * k; s.dim += (dimT - s.dim) * k;
-      if (Math.abs(selT - s.sel) < 0.004) s.sel = selT; else moving = true;
-      if (Math.abs(dimT - s.dim) < 0.004) s.dim = dimT; else moving = true;
+    const through = (selectedId && SEE_THROUGH[selectedId]) || null;
+    for (const [name, s] of units) {
+      const selT = name === selectedId ? 1 : 0;
+      const dimT = selectedId && name !== selectedId ? 1 : 0;
+      const fadeT = through && through[name] !== undefined ? 1 : 0;
+      if (fadeT) s.fadeTo = through[name];
+      for (const [key, target] of [['sel', selT], ['dim', dimT], ['fade', fadeT]]) {
+        s[key] += (target - s[key]) * k;
+        if (Math.abs(target - s[key]) < 0.004) s[key] = target; else moving = true;
+      }
     }
     paint();
     hlDirty = moving;
@@ -624,7 +702,10 @@ export function createScene(container, opts = {}) {
     }
     if (stepHighlight(dt)) busy = true;
     if (controls.update()) busy = true;          // damping still coasting
+    orderSeeThrough();
+    const t0 = performance.now();
     renderer.render(scene, camera);
+    stats.lastFrameMs = performance.now() - t0; stats.frameMs += stats.lastFrameMs; stats.frames++;
     if (busy) invalidate(); else lastT = 0;
   }
 
@@ -632,13 +713,14 @@ export function createScene(container, opts = {}) {
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   function pickAt(x, y) {                        // x, y in CSS px relative to the canvas
-    if (!W) return null;
+    if (!W || !fig) return null;
     camera.updateMatrixWorld();
     ndc.set((x / W) * 2 - 1, -(y / H) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
-    const hits = raycaster.intersectObjects(picks, false);   // nearest first
+    const hits = raycaster.intersectObjects(fig.picks, false);   // nearest first
     let best = null, bestRank = -1;
     for (const h of hits) {
+      if (h.object.userData.front && raycaster.ray.direction.z > 0.3) continue;   // eyes and nose: not from behind
       const rk = h.object.userData.rank;
       if (rk > bestRank) { best = h.object.userData.id; bestRank = rk; if (rk === 2) break; }
     }
@@ -712,26 +794,87 @@ export function createScene(container, opts = {}) {
   if (typeof ResizeObserver !== 'undefined') { observer = new ResizeObserver(queueSize); observer.observe(container); }
   window.addEventListener('resize', queueSize);
 
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0; ease = null;
+    if (observer) observer.disconnect();
+    window.removeEventListener('resize', queueSize);
+    document.removeEventListener('visibilitychange', onVisible);
+    canvas.removeEventListener('pointerdown', onDown);
+    canvas.removeEventListener('pointermove', onMove);
+    canvas.removeEventListener('pointerup', onUp);
+    canvas.removeEventListener('pointercancel', onCancel);
+    canvas.removeEventListener('webglcontextlost', onLost);
+    canvas.removeEventListener('webglcontextrestored', onRestored);
+    controls.removeEventListener('start', onStart);
+    controls.removeEventListener('end', onEnd);
+    controls.removeEventListener('change', invalidate);
+    controls.dispose();
+    if (fig) { for (const g of fig.geos) g.dispose(); for (const m of fig.mats) m.dispose(); }
+    if (envRT) envRT.dispose();
+    renderer.dispose();
+    try { renderer.forceContextLoss(); } catch (e) { /* already gone */ }
+    if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+    if (madeRelative) container.style.position = '';
+  }
+
+  // --- the model: downloaded and unpacked after the page is already showing ---
+  const tLoad = performance.now();
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  const urls = Array.isArray(opts.models) && opts.models.length ? opts.models : MODEL_FILES.map(modelUrl);
+  const ready = Promise.all(urls.map((u) => loader.loadAsync(u))).then((gltfs) => {
+    if (disposed) return false;
+    stats.loadMs = performance.now() - tLoad;
+    const tBuild = performance.now();
+    fig = buildFigure(gltfs);
+    for (const rec of fig.recs) if (!units.has(rec.unit)) units.set(rec.unit, { sel: 0, dim: 0, fade: 0, fadeTo: 1 });
+    scene.add(fig.root);
+    homeTarget.set(fig.pivotX, (fig.yMin + fig.yMax) / 2, 0);
+    stats.buildMs = performance.now() - tBuild;
+    stats.triangles = fig.triangles;
+    // First view: straight to where it belongs (no ease from nowhere), the canvas fades in instead.
+    W = 0; H = 0; sizeDue = true;
+    if (applySize()) placeCamera(viewFor(selectedId));
+    // Start with the highlight already settled on a remembered pick.
+    for (const [name, s] of units) {
+      s.sel = name === selectedId ? 1 : 0; s.dim = selectedId && name !== selectedId ? 1 : 0;
+      const through = (selectedId && SEE_THROUGH[selectedId]) || null;
+      s.fade = through && through[name] !== undefined ? 1 : 0; if (s.fade) s.fadeTo = through[name];
+    }
+    hlDirty = true;
+    paint();
+    canvas.style.opacity = '1';
+    invalidate();
+    return true;
+  }).catch((err) => {
+    // No model, no figure: behave exactly like a device without WebGL.
+    if (!disposed) { failed = true; try { console.warn('3D model could not be loaded:', err && err.message ? err.message : err); } catch (e) { /* no console */ } dispose(); }
+    return false;
+  });
+
   applySize();
-  paint();
   invalidate();
 
   return {
-    ok: true,
+    get ok() { return !failed; },
+    ready,
     select(id) {
-      if (disposed) return;
+      if (disposed) { if (failed) selectedId = id == null ? null : (PART_IDS.includes(id) ? id : selectedId); return; }
       if (id == null) id = null; else if (!PART_IDS.includes(id)) return;
       const same = id === selectedId;
       if (same && (id === null || (ease && ease.forId === id))) return;   // already there / on the way
       setSelected(id);
-      if (!W) return;                            // not laid out yet: the first size places the camera
+      if (!W || !fig) return;                    // not laid out or not loaded yet: applied when it is
       easeTo(viewFor(id), id);
     },
     selected: () => selectedId,
     resize() { if (!disposed) { sizeDue = true; applySize(); invalidate(); } },
     // slack (px, optional, for tests): prefer a point where a tap that far off in any direction still hits.
     screenPos(id, slack = 2) {
-      if (disposed || !PART_IDS.includes(id)) return null;
+      if (disposed || !fig || !PART_IDS.includes(id)) return null;
       if (sizeDue) applySize();
       if (!W) return null;
       camera.updateMatrixWorld();
@@ -742,20 +885,21 @@ export function createScene(container, opts = {}) {
       const solidHit = (x, y) => inside(x, y) && pickAt(x, y) === id
         && pickAt(x - m, y) === id && pickAt(x + m, y) === id && pickAt(x, y - m) === id && pickAt(x, y + m) === id;
       const out = (x, y, hit) => ({ x: Math.round((x + ox) * 10) / 10, y: Math.round((y + oy) * 10) / 10, hit });
+      const part = fig.parts[id];
       // 1. the part's own anchor points
-      const pts = parts[id].anchors.map(project).filter((p) => !p.behind);
+      const pts = part.anchors.map(project).filter((p) => !p.behind);
       for (const p of pts) if (solidHit(p.x, p.y)) return out(p.x, p.y, true);
       // 2. scan the part's area on screen, centre outwards, for a point that hits it
-      const bx = parts[id].box, corners = [];
+      const bx = part.box, corners = [];
       for (const x of [bx.min.x, bx.max.x]) for (const y of [bx.min.y, bx.max.y]) for (const z of [bx.min.z, bx.max.z]) corners.push(project(new THREE.Vector3(x, y, z)));
       if (corners.every((c) => !c.behind)) {
         const x0 = Math.max(3, Math.min(...corners.map((c) => c.x))), x1 = Math.min(W - 3, Math.max(...corners.map((c) => c.x)));
         const y0 = Math.max(3, Math.min(...corners.map((c) => c.y))), y1 = Math.min(H - 3, Math.max(...corners.map((c) => c.y)));
         if (x1 > x0 && y1 > y0) {
-          const nx = Math.min(90, Math.max(2, Math.ceil((x1 - x0) / 1.5))), ny = Math.min(140, Math.max(2, Math.ceil((y1 - y0) / 1.5)));
+          const nx = Math.min(48, Math.max(2, Math.ceil((x1 - x0) / 2))), ny = Math.min(64, Math.max(2, Math.ceil((y1 - y0) / 2)));
           const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cells = [];
           for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) {
-            const x = lerp(x0, x1, i / nx), y = lerp(y0, y1, j / ny);
+            const x = Math.round(lerp(x0, x1, i / nx)), y = Math.round(lerp(y0, y1, j / ny));   // whole pixels: a tap lands on one
             cells.push([x, y, Math.hypot((x - cx) / (x1 - x0), (y - cy) / (y1 - y0))]);
           }
           cells.sort((a, b) => a[2] - b[2]);
@@ -769,17 +913,16 @@ export function createScene(container, opts = {}) {
         }
       }
       // 3. nothing on screen selects it from here
-      const p = pts[0] || project(parts[id].anchors[0]);
+      const p = pts[0] || project(part.anchors[0]);
       return out(p.x, p.y, false);
     },
     // For tests only: the figure's box on screen (CSS px, relative to the container) in the current view.
     _bounds() {
-      if (disposed || !W) return null;
+      if (disposed || !W || !fig) return null;
       camera.updateMatrixWorld();
-      const b = new THREE.Box3();
       let l = Infinity, t = Infinity, r = -Infinity, bt = -Infinity;
-      for (const id of PART_IDS) for (const m of parts[id].meshes) {
-        b.setFromObject(m);
+      for (const id of PART_IDS) {
+        const b = fig.parts[id].view;
         for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) {
           const p = project(new THREE.Vector3(x, y, z));
           l = Math.min(l, p.x); r = Math.max(r, p.x); t = Math.min(t, p.y); bt = Math.max(bt, p.y);
@@ -787,30 +930,31 @@ export function createScene(container, opts = {}) {
       }
       return { left: l, top: t, right: r, bottom: bt, width: W, height: H };
     },
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      if (raf) cancelAnimationFrame(raf);
-      raf = 0; ease = null;
-      if (observer) observer.disconnect();
-      window.removeEventListener('resize', queueSize);
-      document.removeEventListener('visibilitychange', onVisible);
-      canvas.removeEventListener('pointerdown', onDown);
-      canvas.removeEventListener('pointermove', onMove);
-      canvas.removeEventListener('pointerup', onUp);
-      canvas.removeEventListener('pointercancel', onCancel);
-      canvas.removeEventListener('webglcontextlost', onLost);
-      canvas.removeEventListener('webglcontextrestored', onRestored);
-      controls.removeEventListener('start', onStart);
-      controls.removeEventListener('end', onEnd);
-      controls.removeEventListener('change', invalidate);
-      controls.dispose();
-      for (const g of fig.geos) g.dispose();
-      for (const m of fig.mats) m.dispose();
-      renderer.dispose();
-      try { renderer.forceContextLoss(); } catch (e) { /* already gone */ }
-      if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
-      if (madeRelative) container.style.position = '';
+    // For tests and measurements only: load time, triangle count, time spent drawing.
+    _stats() {
+      const info = renderer.info.render;
+      return { ...stats, avgFrameMs: stats.frames ? stats.frameMs / stats.frames : 0, drawnTriangles: info.triangles, calls: info.calls, loaded: !!fig };
     },
+    // For tests only: how a unit is drawn right now. name = a part id or 'ctx:skull' | 'ctx:ribs' | 'ctx:girdle' | 'ctx:organs'.
+    // sel / dim / fade run 0..1; solid = how solid its most see-through piece is (1 = fully solid).
+    _unit(name) {
+      const u = units.get(name);
+      if (!u || !fig) return null;
+      let solid = 1;
+      for (const rec of fig.recs) if (rec.unit === name && rec.kind === 'solid') solid = Math.min(solid, rec.op === undefined ? rec.op0 : rec.op);
+      return { sel: u.sel, dim: u.dim, fade: u.fade, solid };
+    },
+    // For tests only: true when nothing is moving (no ease, no fade, no frame waiting to be drawn).
+    _idle() { return !raf && !ease && !hlDirty; },
+    // For screenshots only: put the camera on a given side at once. theta 0 = front, PI = back.
+    _view(theta, phi) {
+      if (disposed || !fig || !W) return;
+      ease = null;
+      camera.getWorldPosition(v3).sub(controls.target); sph.setFromVector3(v3);
+      sph.theta = theta; if (typeof phi === 'number') sph.phi = phi;
+      camera.position.setFromSpherical(sph).add(controls.target); camera.lookAt(controls.target);
+      controls.update(); invalidate();
+    },
+    dispose,
   };
 }
