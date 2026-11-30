@@ -21,27 +21,26 @@ export const demos = [
   {
     id: 'density', title: 'Crow-density neurons: ~2x our 86 billion in the same space.',
     borrowed: ['Parrots and crows'],
-    help: 'Drag to move the slide. Focus deeper to see the cells behind.',
-    labels: ['Focus', 'Shallow', 'Deep', '86 billion', '~2x'],
+    labels: ['Brain', 'One cube', 'Count', 'Firing', '86 billion', '~2x'],
     mount: micro.density,
   },
   {
     id: 'myelin', title: 'Shrimp-style myelin: fast signals through thin fibers.',
     borrowed: ['Shrimp'],
-    labels: ['Fiber', 'Thick', 'Thin', 'Axon', 'Myelin', 'Same space', 'Signal speed'],
+    help: 'Fire sends the signal down both fibers again.',
+    labels: ['Thin fiber', 'Race', 'Muscle', 'Fire', 'Axon', 'Myelin'],
     mount: micro.myelin,
   },
   {
     id: 'organs', title: 'Processing in the sense organs.',
     caption: { original: '~1/3 of the cortex already does vision.' }, borrowed: ['Octopus'],
-    help: 'Tap the eye, the ear or the nose.',
-    labels: ['Input', 'Quiet', 'Busy', 'Raw signal', 'Processed'],
+    labels: ['Senses', 'Signals', 'Load', 'Raw signal', 'Processed'],
     mount: flow.organs,
   },
   {
     id: 'cooling', title: 'A brain cooling system.',
     caption: { original: 'Neurons fail around 40°C.' }, borrowed: ['Gazelle'],
-    labels: ['Effort', 'Rest', 'Hard run', 'Body', 'Brain', '40°C', 'Carotid rete'],
+    labels: ['Rest', 'Hard run', 'Hot blood', '40°C', 'Body', 'Brain', 'Carotid rete'],
     mount: flow.cooling,
   },
   {
@@ -66,13 +65,13 @@ export const demos = [
   {
     id: 'noise', title: 'Hard limit: ion channel noise below ~0.1 µm fiber diameter.',
     sides: false,
-    labels: ['Fiber', 'Thick', 'Thin', '~0.1 µm', 'Signal', 'Noise', 'Ion channels', 'Sent', 'Arrives'],
+    labels: ['Thick fiber', 'Thinner', 'Fires alone', '~0.1 µm', 'Signal', 'Noise', 'Ion channels', 'Sent', 'Arrives'],
     mount: micro.noise,
   },
   {
     id: 'heat', title: 'Hard limit: heat density. A compact brain needs dedicated cooling.',
     sides: false,
-    labels: ['Same space', 'Twice the cells', 'Too hot', 'Cooling', 'Brain', '40°C'],
+    labels: ['Normal', 'Doubled', 'Too hot', 'Cooled', 'Brain', '40°C'],
     mount: head.heat,
   },
 ];

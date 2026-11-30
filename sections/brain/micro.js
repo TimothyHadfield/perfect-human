@@ -1,8 +1,11 @@
-// Brain: the three pictures at the scale of single cells (neuron density, myelin, ion channel noise).
+// Brain: the three stories at the scale of single cells (neuron density, myelin, ion channel noise).
 // How each mechanism runs is from the sources in docs/visual-sources.md; the wording is Tim's.
+// Each picture is a function of the story time alone (docs/story-plan.md).
 
 const Q = new URL(import.meta.url).search;
-const { backdrop, text, spark } = await import('./anat.js' + Q);
+const A = await import('./anat.js' + Q);
+const M = await import('./model.js' + Q);
+const { backdrop, text, spark } = A;
 
 const HUES = ['112,255,208', '120,196,255', '255,220,128', '255,148,204', '176,255,140'];
 
@@ -24,7 +27,7 @@ function neuron(r, R) {
     if (depth > 0) { grow(x, y, a - 0.35 - r() * 0.3, len * 0.4, w * 0.6, depth - 1, wig); grow(x, y, a + 0.35 + r() * 0.3, len * 0.4, w * 0.6, depth - 1, wig); }
   };
   const tilt = (r() - 0.5) * 0.3;
-  grow(0, -R * 0.9, -Math.PI / 2 + tilt, R * (6 + r() * 3), R * 0.36, 2, 0.22);
+  grow(0, -R * 0.9, -Math.PI / 2 + tilt, R * (5 + r() * 2.5), R * 0.36, 2, 0.22);
   const nb = 3 + ((r() * 2) | 0);
   for (let k = 0; k < nb; k++) grow((k / (nb - 1) - 0.5) * R * 1.3, R * 0.55, Math.PI / 2 + (k / (nb - 1) - 0.5) * 2.5 + (r() - 0.5) * 0.3, R * (2.6 + r() * 1.6), R * 0.24, 1, 0.5);
   const axon = [[0, R * 0.8]];
@@ -32,118 +35,128 @@ function neuron(r, R) {
   for (let i = 0; i < 10; i++) { aa += (r() - 0.5) * 0.3; ax += Math.cos(aa) * R * 1.3; ay += Math.sin(aa) * R * 1.3; axon.push([ax, ay]); }
   return { segs, spines, axon };
 }
+function paintCell(g, c) {
+  const R = c.R, TAU = 6.2832;
+  g.save(); g.translate(c.x, c.y);
+  g.strokeStyle = `rgba(${c.rgb},.5)`; g.lineWidth = Math.max(0.5, R * 0.08);
+  g.beginPath(); g.moveTo(c.axon[0][0], c.axon[0][1]); for (const p of c.axon) g.lineTo(p[0], p[1]); g.stroke();
+  g.strokeStyle = `rgba(${c.rgb},.82)`;
+  for (const s of c.segs) { g.lineWidth = Math.max(0.55, s[4]); g.beginPath(); g.moveTo(s[0], s[1]); g.lineTo(s[2], s[3]); g.stroke(); }
+  g.fillStyle = `rgba(${c.rgb},.8)`;
+  for (const p of c.spines) { g.beginPath(); g.arc(p[0], p[1], Math.max(0.45, R * 0.075), 0, TAU); g.fill(); }
+  const halo = g.createRadialGradient(0, 0, R * 0.3, 0, 0, R * 2.8);
+  halo.addColorStop(0, `rgba(${c.rgb},.3)`); halo.addColorStop(1, `rgba(${c.rgb},0)`);
+  g.fillStyle = halo; g.fillRect(-R * 2.8, -R * 2.8, R * 5.6, R * 5.6);
+  const body = new Path2D();
+  body.moveTo(0, -R * 1.35); body.bezierCurveTo(R * 0.5, -R * 0.5, R * 1.05, R * 0.3, R * 0.9, R * 0.7);
+  body.bezierCurveTo(R * 0.5, R, -R * 0.5, R, -R * 0.9, R * 0.7); body.bezierCurveTo(-R * 1.05, R * 0.3, -R * 0.5, -R * 0.5, 0, -R * 1.35);
+  const sg = g.createRadialGradient(-R * 0.2, -R * 0.1, 0, 0, 0, R * 1.3);
+  sg.addColorStop(0, 'rgba(255,255,255,.95)'); sg.addColorStop(0.4, `rgba(${c.rgb},.95)`); sg.addColorStop(1, `rgba(${c.rgb},.5)`);
+  g.fillStyle = sg; g.fill(body);
+  g.restore();
+}
 
-export function density(ctx) {
+// The camera flies from the real brain into one cube of its cortex. The cube is the same size in both
+// bodies; the Perfect one holds twice the cells, each a little smaller (as in a crow's brain).
+const V = 400, CUBE = 0.012, SPOT = [0.066, 1.662, -0.014], DEPTH = [1, 0.87, 0.75], ROW = 15;
+export async function density(ctx) {
   const kit = ctx.kit, { clamp, lerp, smooth, TAU } = kit;
-  let focus = 0, held = false, lastT = -1;
-  const pan = { x: 0, y: 0 }, grab = { x: 0, y: 0 };
-  ctx.slider({ label: 'Focus', ends: ['Shallow', 'Deep'], min: 0, max: 2, value: focus, onInput: (v) => { focus = v; } });
-  ctx.drag(ctx.stage, {
-    start: (p) => { held = true; grab.x = p.x - pan.x; grab.y = p.y - pan.y; },
-    move: (p) => { pan.x = p.x - grab.x; pan.y = p.y - grab.y; },
-    end: () => { held = false; },
-  });
-  const fields = new Map();
-
-  function build(v, key) {
-    const W = Math.round(v.w), H = Math.round(v.h), u = Math.min(W, H) / 367;
-    const base = Math.max(5, Math.round(8 * W * H / (144000 * u * u)));
-    const n = v.perfect ? base * 2 : base, R0 = (v.perfect ? 6.5 : 8.4) * u;   // twice the cells, each smaller, in the same slab
-    const r = kit.rng(v.perfect ? 77 : 33), layers = [];
+  const st = A.story(ctx, [{ label: 'Brain', s: 2.4 }, { label: 'One cube', s: 3.4 }, { label: 'Count', s: 3.8, turn: true }, { label: 'Firing', s: 3.6 }], { hold: 1.4, still: 9.4 });
+  const S = await M.stage(ctx, ['brain.cortex', 'brain.cerebellum', 'brain.stem']);
+  if (!S) return null;
+  const H = M.head(S, { skin: false, skull: false, eyes: false, organs: false });
+  const fields = [0, 1].map((i) => {
+    const r = kit.rng(i ? 77 : 33), n = i ? 10 : 5, R0 = i ? 9.5 : 13, layers = [], all = [];
     for (let z = 0; z < 3; z++) {
-      const R = R0 * [1, 0.86, 0.72][z], cells = [], dmin = 0.6 * Math.sqrt(W * H / n);
-      for (let tries = 0; cells.length < n && tries < n * 80; tries++) {
-        const x = r() * W, y = r() * H;
-        if (cells.some((c) => { let dx = Math.abs(c.x - x), dy = Math.abs(c.y - y); dx = Math.min(dx, W - dx); dy = Math.min(dy, H - dy); return dx * dx + dy * dy < dmin * dmin; })) continue;
-        cells.push({ x, y, R, rgb: HUES[(r() * HUES.length) | 0], ph: r(), per: 2.5 + r() * 5, ...neuron(r, R) });
+      const cells = [], dmin = 0.62 * V / Math.sqrt(n);
+      for (let tries = 0; cells.length < n && tries < n * 200; tries++) {
+        const x = (0.08 + 0.84 * r()) * V, y = (0.24 + 0.62 * r()) * V;
+        if (cells.some((c) => (c.x - x) ** 2 + (c.y - y) ** 2 < dmin * dmin)) continue;
+        const c = { x, y, z, R: R0, rgb: HUES[(r() * HUES.length) | 0], ph: r(), per: 1.6 + r() * 2.6, ...neuron(r, R0) };
+        cells.push(c); all.push(c);
       }
-      layers.push({ z, cells });
+      layers.push(cells);
     }
-    return { key, W, H, u, layers };
-  }
+    all.sort((a, b) => (a.x - V / 2) * DEPTH[a.z] - (b.x - V / 2) * DEPTH[b.z]);
+    return { layers, all };
+  });
+  const pt = [0, 0], pt2 = [0, 0], p3 = [0, 0, 0], BRAIN = [0, 1.636, -0.022];
 
-  function paintCell(g, c, x, y) {
-    const R = c.R;
-    g.save(); g.translate(x, y);
-    g.strokeStyle = `rgba(${c.rgb},.5)`; g.lineWidth = Math.max(0.5, R * 0.08);
-    g.beginPath(); g.moveTo(c.axon[0][0], c.axon[0][1]); for (const p of c.axon) g.lineTo(p[0], p[1]); g.stroke();
-    g.strokeStyle = `rgba(${c.rgb},.82)`;
-    for (const s of c.segs) { g.lineWidth = Math.max(0.55, s[4]); g.beginPath(); g.moveTo(s[0], s[1]); g.lineTo(s[2], s[3]); g.stroke(); }
-    g.fillStyle = `rgba(${c.rgb},.8)`;
-    for (const p of c.spines) { g.beginPath(); g.arc(p[0], p[1], Math.max(0.45, R * 0.075), 0, TAU); g.fill(); }
-    const halo = g.createRadialGradient(0, 0, R * 0.3, 0, 0, R * 2.8);
-    halo.addColorStop(0, `rgba(${c.rgb},.3)`); halo.addColorStop(1, `rgba(${c.rgb},0)`);
-    g.fillStyle = halo; g.fillRect(-R * 2.8, -R * 2.8, R * 5.6, R * 5.6);
-    const body = new Path2D();
-    body.moveTo(0, -R * 1.35); body.bezierCurveTo(R * 0.5, -R * 0.5, R * 1.05, R * 0.3, R * 0.9, R * 0.7);
-    body.bezierCurveTo(R * 0.5, R, -R * 0.5, R, -R * 0.9, R * 0.7); body.bezierCurveTo(-R * 1.05, R * 0.3, -R * 0.5, -R * 0.5, 0, -R * 1.35);
-    const sg = g.createRadialGradient(-R * 0.2, -R * 0.1, 0, 0, 0, R * 1.3);
-    sg.addColorStop(0, 'rgba(255,255,255,.95)'); sg.addColorStop(0.4, `rgba(${c.rgb},.95)`); sg.addColorStop(1, `rgba(${c.rgb},.5)`);
-    g.fillStyle = sg; g.fill(body);
-    g.restore();
-  }
-  function paintTile(g, F, L) {
-    g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
-    if (L.z === 2) {                                                  // the felt of fine fibres between the cells
-      const r = kit.rng(404);
-      g.lineWidth = 0.6;
-      for (let i = 0; i < 520; i++) {
-        const x = r() * F.W, y = r() * F.H, a = r() * TAU, l = (4 + r() * 16) * F.u;
-        g.strokeStyle = `rgba(150,200,220,${0.04 + r() * 0.06})`;
-        g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + (r() - 0.5) * 6, y + Math.sin(a) * l * 0.5 + (r() - 0.5) * 6, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
-      }
-    }
-    for (const c of L.cells) for (const ox of [-F.W, 0, F.W]) for (const oy of [-F.H, 0, F.H]) {
-      const x = c.x + ox, y = c.y + oy;
-      if (x < -9 * c.R || x > F.W + 9 * c.R || y < -15 * c.R || y > F.H + 12 * c.R) continue;
-      paintCell(g, c, x, y);
-    }
-  }
+  S.run((mix, i, box) => {
+    const T = st.t, zoom = st.span(1.3, 5.6), big = i ? 1.04 : 1, F = fields[i];
+    M.each(H, (u) => { u.uGrow.value = big; u.uTime.value = T; });
+    const cu = H.cortex.material.uniforms;
+    cu.uFold.value = i ? 0.0022 : 0; cu.uDeep.value = i ? 0.3 : 0; cu.uSpark.value = i ? 0.5 : 0.25;
+    M.dark(H.cortex.material);
+    const spot = M.grown(SPOT, big, p3), k = smooth(0, 0.4, zoom), sz = Math.exp(lerp(Math.log(0.2), Math.log(CUBE * 1.42), zoom));
+    S.look(box, { yaw: lerp(-0.3, 0, st.span(0, 3.4)), pitch: lerp(0.1, 0.02, zoom), target: [lerp(BRAIN[0], spot[0], k), lerp(BRAIN[1], spot[1], k), lerp(BRAIN[2], spot[2], k)], size: [sz, sz * 0.95], shift: [0, -0.075 * zoom], margin: 1.02 });
+    S.at(spot, box, pt); S.at([spot[0], spot[1] + CUBE, spot[2]], box, pt2);
+    const g = S.over.g, P = Math.abs(pt[1] - pt2[1]), cx = pt[0], cy = pt[1], f = smooth(0.5, 0.96, zoom), dpr = S.over.dpr;
+    const sway = [0.014 * Math.sin(T * 0.5), 0.01 * Math.cos(T * 0.41)];
+    const face = (z) => { const s = DEPTH[z] * P; return [cx - s / 2 + sway[0] * z * P + z * 0.035 * P, cy - s / 2 + sway[1] * z * P - z * 0.045 * P, s]; };
+    const where = (c) => { const q = face(c.z); return [q[0] + c.x / V * q[2], q[1] + c.y / V * q[2], q[2] / V]; };
 
-  ctx.canvas2d((g, v, t, dt) => {
-    const key = `${v.i}:${Math.round(v.w)}x${Math.round(v.h)}`;
-    let F = fields.get(v.i);
-    if (!F || F.key !== key) { F = build(v, key); fields.set(v.i, F); }
-    if (t !== lastT) { lastT = t; if (!held) pan.x -= dt * 5; }      // the slide drifts slowly under the lens
-    g.fillStyle = '#03060a'; g.fillRect(0, 0, v.w, v.h);
-    const stamp = `${key}@${v.dpr}`;
-    for (let z = 2; z >= 0; z--) {
-      const L = F.layers[z], sharp = 1 - smooth(0.12, 1, Math.abs(z - focus)), par = [1, 0.8, 0.62][z], depthA = [1, 0.9, 0.8][z];
-      const tile = ctx.layer(`t${v.i}${z}`, stamp, F.W, F.H, v.dpr, (lg) => paintTile(lg, F, L));
-      let soft = tile;                                                // out of focus: the same cells, halved three times and stretched back
-      for (const d of [2, 4, 8]) { const from = soft; soft = ctx.layer(`s${d}${v.i}${z}`, stamp, F.W / d, F.H / d, v.dpr, (lg) => lg.drawImage(from, 0, 0, F.W / d, F.H / d)); }
-      const ox = ((pan.x * par) % F.W + F.W) % F.W, oy = ((pan.y * par) % F.H + F.H) % F.H;
-      for (const dx of [ox - F.W, ox]) for (const dy of [oy - F.H, oy]) {
-        if (sharp < 0.98) { g.globalAlpha = (1 - sharp) * 0.95 * depthA; g.drawImage(soft, dx, dy, F.W, F.H); }
-        if (sharp > 0.02) { g.globalAlpha = sharp * depthA; g.drawImage(tile, dx, dy, F.W, F.H); }
+    // the cube: a window cut into the cortex
+    if (f > 0.01) {
+      g.fillStyle = `rgba(4,7,12,${0.5 * f})`; g.fillRect(box.x, 0, box.w, box.h);
+      const a = face(0), b = face(2);
+      g.fillStyle = `rgba(3,6,10,${0.94 * f})`; g.fillRect(a[0], a[1], a[2], a[2]);
+      g.save(); g.beginPath(); g.rect(a[0], a[1], a[2], a[2]); g.clip();
+      g.strokeStyle = `rgba(150,190,255,${0.35 * f})`; g.lineWidth = 1; g.strokeRect(b[0], b[1], b[2], b[2]);
+      g.beginPath(); for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { g.moveTo(a[0] + u * a[2], a[1] + v * a[2]); g.lineTo(b[0] + u * b[2], b[1] + v * b[2]); } g.stroke();
+      for (let z = 2; z >= 0; z--) {
+        const q = face(z), stamp = `${dpr}`;
+        const tile = ctx.layer(`c${i}${z}`, stamp, V, V, dpr, (lg) => { lg.globalCompositeOperation = 'lighter'; lg.lineCap = 'round'; for (const c of F.layers[z]) paintCell(lg, c); });
+        let soft = tile;                                              // further back: out of focus (the same cells, halved and stretched back)
+        for (let d = 2; d <= (z === 2 ? 8 : z === 1 ? 2 : 1); d *= 2) { const from = soft; soft = ctx.layer(`s${d}${i}${z}`, stamp, V / d, V / d, dpr, (lg) => lg.drawImage(from, 0, 0, V / d, V / d)); }
+        g.globalAlpha = f * [1, 0.85, 0.7][z]; g.drawImage(soft, q[0], q[1], q[2], q[2]);
       }
       g.globalAlpha = 1;
-      if (sharp < 0.25) continue;
-      g.save(); g.globalCompositeOperation = 'lighter';              // cells firing: a flash, then a pulse down the axon
-      for (const c of L.cells) {
-        const k = ((t / c.per + c.ph) % 1) * c.per / 0.7;
-        if (k >= 1) continue;
-        const x = (c.x + ox) % F.W, y = (c.y + oy) % F.H;
-        spark(g, x, y, c.R * 1.15, '255,255,255', Math.sin(Math.PI * k) * sharp * 0.85);
-        const j = k * (c.axon.length - 1), j0 = Math.floor(j), p0 = c.axon[j0], p1 = c.axon[Math.min(c.axon.length - 1, j0 + 1)];
-        spark(g, x + lerp(p0[0], p1[0], j - j0), y + lerp(p0[1], p1[1], j - j0), c.R * 0.36, '255,255,255', sharp);
+      // counting: a plane sweeps the cube and every cell body it meets is marked
+      const sweep = lerp(-0.04, 1.04, st.span(5.9, 9.3)), X = a[0] + sweep * a[2];
+      g.globalCompositeOperation = 'lighter';
+      let count = 0;
+      for (const c of F.all) {
+        const w = where(c), ux = (w[0] - a[0]) / a[2];
+        if (ux < sweep) {
+          count++;
+          const hit = 1 - clamp((sweep - ux) / 0.14);
+          g.strokeStyle = `rgba(255,255,255,${0.35 + 0.65 * hit})`; g.lineWidth = 1.2; g.beginPath(); g.arc(w[0], w[1], c.R * w[2] * (1.5 + hit), 0, TAU); g.stroke();
+          if (hit > 0.02) spark(g, w[0], w[1], c.R * w[2] * 1.3, '255,255,255', hit);
+        }
+        if (T > 9.5) {                                                // then they fire: a flash, and a pulse down the axon
+          const q = ((T / c.per + c.ph) % 1) * c.per / 0.7, on = smooth(9.5, 10.1, T);
+          if (q < 1) {
+            spark(g, w[0], w[1], c.R * w[2] * 1.2, '255,255,255', Math.sin(Math.PI * q) * on * DEPTH[c.z]);
+            const j = q * (c.axon.length - 1), j0 = Math.floor(j), p0 = c.axon[j0], p1 = c.axon[Math.min(c.axon.length - 1, j0 + 1)];
+            spark(g, w[0] + lerp(p0[0], p1[0], j - j0) * w[2], w[1] + lerp(p0[1], p1[1], j - j0) * w[2], c.R * w[2] * 0.4, '255,255,255', on);
+          }
+        }
       }
+      if (sweep > 0 && sweep < 1) { const sg = g.createLinearGradient(X - P * 0.08, 0, X, 0); sg.addColorStop(0, 'rgba(120,200,255,0)'); sg.addColorStop(1, 'rgba(160,220,255,.5)'); g.fillStyle = sg; g.fillRect(X - P * 0.08, a[1], P * 0.08, a[2]); g.fillStyle = 'rgba(220,240,255,.9)'; g.fillRect(X - 1, a[1], 1.5, a[2]); }
+      g.globalCompositeOperation = 'source-over';
       g.restore();
+      g.strokeStyle = `rgba(255,255,255,${0.85 * f})`; g.lineWidth = 1.5; g.strokeRect(a[0], a[1], a[2], a[2]);
+      // the tally: one dot per cell found in the cube
+      const dot = Math.min(P / (ROW * 1.5), 9), gap = dot * 1.5, tx = cx - gap * (ROW - 1) / 2, ty = a[1] + a[2] + dot * 1.9, size = clamp(P * 0.06, 12, 16);
+      for (let n = 0; n < ROW * 2; n++) {
+        const x = tx + (n % ROW) * gap, y = ty + ((n / ROW) | 0) * gap, on = n < count;
+        g.fillStyle = on ? `rgba(255,255,255,${f})` : `rgba(255,255,255,${0.13 * f})`; g.beginPath(); g.arc(x, y, dot * (on ? 0.42 : 0.3), 0, TAU); g.fill();
+      }
+      text(g, kit, i ? '~2x' : '86 billion', cx, ty + gap * 2 + size * 0.5, { size, align: 'center', color: `rgba(232,235,242,${smooth(9.2, 9.9, T)})`, weight: 600 });
+    } else {
+      g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.5; g.strokeRect(cx - P / 2, cy - P / 2, P, P);
+      g.strokeStyle = 'rgba(160,220,255,.35)'; g.lineWidth = 4; g.strokeRect(cx - P / 2 - 2, cy - P / 2 - 2, P + 4, P + 4);
     }
-    // the same frame on both sides, to count in
-    const size = clamp(13 * F.u, 12, 15), q = Math.min(v.w, v.h) * 0.3, cx = v.w / 2, cy = v.h / 2, arm = q * 0.24;
-    g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1.5; g.lineCap = 'butt';
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
-      g.beginPath(); g.moveTo(cx + sx * q, cy + sy * (q - arm)); g.lineTo(cx + sx * q, cy + sy * q); g.lineTo(cx + sx * (q - arm), cy + sy * q); g.stroke();
-    }
-    const tag = v.perfect ? '~2x' : '86 billion', tw = (g.font = kit.font(size, 600), g.measureText(tag).width);
-    g.fillStyle = 'rgba(8,12,18,.72)'; g.beginPath(); g.roundRect(cx - tw / 2 - 9, cy + q - size - 12, tw + 18, size + 9, 8); g.fill();
-    text(g, kit, tag, cx, cy + q - size / 2 - 7, { size, align: 'center', color: '#e8ebf2', weight: 600 });
-  }, { maxDpr: 2, stillAt: 1.2 });
+  }, { stillAt: 0 });
   return null;
 }
 
-/* ================= shrimp-style myelin ================= */
+/* ================= shrimp-style myelin =================
+   The same thin fiber in both bodies, from a nerve cell to a muscle. Original: ordinary myelin on a thin
+   fiber, so the signal makes many short jumps. Perfect: the shrimp's kind, a thin axon in a gel-filled
+   space inside one sheath with a few windows, so it makes a few long jumps. One signal, sent at the same
+   moment. The crossing times (5.4 s and 1.5 s) are drawing values, not measurements. */
 function barrel(g, x0, x1, cy, r, stops) {
   const gr = g.createLinearGradient(0, cy - r, 0, cy + r);
   for (const [k, c] of stops) gr.addColorStop(k, c);
@@ -152,153 +165,153 @@ function barrel(g, x0, x1, cy, r, stops) {
 }
 const AXON = [[0, '#5a2c3c'], [0.3, '#e59aa6'], [0.5, '#f6c1c6'], [1, '#4a2232']];
 const MYELIN = [[0, '#6b6250'], [0.22, '#f6efd9'], [0.42, '#fffdf2'], [0.75, '#cfc4a4'], [1, '#544b3a']];
+const GEL = [[0, 'rgba(120,170,235,.55)'], [0.5, 'rgba(90,140,210,.2)'], [1, 'rgba(80,120,200,.55)']];
+const FLESH = [[0, '#5e1f2a'], [0.25, '#d2586a'], [0.45, '#ee8a94'], [0.8, '#a83a4c'], [1, '#4c1620']];
+const SENT = 3.3, CROSS = [5.4, 1.5], HOPS = [18, 5];
 
 export function myelin(ctx) {
-  const kit = ctx.kit, { clamp, lerp, TAU } = kit;
-  let thin = 0.8;
-  ctx.slider({ label: 'Fiber', ends: ['Thick', 'Thin'], value: thin, onInput: (v) => { thin = v; } });
-  const pos = [null, null];
-  const rr = kit.rng(5), tw = Array.from({ length: 90 }, () => [rr(), 0.6 + rr() * 1.6]);
+  const kit = ctx.kit, { clamp, lerp, smooth, TAU } = kit;
+  const st = A.story(ctx, [{ label: 'Thin fiber', s: 3 }, { label: 'Race', s: 4.4, turn: true }, { label: 'Muscle', s: 4.2 }], { hold: 1.4, still: 6.4 });
+  ctx.action({ label: 'Fire', onPress: () => { st.go(SENT - 0.3); st.play(); } });
+  const rr = kit.rng(5), twigs = Array.from({ length: 9 }, (_, k) => [k / 9 * 6.28 + rr() * 0.4, 0.8 + rr() * 0.9, (rr() - 0.5) * 0.8]);
 
-  ctx.canvas2d((g, v, t, dt) => {
-    backdrop(g, v.w, v.h);
-    const w = v.w, h = v.h, u = Math.min(w, h) / 367, cy = h * 0.24;
-    const ro = lerp(46, 17, thin) * u;
-    // the signal jumps from gap to gap; each jump takes about the same time, so longer jumps are faster
-    const Li = 6 * ro, Lw = Math.max(150 * u, w * 0.44);
-    const hop = v.perfect ? Lw : Li, dwell = v.perfect ? 0.24 : 0.35, speed = hop / dwell, top = Lw / 0.24;
-    const cyc = w + 220 * u;
-    if (pos[v.i] === null) pos[v.i] = w * 0.52 + 60 * u;
-    pos[v.i] = (pos[v.i] + speed * dt) % cyc;
-    const s = pos[v.i] - 60 * u, x0 = v.perfect ? Lw * 0.28 : (w % Li) / 2;
-    const gaps = [];
-    for (let x = x0 - hop; x < w + hop; x += hop) gaps.push(x);
-    const lit = (x) => (s >= x ? Math.max(0, 1 - (s - x) / (hop * 1.6)) : 0);
+  ctx.canvas2d((g, v) => {
+    const T = st.t, w = v.w, h = v.h, u = Math.min(w, h) / 367, i = v.i, tall = h > w * 1.1;
+    backdrop(g, w, h);
+    const cy = h * (tall ? 0.4 : 0.43), xa = w * 0.15, xb = w * 0.74, len = xb - xa, ro = 6.5 * u;
+    const since = T - SENT, k = clamp(since / CROSS[i]), arrived = since - CROSS[i];
+    const n = HOPS[i], hop = len / n, at = k * n, node = Math.floor(at), s = xa + Math.min(len, (node + smooth(0.55, 1, at - node)) * hop);
+    // the camera: the whole nerve, then into the fiber, back out for the race, then to the muscle
+    const into = st.span(0.5, 2.3) - st.span(2.9, 4.1), toMuscle = st.span(7.4, 9), zoom = 1 + 2.6 * into + 0.5 * toMuscle;
+    g.save();
+    A.cam(g, v, lerp(w / 2, w * 0.4, into) + w * 0.17 * toMuscle, lerp(h / 2, cy, Math.max(into, toMuscle * 0.5)), zoom);
 
-    if (!v.perfect) {
-      const ra = ro * 0.56, gw = Math.max(5 * u, ro * 0.5);
-      barrel(g, -20, w + 20, cy, ra, AXON);
-      for (let i = 0; i < gaps.length - 1; i++) {
-        const a = gaps[i] + gw / 2, b = gaps[i + 1] - gw / 2;
-        barrel(g, a, b, cy, ro, MYELIN);
-        g.strokeStyle = 'rgba(90,80,60,.28)'; g.lineWidth = 0.8;                       // the wrapped layers, seen at the ends
-        for (const e of [a, b]) for (let k = 1; k <= 3; k++) { const d = (e === a ? 1 : -1) * k * ro * 0.16; g.beginPath(); g.ellipse(e + d, cy, ro * 0.12, ro * (1 - 0.1 * k), 0, 0, TAU); g.stroke(); }
-        g.fillStyle = 'rgba(120,96,150,.5)'; g.beginPath(); g.ellipse((a + b) / 2, cy - ro * 0.86, ro * 0.6, ro * 0.2, 0, 0, TAU); g.fill();   // the nucleus of the cell that wraps it
+    // the nerve cell
+    g.lineCap = 'round';
+    for (const [a, l, bend] of twigs) {
+      if (Math.cos(a) > 0.55) continue;
+      g.strokeStyle = 'rgba(230,160,170,.75)'; g.lineWidth = 2.2 * u;
+      const ex = xa - 14 * u + Math.cos(a) * 30 * u * l, ey = cy + Math.sin(a) * 30 * u * l;
+      g.beginPath(); g.moveTo(xa - 14 * u, cy); g.quadraticCurveTo(xa - 14 * u + Math.cos(a + bend) * 18 * u * l, cy + Math.sin(a + bend) * 18 * u * l, ex, ey); g.stroke();
+    }
+    const fired = since >= 0 ? Math.max(0, 1 - since / 0.5) : smooth(SENT - 0.5, SENT, T) * 0.6;
+    const soma = g.createRadialGradient(xa - 18 * u, cy - 5 * u, 1, xa - 14 * u, cy, 17 * u);
+    soma.addColorStop(0, '#ffe3e0'); soma.addColorStop(0.5, '#e7909c'); soma.addColorStop(1, '#6c2c3c');
+    g.fillStyle = soma; g.beginPath(); g.ellipse(xa - 14 * u, cy, 16 * u, 14 * u, 0, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(90,40,70,.55)'; g.beginPath(); g.arc(xa - 15 * u, cy + 1 * u, 5.5 * u, 0, TAU); g.fill();
+    if (fired > 0.02) { g.save(); g.globalCompositeOperation = 'lighter'; spark(g, xa - 14 * u, cy, 12 * u, '255,236,170', fired); g.restore(); }
+
+    // the fiber
+    const gaps = Array.from({ length: n + 1 }, (_, j) => xa + j * hop), lit = (x) => (since >= 0 && s >= x - 1 ? Math.max(0, 1 - (s - x) / (hop * 1.5)) * (arrived > 0.4 ? 0 : 1) : 0);
+    if (!i) {
+      const gw = 2.2 * u;
+      barrel(g, xa, xb + 4 * u, cy, ro * 0.34, AXON);
+      for (let j = 0; j < n; j++) {
+        barrel(g, gaps[j] + gw / 2, gaps[j + 1] - gw / 2, cy, ro, MYELIN);
+        g.fillStyle = 'rgba(120,96,150,.5)'; g.beginPath(); g.ellipse(gaps[j] + hop / 2, cy - ro * 0.84, hop * 0.2, ro * 0.22, 0, 0, TAU); g.fill();   // the cell that wraps this stretch
       }
-      g.save(); g.globalCompositeOperation = 'lighter';
-      for (const x of gaps) {
-        const a = lit(x);
-        for (let k = 0; k < 6; k++) spark(g, x + (k % 2 ? 1 : -1) * gw * 0.2, cy + (k - 2.5) * ra * 0.34, Math.max(1, ro * 0.06), '255,230,150', 0.35 + 0.65 * a);
-        if (a > 0.02) { const gl = g.createRadialGradient(x, cy, 0, x, cy, ro * 2.4); gl.addColorStop(0, `rgba(255,236,170,${0.9 * a})`); gl.addColorStop(1, 'rgba(255,236,170,0)'); g.fillStyle = gl; g.fillRect(x - ro * 2.4, cy - ro * 2.4, ro * 4.8, ro * 4.8); }
-      }
-      g.restore();
     } else {
-      // shrimp-style: a thin axon in a gel-filled space, inside one tight sheath with small windows
-      barrel(g, -20, w + 20, cy, ro, [[0, 'rgba(120,170,235,.5)'], [0.5, 'rgba(90,140,210,.16)'], [1, 'rgba(80,120,200,.5)']]);
-      barrel(g, -20, w + 20, cy, ro * 0.2, AXON);
-      const wall = ro * 0.2;
+      barrel(g, xa, xb + 4 * u, cy, ro, GEL);
+      barrel(g, xa, xb + 4 * u, cy, ro * 0.2, AXON);
+      const wall = ro * 0.22;
       for (const sg of [-1, 1]) {
         const y = cy + sg * (ro - wall / 2), gr = g.createLinearGradient(0, y - wall / 2, 0, y + wall / 2);
         gr.addColorStop(0, sg < 0 ? '#fffdf2' : '#b3a888'); gr.addColorStop(1, sg < 0 ? '#cfc4a4' : '#5c5340');
-        g.fillStyle = gr; g.fillRect(0, y - wall / 2, w, wall);
-        g.strokeStyle = 'rgba(70,60,40,.45)'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+        g.fillStyle = gr; g.fillRect(xa, y - wall / 2, len + 4 * u, wall);
       }
-      g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(0, cy - ro * 0.72, w, ro * 0.3);                                             // the shine of a round, see-through sheath
-      g.save(); g.globalCompositeOperation = 'lighter';
-      for (const x of gaps) {
-        const a = lit(x);
-        g.strokeStyle = `rgba(255,236,170,${0.55 + 0.45 * a})`; g.lineWidth = Math.max(1.2, ro * 0.09);
-        g.beginPath(); g.ellipse(x, cy, ro * 0.3, ro * 0.52, 0, 0, TAU); g.stroke();
-        if (a > 0.02) { const gl = g.createRadialGradient(x, cy, 0, x, cy, ro * 2.6); gl.addColorStop(0, `rgba(255,236,170,${0.9 * a})`); gl.addColorStop(1, 'rgba(255,236,170,0)'); g.fillStyle = gl; g.fillRect(x - ro * 2.6, cy - ro * 2.6, ro * 5.2, ro * 5.2); }
-      }
-      g.restore();
+      g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(xa, cy - ro * 0.7, len, ro * 0.28);
     }
-    // the signal itself, between two gaps
-    if (s > -40 * u && s < w + 40 * u) {
-      g.save(); g.globalCompositeOperation = 'lighter';
-      g.translate(s, cy); g.scale(2.6, 1);
-      spark(g, 0, 0, ro * 0.42, '255,244,200', 0.95);
-      g.restore();
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (let j = 1; j <= n; j++) {
+      const x = gaps[j], a = lit(x);
+      if (i) { g.strokeStyle = `rgba(255,236,170,${0.5 + 0.5 * a})`; g.lineWidth = Math.max(0.7, ro * 0.1); g.beginPath(); g.ellipse(x, cy, ro * 0.26, ro * 0.5, 0, 0, TAU); g.stroke(); }
+      else spark(g, x, cy, ro * 0.16, '255,230,150', 0.4 + 0.6 * a);
+      if (a > 0.02) spark(g, x, cy, ro * 0.7, '255,236,170', a);
     }
-    // what is what
-    const size = clamp(12 * u, 11, 14), ly = cy + ro + 20 * u;
-    const point = (name, x, toY) => {
-      g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, ly - size * 0.75); g.lineTo(x, toY); g.stroke();
-      g.fillStyle = '#fff'; g.beginPath(); g.arc(x, toY, 1.8, 0, TAU); g.fill();
-      text(g, kit, name, x, ly, { size, align: 'center', color: '#c9d1e0' });
-    };
-    const first = gaps.find((x) => x > 34 * u) ?? w * 0.3;
-    if (v.perfect) { point('Axon', w * 0.2, cy); point('Myelin', w * 0.62, cy + ro * 0.9); }
-    else { point('Axon', first, cy + ro * 0.3); point('Myelin', Math.min(w - 40 * u, first + hop / 2), cy + ro * 0.7); }
+    if (since >= 0 && arrived < 0) { g.translate(s, cy); g.scale(2.4, 1); spark(g, 0, 0, ro * 0.5, '255,244,200', 0.95); }
+    g.restore();
 
-    // below: how many such fibers fit in the same space, and how fast they carry a signal
-    const Rb = Math.min(w * 0.2, h * 0.18), bx = w * 0.27, by = h * 0.72;
-    g.fillStyle = '#0a0d14'; g.beginPath(); g.arc(bx, by, Rb, 0, TAU); g.fill();
-    g.save(); g.beginPath(); g.arc(bx, by, Rb, 0, TAU); g.clip();
-    const rf = Rb * lerp(0.31, 0.105, thin);
-    let n = 0;
-    for (let j = -12; j <= 12; j++) for (let i = -12; i <= 12; i++) {
-      const x = (i + (j & 1) / 2) * 2 * rf, y = j * 1.732 * rf;
-      if (Math.hypot(x, y) + rf > Rb * 1.02) continue;
-      const fx = bx + x, fy = by + y, k = tw[n++ % tw.length], on = Math.pow(Math.max(0, Math.sin(t * k[1] * (v.perfect ? 2.4 : 1) + k[0] * 9)), 8);
-      if (!v.perfect) {
-        const mg = g.createRadialGradient(fx - rf * 0.2, fy - rf * 0.25, rf * 0.3, fx, fy, rf);
-        mg.addColorStop(0, '#fffdf2'); mg.addColorStop(1, '#a3987a');
-        g.fillStyle = mg; g.beginPath(); g.arc(fx, fy, rf * 0.93, 0, TAU); g.fill();
-        g.strokeStyle = 'rgba(80,70,50,.35)'; g.lineWidth = 0.6; g.beginPath(); g.arc(fx, fy, rf * 0.76, 0, TAU); g.stroke();
-        g.fillStyle = on > 0.3 ? '#fff3c4' : '#d98a98'; g.beginPath(); g.arc(fx, fy, rf * 0.55, 0, TAU); g.fill();
-      } else {
-        g.fillStyle = 'rgba(90,140,215,.3)'; g.beginPath(); g.arc(fx, fy, rf * 0.9, 0, TAU); g.fill();
-        g.strokeStyle = '#e9e1c6'; g.lineWidth = Math.max(0.8, rf * 0.16); g.beginPath(); g.arc(fx, fy, rf * 0.84, 0, TAU); g.stroke();
-        g.fillStyle = on > 0.3 ? '#fff3c4' : '#d98a98'; g.beginPath(); g.arc(fx, fy, Math.max(0.9, rf * 0.22), 0, TAU); g.fill();
-      }
+    // the muscle: it shortens and swells when the signal gets there
+    const pull = arrived < 0 ? 0 : smooth(0, 0.18, arrived) * (1 - 0.75 * smooth(1.1, 2.6, arrived));
+    const mx = xb + 8 * u, ml = w * 0.2 * (1 - 0.2 * pull), mr = 7 * u * (1 + 0.42 * pull);
+    g.strokeStyle = '#e9e2d0'; g.lineWidth = 3 * u; g.beginPath(); g.moveTo(mx + ml, cy); g.lineTo(w * 1.2, cy); g.stroke();   // its tendon
+    for (let j = -2; j <= 2; j++) {
+      const y = cy + j * mr * 1.5;
+      g.save(); g.beginPath(); g.ellipse(mx + ml / 2, y, ml / 2, mr * (1 - 0.12 * Math.abs(j)), 0, 0, TAU); g.clip();
+      barrel(g, mx, mx + ml, y, mr, FLESH);
+      g.strokeStyle = 'rgba(60,14,24,.5)'; g.lineWidth = Math.max(0.6, 1.1 * u * (1 - 0.3 * pull));
+      const bands = 16;
+      g.beginPath(); for (let b = 1; b < bands; b++) { const x = mx + ml * b / bands; g.moveTo(x, y - mr); g.lineTo(x, y + mr); } g.stroke();
+      g.restore();
+    }
+    g.strokeStyle = 'rgba(246,193,198,.9)'; g.lineWidth = 1.4 * u;
+    for (const j of [-2, 0, 2]) { g.beginPath(); g.moveTo(xb + 3 * u, cy); g.quadraticCurveTo(mx + ml * 0.2, cy + j * mr * 0.6, mx + ml * 0.3, cy + j * mr * 1.5); g.stroke(); }
+    if (arrived >= 0 && arrived < 0.6) { g.save(); g.globalCompositeOperation = 'lighter'; spark(g, mx + ml * 0.3, cy, 16 * u * (1 + arrived * 2), '255,236,170', 1 - arrived / 0.6); g.restore(); }
+
+    // what is what, while the camera is close
+    if (into > 0.3) {
+      const a = smooth(0.3, 0.8, into), size = 5 * u, lx = w * 0.4, ly = cy + ro + 8 * u;
+      const point = (name, x, toY) => {
+        g.strokeStyle = `rgba(255,255,255,${0.5 * a})`; g.lineWidth = 0.5; g.beginPath(); g.moveTo(x, ly - size * 0.75); g.lineTo(x, toY); g.stroke();
+        text(g, kit, name, x, ly, { size, align: 'center', color: `rgba(201,209,224,${a})` });
+      };
+      point('Axon', lx - 22 * u, cy + ro * 0.05); point('Myelin', lx + 22 * u, cy + ro * 0.86);
     }
     g.restore();
-    g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 1.5; g.beginPath(); g.arc(bx, by, Rb, 0, TAU); g.stroke();
-    text(g, kit, 'Same space', bx, by + Rb + size * 1.1, { size, align: 'center' });
-    const sx = w * 0.56, sw = w * 0.36, sy = by;
-    text(g, kit, 'Signal speed', sx, sy - size * 1.3, { size });
-    g.fillStyle = 'rgba(255,255,255,.1)'; g.beginPath(); g.roundRect(sx, sy, sw, 9 * u, 4.5 * u); g.fill();
-    g.fillStyle = ctx.accent; g.beginPath(); g.roundRect(sx, sy, Math.max(9 * u, sw * Math.min(1, speed / top)), 9 * u, 4.5 * u); g.fill();
+
+    // the time it took: the bar grows from the moment the signal is sent until the muscle moves
+    const x0 = Math.max(16, w * 0.08), bw = w - 2 * x0, by = h - (tall ? 34 : 24) * u, span = CROSS[0] + 0.4;
+    g.fillStyle = 'rgba(255,255,255,.09)'; g.beginPath(); g.roundRect(x0, by - 3 * u, bw, 6 * u, 3 * u); g.fill();
+    if (since > 0) {
+      const x = x0 + bw * Math.min(since, CROSS[i]) / span;
+      g.fillStyle = i ? ctx.accent : '#f6d868'; g.beginPath(); g.roundRect(x0, by - 3 * u, Math.max(6 * u, x - x0), 6 * u, 3 * u); g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(x, by, 5 * u, 0, TAU); g.fill();
+    }
   }, { stillAt: 0 });
   return null;
 }
 
-/* ================= ion channel noise ================= */
+/* ================= ion channel noise =================
+   A fiber is thinned through the story. Its ion channels open by chance now and then; in a thick fiber
+   one chance opening changes nothing. Below about 0.1 micrometres one is enough to start a spike that
+   nobody sent. */
 const SIGNAL = '86,199,176', NOISE = '255,110,90';
 
 export function noise(ctx) {
   const kit = ctx.kit, { clamp, lerp, smooth, TAU } = kit;
-  const MARK = 0.76;                                                  // where ~0.1 µm sits on the slider
-  let thin = 0.9;
-  ctx.slider({ label: 'Fiber', ends: ['Thick', 'Thin'], ticks: [{ at: MARK, label: '~0.1 µm' }], value: thin, onInput: (v) => { thin = v; } });
+  const MARK = 0.76;                                                  // where ~0.1 µm sits on the way from thick to thin
+  const st = A.story(ctx, [{ label: 'Thick fiber', s: 3.4 }, { label: 'Thinner', s: 4 }, { label: 'Fires alone', s: 5.2, turn: true }], { hold: 1.4, still: 10.6 });
   ctx.legend([{ color: `rgb(${SIGNAL})`, label: 'Signal' }, { color: `rgb(${NOISE})`, label: 'Noise' }]);
-  const r = kit.rng(13), N = 64, STEP = 0.37, LOOP = N * STEP, PERIOD = LOOP / 16, CROSS = 0.75, WINDOW = 5;
+  const r = kit.rng(13), N = 40, STEP = 0.37, PERIOD = 1.48, CROSS = 0.75, WINDOW = 5;
   // chance openings of single channels, all the time; in a thin enough fiber one of them is a spike
   const EV = Array.from({ length: N }, (_, k) => ({ t: k * STEP + r() * 0.2, u: r(), x: 0.12 + r() * 0.76 }));
   const chans = Array.from({ length: 80 }, () => ({ x: r(), y: r() * 2 - 1, ph: r(), rate: 0.5 + r() }));
-  const age = (now, at) => ((now - at) % LOOP + LOOP) % LOOP;
+  const thinAt = (T) => lerp(0.04, 1, smooth(3, 8.8, T)), P = (T) => smooth(MARK - 0.04, MARK + 0.1, thinAt(T));
 
-  ctx.canvas2d((g, v, t) => {
-    backdrop(g, v.w, v.h);
-    const w = v.w, h = v.h, u = Math.min(w, h) / 367, now = t % LOOP;
-    const P = smooth(MARK - 0.1, MARK + 0.14, thin), cy = h * 0.27, rad = Math.max(8 * u, h * lerp(0.15, 0.016, Math.pow(thin, 0.7)));
-    // the fiber: a tube of membrane
+  ctx.canvas2d((g, v) => {
+    const T = st.t, w = v.w, h = v.h, u = Math.min(w, h) / 367, thin = thinAt(T), p = P(T);
+    backdrop(g, w, h);
+    const cy = h * 0.3, rad = Math.max(7 * u, h * lerp(0.17, 0.02, Math.pow(thin, 0.7)));
+    // the fiber: a tube of membrane, lit from above
     const mem = g.createLinearGradient(0, cy - rad, 0, cy + rad);
     mem.addColorStop(0, 'rgba(196,204,255,.95)'); mem.addColorStop(0.12, 'rgba(112,122,200,.6)'); mem.addColorStop(0.5, 'rgba(70,80,150,.32)'); mem.addColorStop(0.88, 'rgba(90,100,180,.6)'); mem.addColorStop(1, 'rgba(160,170,240,.95)');
     g.fillStyle = mem; g.fillRect(0, cy - rad, w, 2 * rad);
     g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(0, cy - rad * 0.7, w, rad * 0.26);
     const shown = Math.round(lerp(80, 9, Math.pow(thin, 0.6))), pr = clamp(rad * 0.1, 1.5 * u, 3.6 * u);
     for (let i = 0; i < shown; i++) {
-      const c = chans[i], x = c.x * w, y = cy + c.y * rad * 0.82, open = ((t * c.rate + c.ph) % 1) < 0.08;
+      const c = chans[i], x = c.x * w, y = cy + c.y * rad * 0.82, open = ((T * c.rate + c.ph) % 1) < 0.08;
       g.fillStyle = open ? '#fff0b0' : 'rgba(18,20,44,.85)'; g.beginPath(); g.arc(x, y, pr, 0, TAU); g.fill();
       g.strokeStyle = open ? '#fff0b0' : 'rgba(214,222,255,.75)'; g.lineWidth = Math.max(0.8, pr * 0.4); g.stroke();
     }
-    const one = chans[3];
+    const one = chans[3], size = clamp(12 * u, 11, 14), lx = clamp(one.x * w, 60, w - 60), ly = cy + h * 0.17 + 20 * u;
     g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1;
-    const size = clamp(12 * u, 11, 14), lx = clamp(one.x * w, 60, w - 60), ly = cy + rad + 20 * u;
     g.beginPath(); g.moveTo(one.x * w, cy + one.y * rad * 0.82 + pr + 2); g.lineTo(lx, ly - size * 0.7); g.stroke();
     text(g, kit, 'Ion channels', lx, ly, { size, align: 'center', color: '#c9d1e0' });
+    if (p > 0.02) {                                                   // how thin it is by now
+      const x = w * 0.84, a = smooth(0.02, 0.5, p);
+      g.strokeStyle = `rgba(255,150,130,${a})`; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x - 5, cy - rad); g.lineTo(x + 5, cy - rad); g.moveTo(x - 5, cy + rad); g.lineTo(x + 5, cy + rad); g.moveTo(x, cy - rad - 14 * u); g.lineTo(x, cy - rad); g.moveTo(x, cy + rad); g.lineTo(x, cy + rad + 14 * u); g.stroke();
+      text(g, kit, '~0.1 µm', x, cy - rad - 22 * u, { size, align: 'center', color: `rgba(255,170,150,${a})`, weight: 600 });
+    }
 
     // spikes on the fiber: the real ones cross from the left; the false ones start anywhere and run both ways
     g.save(); g.beginPath(); g.rect(0, cy - rad * 2.4 - 8, w, rad * 4.8 + 16); g.clip(); g.globalCompositeOperation = 'lighter';
@@ -308,33 +321,34 @@ export function noise(ctx) {
       gl.addColorStop(0, `rgba(255,255,255,${0.9 * a})`); gl.addColorStop(0.25, `rgba(${rgb},${0.8 * a})`); gl.addColorStop(1, `rgba(${rgb},0)`);
       g.fillStyle = gl; g.fillRect(x - R, cy - R, 2 * R, 2 * R);
     };
-    const k0 = ((now % PERIOD) + PERIOD) % PERIOD;
+    const k0 = T % PERIOD;
     if (k0 < CROSS) glow(k0 / CROSS * w, SIGNAL, 1);
     for (const e of EV) {
-      const a = age(now, e.t);
+      const a = T - e.t;
+      if (a < 0) continue;
       if (a < 0.22) spark(g, e.x * w, cy, pr * 1.6, '255,240,176', 1 - a / 0.22);                    // the chance opening itself
-      if (e.u < P && a < CROSS) { glow((e.x + a / CROSS) * w, NOISE, 1); glow((e.x - a / CROSS) * w, NOISE, 1); }
+      if (e.u < P(e.t) && a < CROSS) { glow((e.x + a / CROSS) * w, NOISE, 1); glow((e.x - a / CROSS) * w, NOISE, 1); }
     }
     g.restore();
 
     // what was sent, and what arrives at the far end
-    const x0 = 74 * u, x1 = w - 14, rows = [h * 0.66, h * 0.86], amp = h * 0.11;
+    const x0 = 74 * u, x1 = w - 14, rows = [h * 0.69, h * 0.88], amp = h * 0.1;
     const X = (a) => x1 - (a / WINDOW) * (x1 - x0);
     ['Sent', 'Arrives'].forEach((name, i) => {
       const y = rows[i];
       text(g, kit, name, 12, y - amp * 0.4, { size, color: '#c9d1e0' });
       g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.2; g.beginPath();
-      for (let x = x0; x <= x1; x += 3) { const j = i ? Math.sin(x * 0.9 + t * 7) * Math.sin(x * 0.37 - t * 3) * amp * 0.1 * P : 0; if (x === x0) g.moveTo(x, y + j); else g.lineTo(x, y + j); }
+      for (let x = x0; x <= x1; x += 3) { const j = i ? Math.sin(x * 0.9 + T * 7) * Math.sin(x * 0.37 - T * 3) * amp * 0.1 * p : 0; if (x === x0) g.moveTo(x, y + j); else g.lineTo(x, y + j); }
       g.stroke();
       const spike = (a, rgb) => {
-        if (a > WINDOW) return;
+        if (a < 0 || a > WINDOW) return;
         const x = X(a);
         g.strokeStyle = `rgb(${rgb})`; g.lineWidth = 2; g.lineJoin = 'round';
         g.beginPath(); g.moveTo(x - 3.5, y); g.lineTo(x, y - amp); g.lineTo(x + 3.5, y); g.stroke();
       };
-      for (let a = age(now, i ? CROSS : 0) % PERIOD; a < WINDOW; a += PERIOD) spike(a, SIGNAL);
-      if (i) for (const e of EV) if (e.u < P) spike(age(now, e.t + (1 - e.x) * CROSS), NOISE);
+      for (let m = 0; m * PERIOD <= T; m++) spike(T - m * PERIOD - (i ? CROSS : 0), SIGNAL);
+      if (i) for (const e of EV) if (e.u < P(e.t)) spike(T - e.t - (1 - e.x) * CROSS, NOISE);
     });
-  }, { stillAt: 3.3 });
+  }, { stillAt: 0 });
   return null;
 }

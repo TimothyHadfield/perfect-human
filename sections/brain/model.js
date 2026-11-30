@@ -208,7 +208,9 @@ export function points(THREE, max = 400) {
 // for words and for pictures that are not anatomy. Resolves to null without WebGL or the model.
 //   const S = await stage(ctx, ['brain.cortex', 'skull.bone']);
 //   const cortex = S.add('brain.cortex', lit(S.THREE));
-//   S.run((t) => ..., (mix, i, box) => { ...set uniforms; S.look(box, { yaw, pitch, target, size, shift }); ...draw on S.over.g inside box... });
+//   S.run((mix, i, box) => { ...set uniforms; S.look(box, { yaw, pitch, target, size, shift }); ...draw on S.over.g inside box... });
+// The kit's ctx.body gives the same model with its own materials; this section needs one material that
+// can grow, open, glow and heat, so it reads the model's pieces itself.
 export async function stage(ctx, want, { fov = 24 } = {}) {
   const s3 = await ctx.three({ fov, near: 0.02, far: 20 });
   if (!s3) return null;
@@ -245,24 +247,25 @@ export async function stage(ctx, want, { fov = 24 } = {}) {
     // Where a point of the scene is on the 2D canvas (after look()).
     at(p, box, out = [0, 0]) { tg.set(p[0], p[1], p[2]).project(camera); out[0] = box.x + (tg.x * 0.5 + 0.5) * box.w; out[1] = (0.5 - tg.y * 0.5) * box.h; return out; },
     pxHigh: () => renderer.domElement.height,
-    // each(t) once per frame, then draw(mix, i, box) and a render for every visible side.
-    run(each, draw, opts) {
+    // draw(mix, i, box) and a render for every visible side: side by side on a wide stage, and a wipe
+    // from one to the other while the switch is flipped (as the kit's s3.sides does, plus the 2D canvas).
+    run(draw, opts) {
       ctx.loop((t, dt) => {
         if (!turn.held && dt > 0) { const k = Math.exp(-dt * 2.2); turn.yaw *= k; turn.pitch *= k; }
         paint();
-        each(t, dt);
-        const g = over.g, w = ctx.w, h = ctx.h;
+        const g = over.g, w = ctx.w, h = ctx.h, m = ctx.mix;
         g.setTransform(over.dpr, 0, 0, over.dpr, 0, 0); g.clearRect(0, 0, over.w, over.h);
-        const one = (mix, i, x, bw) => {
-          const box = { x, w: bw, h, i, perfect: i === 1 };
-          g.save(); g.beginPath(); g.rect(x, 0, bw, h); g.clip();
-          draw(mix, i, box);
+        const one = (i, x, bw, cx, cw) => {
+          renderer.setViewport(x, 0, bw, h); renderer.setScissor(cx, 0, cw, h);
+          g.save(); g.beginPath(); g.rect(cx, 0, cw, h); g.clip();
+          draw(i, i, { x, w: bw, h, i, perfect: i === 1 });
           g.restore();
           renderer.render(scene, camera);
         };
-        if (!ctx.split) { renderer.setScissorTest(false); renderer.setViewport(0, 0, w, h); one(ctx.mix, ctx.mix > 0.5 ? 1 : 0, 0, w); return; }
         renderer.setScissorTest(true);
-        for (let i = 0; i < 2; i++) { renderer.setViewport(i * w / 2, 0, w / 2, h); renderer.setScissor(i * w / 2, 0, w / 2, h); one(i, i, i * w / 2, w / 2); }
+        if (ctx.split) { one(0, 0, w / 2, 0, w / 2); one(1, w / 2, w / 2, w / 2, w / 2); }
+        else if (m <= 0.001 || m >= 0.999) one(m > 0.5 ? 1 : 0, 0, w, 0, w);
+        else { one(0, 0, w, w * m, w * (1 - m)); one(1, 0, w, 0, w * m); }
         renderer.setScissorTest(false);
       }, opts);
     },

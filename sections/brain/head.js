@@ -13,16 +13,16 @@ const mixv = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a
 /* ================= slightly larger skull, still looking human ================= */
 export async function skull(ctx) {
   const { lerp, smooth } = ctx.kit;
+  const st = A.story(ctx, [{ label: 'Head', s: 3 }, { label: 'Skull', s: 3.6 }, { label: 'Brain', s: 3.2, turn: true }, { label: 'Outline', s: 3.6 }], { hold: 1.4, still: 12.6 });
   const S = await M.stage(ctx, M.HEAD_PARTS);
   if (!S) return null;
   const H = M.head(S, { organs: false });
   const ghost = S.add('skin.skin', M.lit(S.THREE, { glass: 1, see: true }), (x, y) => y > 1.385 && Math.abs(x) < 0.16);
   ghost.material.depthTest = false; ghost.material.depthWrite = false; ghost.renderOrder = 9;
   ghost.material.uniforms.uFade.value = 1.42; ghost.material.uniforms.uPow.value = 5;
-  const st = A.story(ctx, [{ label: 'Head', s: 3 }, { label: 'Skull', s: 3.6 }, { label: 'Brain', s: 3.2, turn: true }, { label: 'Outline', s: 3.6 }], { hold: 1.4, still: 12.6 });
   const WAVE = [['plan', 0], ['move', 0.2], ['touch', 0.36], ['space', 0.52], ['vision', 0.7], ['hearing', 0.86]];
 
-  S.run((t) => { st.tick(t); }, (mix, i, box) => {
+  S.run((mix, i, box) => {
     const T = st.t, big = lerp(1, BIG, mix);
     const glass = st.span(3, 4.4) - st.span(10, 11.6), open = st.span(4.3, 6.4) - st.span(9.6, 10.9), near = st.span(6.4, 8.2) - st.span(9.4, 11);
     M.each(H, (u, k) => { u.uGrow.value = big; u.uTime.value = T; });
@@ -34,7 +34,7 @@ export async function skull(ctx) {
     cu.uFold.value = 0.0024 * mix; cu.uDeep.value = 0.34 * mix; cu.uSpark.value = (0.22 + 0.24 * mix) * open;
     WAVE.forEach(([name, at], k) => {                                  // the brain idling: a slow wave from front to back
       const d = ((T * 0.33 + at) % 1 + 1) % 1;
-      M.glow(H.cortex.material, k, M.AREA[name], 0.04, [1, 0.78, 0.4], 0.5 * Math.exp(-((d - 0.5) / 0.2) ** 2) * open);
+      M.glow(H.cortex.material, k, M.AREA[name], 0.04, [1, 0.78, 0.4], 0.5 * Math.exp(-(((d - 0.5) / 0.2) ** 2)) * open);
     });
     // the other body's outline, laid over this one at the end
     const gu = ghost.material.uniforms, show = st.span(10.6, 12);
@@ -56,16 +56,16 @@ const NOW = [['vision', [1, 0.82, 0.38], 0.055], ['hearing', [1, 0.6, 0.3], 0.03
 const NEW = [['plan', [0.3, 0.9, 1]], ['space', [0.86, 0.5, 1]], ['memory', [0.4, 1, 0.6]], ['move', [1, 0.42, 0.72]]];
 export async function grow(ctx) {
   const kit = ctx.kit, { lerp, smooth, clamp } = kit;
+  const st = A.story(ctx, [{ label: 'Senses today', s: 3 }, { label: 'New senses', s: 5 }, { label: 'Skull gives', s: 4.5, turn: true }], { hold: 1.6, still: 11.6 });
   const S = await M.stage(ctx, M.HEAD_PARTS);
   if (!S) return null;
   const H = M.head(S, {});
   const ghost = S.add('skin.skin', M.lit(S.THREE, { glass: 1, see: true }), (x, y) => y > 1.385 && Math.abs(x) < 0.16);
   ghost.material.depthTest = false; ghost.material.depthWrite = false; ghost.renderOrder = 9;
   ghost.material.uniforms.uFade.value = 1.42; ghost.material.uniforms.uPow.value = 5;
-  const st = A.story(ctx, [{ label: 'Senses today', s: 3 }, { label: 'New senses', s: 5 }, { label: 'Skull gives', s: 4.5, turn: true }], { hold: 1.6, still: 11.6 });
   const pt = [0, 0], p3 = [0, 0, 0];
 
-  S.run((t) => { st.tick(t); }, (mix, i, box) => {
+  S.run((mix, i, box) => {
     const T = st.t;
     // each new sense swells the cortex a step; the skull holds until the turning point, then gives
     let swell = 0;
@@ -100,16 +100,16 @@ export async function grow(ctx) {
    cool blood it settles at 37.6. The only number on screen is Tim's 40 degrees. */
 export async function heat(ctx) {
   const kit = ctx.kit, { lerp, smooth, clamp } = kit;
+  const st = A.story(ctx, [{ label: 'Normal', s: 2.6 }, { label: 'Doubled', s: 3.6 }, { label: 'Too hot', s: 3, turn: true }, { label: 'Cooled', s: 4.2 }], { hold: 1.4, still: 8 });
   const S = await M.stage(ctx, ['brain.cortex', 'brain.cerebellum', 'brain.stem']);
   if (!S) return null;
   const H = M.head(S, { skin: false, skull: false, eyes: false, organs: false });
   const dots = M.points(S.THREE, 260);
   S.scene.add(dots.mesh);
-  const st = A.story(ctx, [{ label: 'Same space', s: 2.6 }, { label: 'Twice the cells', s: 3.6 }, { label: 'Too hot', s: 3, turn: true }, { label: 'Cooling', s: 4.2 }], { hold: 1.4, still: 8 });
   const r = kit.rng(5), seeds = Array.from({ length: 260 }, () => [r(), r(), r()]);
   const p = [0, 0, 0], COOL = [0.36, 0.7, 1];
 
-  S.run((t) => { st.tick(t); }, (mix, i, box) => {
+  S.run((mix, i, box) => {
     const T = st.t;
     const more = st.span(2.6, 4.4), cooling = smooth(9.4, 12.6, T);
     const temp = 37.3 + 3.3 * smooth(3, 8.4, T) - 3 * cooling, fail = smooth(40, 40.5, temp) * (1 - smooth(9.6, 11, T));

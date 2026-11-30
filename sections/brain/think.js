@@ -43,10 +43,10 @@ function knob(p, x0, y0, x1, y1, sgn) {
 
 export async function power(ctx) {
   const kit = ctx.kit, { clamp, lerp, smooth, ease } = kit;
+  const st = A.story(ctx, [{ label: 'Puzzle', s: 2.5 }, { label: 'Search', s: 7 }, { label: 'Solved', s: 4, turn: true }], { hold: 1.4, still: 6.4 });
   const S = await M.stage(ctx, ['brain.cortex', 'brain.cerebellum', 'brain.stem']);
   if (!S) return null;
   const H = M.head(S, { skin: false, skull: false, eyes: false, organs: false });
-  const st = A.story(ctx, [{ label: 'Puzzle', s: 2.5 }, { label: 'Search', s: 7 }, { label: 'Solved', s: 4, turn: true }], { hold: 1.4, still: 6.4 });
 
   const r = kit.rng(31);
   const tabH = Array.from({ length: COLS * (ROWS + 1) }, () => (r() < 0.5 ? 1 : -1)), tabV = Array.from({ length: (COLS + 1) * ROWS }, () => (r() < 0.5 ? 1 : -1));
@@ -70,7 +70,7 @@ export async function power(ctx) {
   }
   const bell = (x) => Math.exp(-x * x), GOLD = [1, 0.76, 0.34];
 
-  S.run((t) => { st.tick(t); }, (mix, i, box) => {
+  S.run((mix, i, box) => {
     const T = st.t, R = RATE[i], prog = Math.max(0, (T - T0) * R), done = T0 + NP / R, over = T >= done;
     const band = Math.round(box.h * (box.h > box.w ? 0.4 : 0.42)), g = S.over.g;
 
@@ -176,7 +176,6 @@ export function wiring(ctx) {
   const GOLD = '255,226,150';
 
   ctx.canvas2d((g, v, t) => {
-    st.tick(t);
     const T = st.t, w = v.w, h = v.h, u = Math.min(w, h) / 367, size = clamp(12 * u, 11, 14);
     backdrop(g, w, h);
     const k = st.span(3.6, 8.4), N = sizes[Math.round(k * 29)], net = build(N), grow = Math.sqrt(N / MIN);
