@@ -11,7 +11,7 @@ export const SECTIONS = {
   //
   senses: null,
   //
-  ears: null,
+  ears: 'ears.js',
   //
   throat: 'throat.js',
   //
