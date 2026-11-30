@@ -283,6 +283,8 @@ Status: **built** or **open**. The idea column is a starting point, not an order
 
 ### Eyes (built, `sections/eyes.js`)
 
+Rebuilt as stories on 2026-11-30 (scripts in [story-plan.md](story-plan.md)); Lungs too. The Visual column describes the first versions.
+
 | Line | Kind | Visual | Status |
 |---|---|---|---|
 | Octopus-style retina with no blind spot. | change | A dot crossing the field vanishes at the blind spot; the eye from above shows the nerve leaving through the retina, or from behind it. Draggable dot. | built (`blind-spot`) |
