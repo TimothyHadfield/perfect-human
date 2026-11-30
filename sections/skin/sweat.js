@@ -5,7 +5,7 @@
 const Q = new URL(import.meta.url).search;
 const R = await import('./rig.js' + Q);
 
-const LAYERS = `
+export const LAYERS = `
 // p = a place in the block, in block units: y 0 at the surface
 vec3 sTissue(vec3 p) {
   vec2 q = vec2(p.x + p.z * 0.7, p.y);
