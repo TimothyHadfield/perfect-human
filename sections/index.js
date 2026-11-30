@@ -17,7 +17,7 @@ export const SECTIONS = {
   //
   lungs: 'lungs.js',
   //
-  gut: null,
+  gut: 'gut.js',
   //
   spine: null,
   //

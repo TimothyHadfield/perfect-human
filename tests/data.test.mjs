@@ -84,8 +84,8 @@ const { SECTIONS } = await import(pathToFileURL(path.join(secDir, 'index.js')).h
 
 // Parts whose section is built, and parts still open. A builder who finishes a part moves its id from
 // OPEN to BUILT here (and changes its line in sections/index.js). Nothing is skipped silently.
-const BUILT = ['eyes', 'lungs', 'throat', 'ears'];
-const OPEN = ['brain', 'senses', 'gut', 'spine', 'pelvis', 'knees', 'limbs', 'skin', 'cells'];
+const BUILT = ['eyes', 'lungs', 'throat', 'ears', 'gut'];
+const OPEN = ['brain', 'senses', 'spine', 'pelvis', 'knees', 'limbs', 'skin', 'cells'];
 
 const built = [];
 for (const id of BUILT) {

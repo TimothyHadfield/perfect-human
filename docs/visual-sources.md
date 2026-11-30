@@ -209,3 +209,56 @@ camera would show it; the large ears are sheets drawn in code, rooted where the 
 | radiator | ear sheet about 10–15 cm from root to rim | the notes give no size |
 | radiator | heat scale 0–1 with no unit: the Original climbs to 1, the Perfect levels off near 0.35 | the "Body heat" gauge and the colours. Not measured temperatures |
 | radiator | the Original's pace falls by four fifths from 8.4 s; 2.8 steps a second at full pace | the story, the "Pace" gauge |
+
+---
+
+## Gut (`sections/gut.js`)
+
+No photos. Four screens show pieces of the site's own body model (`assets/model/human.glb`,
+BodyParts3D, CC BY 4.0, already credited): skin, stomach, small and large intestine, food pipe. The
+liver-cell screen is drawn in code.
+
+### Science per demo
+
+- **bigger** — Over weeks of hard effort, people cannot spend more than about 2.5 times their resting
+  rate without losing weight, and the limit is how much the gut can take up, not the muscles (Thurber
+  et al. 2019, "Extreme events reveal an alimentary limit on sustained maximal human energy
+  expenditure", *Science Advances* 5:eaaw0341): the notes' "ultra-endurance studies". The body is drawn
+  as a glass tank whose fill is its stores of energy; that is a picture, not anatomy.
+- **fat** — Fat holds about 9 kcal a gram, carbohydrate about 4, and the body's carbohydrate store
+  (glycogen) is kept with about three times its weight in water (Olsson & Saltin 1970, "Variation in
+  total body water with muscle glycogen changes in man", *Acta Physiologica Scandinavica* 80:11–18).
+  The same energy therefore weighs about eight times as much stored as carbohydrate. People already
+  keep most of their reserve as fat; the Original side shows the store this change moves away from.
+- **vitamin-c** — Most mammals make vitamin C from glucose in the liver. In people the gene for the
+  last enzyme, L-gulonolactone oxidase (GULO), is broken (Nishikimi et al. 1994, "Cloning and
+  chromosomal mapping of the human nonfunctional gene for L-gulono-gamma-lactone oxidase", *Journal of
+  Biological Chemistry* 269:13685–13688). Vitamin C is needed to cross-link collagen; without it
+  collagen is weak, which is scurvy (Peterkofsky 1991, "Ascorbate requirement for hydroxylation and
+  secretion of procollagen", *American Journal of Clinical Nutrition* 54:1135S–1140S).
+- **power** — Working muscle turns only about a fifth to a quarter of its energy into movement; the
+  rest is heat (Coyle et al. 1992, "Cycling efficiency is related to the percentage of type I muscle
+  fibers", *Medicine & Science in Sports & Exercise* 24:782–788), and hard work ends when the core gets
+  too hot (González-Alonso et al. 1999, *Journal of Applied Physiology* 86:1032–1039; Wendt, van Loon &
+  van Marken Lichtenbelt 2007, "Thermoregulation during exercise in the heat", *Sports Medicine*
+  37:669–682). The colours are a heat-camera palette (dark = cool, white = hottest).
+- **supply** — Arithmetic from the notes: the same stores, spent ten times as fast, last a tenth as
+  long.
+
+### Values used but not shown
+
+| Demo | Value | Used for |
+|---|---|---|
+| bigger, supply | the bars have ten pieces; one piece is the resting rate, ten is the notes' 10x | "Energy spent" and "Taken in" |
+| bigger | the Original takes in 2.5 pieces of the 10 it spends (both numbers are the notes'); the Perfect takes in all 10 | the story |
+| bigger | the Perfect's stomach and intestines are drawn 1.2 times as large | the notes give no size |
+| bigger | four meals, at 0.9, 3.6, 6.3 and 9 s; the Original's stores fall from about four fifths to an eighth | the story |
+| supply | two meals, then the food stops at 4.2 s; the Perfect's stores are gone by 11.6 s, the Original's have lost a tenth as much | the story |
+| fat | weight carried for the same energy: 0.95 of the bar as carbohydrate, 0.11 as fat (about 8 to 1) | the "Weight carried" bar and the swollen body |
+| fat | the belly, hips and thighs swell by up to 5 cm (carbohydrate) or 4 mm (fat) | the picture of bulk. Not a measured body shape |
+| fat | eleven stairs of 17 cm; the heavy climber's pace falls by about three quarters from 6.4 s | the story |
+| vitamin-c | the line is drawn with four enzymes; the real pathway has more steps | the picture |
+| vitamin-c | a new piece every 1.25 s | the story |
+| power | heat made: 1 piece of 10 at rest, 10 at full effort (the notes' 10x) | the "Heat made" bar |
+| power | heat shed tops out at 5.5 pieces of 10 | the "Heat shed" bar. Not a measured limit: the notes say only that heat is the limit |
+| power | heat scale 0–1 with no unit; breathing 0.25 a second at rest, about 1 at full effort; 1.5 leg strokes a second | the colours, the chest and the rocking trunk |

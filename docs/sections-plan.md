@@ -361,18 +361,18 @@ Animals: Pit viper, Birds, Sharks and platypus, Seals, Desert ant, Cat.
 | Airway separate from the food pipe, as in whales. | change | Story, a lit side cut of head and neck: a breath, a mouthful, the camera moves into the crossing, a hurried mouthful sends a crumb down the windpipe and the cough throws it out; on the Perfect side the food passes its own tube and the air never stops. | built (`airway`) |
 | Recurrent laryngeal nerve rerouted. | change | Story, neck and chest in 3D on the real model: one command to speak leaves the brain stem, the camera follows it down under the great artery and back up; the Perfect's short branch arrives first, the voice box moves and sound leaves the mouth. Drag turns the view. | built (`nerve`) |
 
-### Gut (open)
+### Gut (built, `sections/gut.js`)
 
 "Today" lines: "The gut caps sustained intake at about 2.5x resting metabolism (ultra-endurance studies)." · "Vitamin C synthesis is broken (GULO gene)." No animals.
 
 | Line | Kind | Visual idea | Status |
 |---|---|---|---|
-| Bigger and more efficient gut. | change | A torso at work with an effort slider: energy taken up from the gut against energy spent; the Original falls behind and its stores drain. | open |
-| Fat as dense fuel. | change | The same energy carried as two stores on a body, one bulky, one compact. | open |
-| Vitamin C synthesis restored. | change | The pathway as a production line inside a liver cell: the last machine (GULO) broken and parts piling up, or running. | open |
-| Food isn't the limit: the real limits are heat and throughput. | trade-off | Caption, or shared with the next screen. | open |
-| 10x resting metabolism (~1,000 W) equals an elite cyclist at full effort, constantly. | trade-off | A heat picture of a body putting out that power and having to shed it. `sides: false`. | open |
-| New risk: dependence on a steady food supply. | trade-off | Reserves over time with meals to skip by tapping: how fast each body runs out. | open |
+| Bigger and more efficient gut. | change | Story, the real body as a glass tank with its real stomach and intestines inside: a day of hard work, meal after meal, the camera moves in on the gut; the Original takes in less than it spends and its stores drain, the larger gut keeps pace. | built (`bigger`) |
+| Fat as dense fuel. | change | Story, the real body climbing stairs with the same energy stored two ways: bulky and heavy as carbohydrate, small and light as fat; the heavy one slows and the light one reaches the top. | built (`fat`) |
+| Vitamin C synthesis restored. | change | Story, a production line of enzymes inside a liver cell: the camera follows a piece to the last machine (GULO), missing so pieces drift off and the collagen rope frays, or working so vitamin C reaches the rope and ties it. | built (`vitamin-c`) |
+| Food isn't the limit: the real limits are heat and throughput. | trade-off | Caption of the power screen, which shows exactly that limit. | built (caption of `power`) |
+| 10x resting metabolism (~1,000 W) equals an elite cyclist at full effort, constantly. | trade-off | Story, one real body as a heat camera sees it, from rest to full effort: heat made climbs to ten pieces of ten, heat shed cannot follow, the body goes white-hot. `sides: false`. | built (`power`) |
+| New risk: dependence on a steady food supply. | trade-off | Story, the same glass tank: both are fed, then the food stops; the body that spends ten times as much empties its stores first. | built (`supply`) |
 
 ### Spine, Pelvis, Knees (open, and blocked by rule 5)
 
