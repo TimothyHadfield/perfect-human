@@ -817,29 +817,59 @@ export function createScope({ stage, controls, side = 'original', split = false,
   // 3D: { at, pos: [x,y,z], look: [x,y,z], fov }. Frame each key for a square view: a narrower view (a phone)
   // widens the lens so nothing at the sides is lost. The same hands as on the body: left drag or one finger turns
   // the view, right drag (middle, Shift or Ctrl) or two fingers move it, wheel or pinch zooms towards the pointer.
-  // It swings back by itself. All cameras of a screen share one set of hands.
+  // It stays where he leaves it, added to the story's own camera; a double click or tap, or Replay, brings it back.
+  // All cameras of a screen share one set of hands. A view that does not hold up all round passes its own limit,
+  // in radians: { yaw } to each side of the story or [from, to], { pitch } up and down from it, { low, high } the steepest ever.
   //   const cam = ctx.cam3(s3.camera, [...]);  cam.apply(st.t, aspect);
+  const STEEP = 85 * Math.PI / 180;
   let shared = null;
-  const lim = { yaw: 0, pitch: 0 };                        // the widest any camera of the screen allows
-  const hands = (yaw, pitch) => {
-    lim.yaw = Math.max(lim.yaw, yaw); lim.pitch = Math.max(lim.pitch, pitch);
+  const hands = () => {
     if (shared) return shared;
-    const o = shared = { yaw: 0, pitch: 0, x: 0, y: 0, zoom: 1, held: false, rest: 9 };
+    // yaw, pitch: the turn. m: how far the middle of the view is moved, in the world, in half heights of the
+    // picture. zoom: how far off (1 = as the story says). cam: the camera that drew last, whose limits count.
+    const o = shared = { yaw: 0, pitch: 0, m: [0, 0, 0], zoom: 1, held: false, cam: null, get x() { return along(0); }, get y() { return -along(1); } };
+    const along = (k) => (o.cam ? -(o.m[0] * o.cam.ax[k][0] + o.m[1] * o.cam.ax[k][1] + o.m[2] * o.cam.ax[k][2]) : 0);
     const pts = new Map();
-    let mode = null, last = null;
+    let mode = null, last = null, tap = null, still = null, back = null;
     const spot = (e) => { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height || 1 }; };
     const grip = () => { const p = [...pts.values()]; return p.length < 2 ? p[0] : { ...p[0], x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, d: Math.max(12, Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y)) }; };
-    const moveBy = (dx, dy, p) => { o.x = clamp(o.x + dx * 2 / p.h * o.zoom, -1.2, 1.2); o.y = clamp(o.y + dy * 2 / p.h * o.zoom, -1.2, 1.2); };
-    const zoomBy = (f, p) => {                           // the spot under the pointer stays where it is
+    const halt = () => { if (back) { const b = back; back = null; b.stop(); } };
+    const slide = (dx, dy) => {
+      if (!o.cam) return;
+      const [r, u] = o.cam.ax, n = [0, 1, 2].map((c) => o.m[c] - dx * r[c] + dy * u[c]), l = Math.hypot(...n), k = l > 1.5 ? 1.5 / l : 1;
+      for (let c = 0; c < 3; c++) o.m[c] = n[c] * k;
+    };
+    const turnBy = (dx, dy) => {
+      const c = o.cam;
+      o.yaw = c ? c.side(c.side(o.yaw) - dx) : o.yaw - dx;
+      o.pitch = c ? c.tip(c.tip(o.pitch) + dy) : o.pitch + dy;
+    };
+    const zoomBy = (f, p) => {                           // the spot under the pointer stays where it is, in either half
       const z = clamp(o.zoom * f, 0.35, 1.5), w = scope.split ? p.w / 2 : p.w;
       const mx = ((p.x % w) - w / 2) * 2 / p.h, my = (p.y - p.h / 2) * 2 / p.h;
-      o.x = clamp(o.x - mx * (o.zoom - z), -1.2, 1.2); o.y = clamp(o.y - my * (o.zoom - z), -1.2, 1.2);
+      slide(-mx * (o.zoom - z), -my * (o.zoom - z));
       o.zoom = z;
     };
+    o.reset = (soft = false) => {
+      halt();
+      const zero = () => { o.yaw = o.pitch = 0; o.m.fill(0); o.zoom = 1; scope.invalidate(); };
+      if (!soft || reducedMotion) { zero(); return; }
+      const free = !o.cam || o.cam.lim.right - o.cam.lim.left > 99;
+      const from = { yaw: free ? Math.atan2(Math.sin(o.yaw), Math.cos(o.yaw)) : o.cam.side(o.yaw), pitch: o.cam ? o.cam.tip(o.pitch) : o.pitch, m: [...o.m], zoom: o.zoom }, t0 = performance.now();
+      back = scope.loop(() => {
+        const k = Math.min(1, (performance.now() - t0) / 400), e = 1 - ease.inOut(k);
+        o.yaw = from.yaw * e; o.pitch = from.pitch * e; o.zoom = Math.exp(Math.log(from.zoom) * e);
+        for (let c = 0; c < 3; c++) o.m[c] = from.m[c] * e;
+        scope.invalidate();
+        if (k >= 1) { halt(); zero(); }
+      }, { still: false });
+    };
     scope.on(stage, 'pointerdown', (e) => {
+      halt();
       if (e.isPrimary) pts.clear();
       pts.set(e.pointerId, spot(e));
       if (pts.size > 2) return;
+      still = pts.size === 1 && e.button === 0 ? spot(e) : null;
       mode = pts.size === 2 ? 'pinch' : e.pointerType === 'mouse' && (e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey) ? 'move' : 'turn';
       last = grip(); o.held = true;
       try { stage.setPointerCapture(e.pointerId); } catch { /* an old browser: the drag still works inside the element */ }
@@ -850,8 +880,9 @@ export function createScope({ stage, controls, side = 'original', split = false,
       if (!pts.has(e.pointerId)) return;
       pts.set(e.pointerId, spot(e));
       const p = grip();
-      if (mode === 'turn') { o.yaw = clamp(o.yaw - (p.x - last.x) * 0.008, -lim.yaw, lim.yaw); o.pitch = clamp(o.pitch + (p.y - last.y) * 0.006, -lim.pitch, lim.pitch); }
-      else { moveBy(p.x - last.x, p.y - last.y, p); if (mode === 'pinch' && pts.size === 2) zoomBy(last.d / p.d, p); }
+      if (still && Math.hypot(p.x - still.x, p.y - still.y) > 8) still = null;
+      if (mode === 'turn') turnBy((p.x - last.x) * 0.008, (p.y - last.y) * 0.006);
+      else { slide((p.x - last.x) * 2 / p.h * o.zoom, (p.y - last.y) * 2 / p.h * o.zoom); if (mode === 'pinch' && pts.size === 2) zoomBy(last.d / p.d, p); }
       last = p;
       scope.invalidate();
     });
@@ -859,59 +890,69 @@ export function createScope({ stage, controls, side = 'original', split = false,
       if (!pts.delete(e.pointerId)) return;
       last = grip();
       if (pts.size === 1) mode = 'turn';
-      else if (!pts.size) { o.held = false; o.rest = 0; }
+      else if (!pts.size) {
+        o.held = false;
+        const p = e.type === 'pointerup' && still ? { ...still, at: e.timeStamp } : null;
+        if (p && tap && p.at - tap.at < 400 && Math.hypot(p.x - tap.x, p.y - tap.y) < 30) { tap = null; o.reset(true); }
+        else tap = p;
+      }
       scope.invalidate();
     };
     scope.on(stage, 'pointerup', up);
     scope.on(stage, 'pointercancel', up);
     scope.on(stage, 'wheel', (e) => {
       e.preventDefault();
+      halt();
       const px = e.deltaY * (e.deltaMode === 1 ? 33 : 1);
       zoomBy(Math.exp(clamp(px * (e.ctrlKey && Math.abs(px) < 50 ? 0.01 : 0.0018), -0.6, 0.6)), spot(e));
-      o.rest = 0;
       scope.invalidate();
     }, { passive: false });
     scope.on(stage, 'contextmenu', (e) => e.preventDefault());
     scope.on(stage, 'mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
-    scope.loop((t, dt) => {
-      if (o.held || (!o.yaw && !o.pitch && !o.x && !o.y && o.zoom === 1)) return;
-      o.rest += dt;
-      if (o.rest > 2) {
-        const k = Math.exp(-dt * 2.5); o.yaw *= k; o.pitch *= k; o.x *= k; o.y *= k; o.zoom = 1 + (o.zoom - 1) * k;
-        if (Math.abs(o.yaw) + Math.abs(o.pitch) + Math.abs(o.x) + Math.abs(o.y) + Math.abs(o.zoom - 1) < 2e-3) { o.yaw = o.pitch = o.x = o.y = 0; o.zoom = 1; }
-      }
-    });
     window.__cam3 = o;                                   // for headless tests
+    undo.push(() => { if (window.__cam3 === o) window.__cam3 = null; });
     return o;
   };
   // A camera that does not listen itself (turn: false) stands still, unless its screen copies another camera's
   // turn into it: then it moves and zooms along with that one too.
+  const ZERO = [0, 0, 0];
   const linked = () => {
-    const own = { yaw: 0, pitch: 0, x: 0, y: 0, zoom: 1 };
+    const own = { yaw: 0, pitch: 0 };
     let on = false;
     return {
       get yaw() { return own.yaw; }, set yaw(a) { own.yaw = a; on = true; },
       get pitch() { return own.pitch; }, set pitch(a) { own.pitch = a; on = true; },
-      get x() { return on && shared ? shared.x : 0; }, get y() { return on && shared ? shared.y : 0; }, get zoom() { return on && shared ? shared.zoom : 1; },
+      get on() { return on; }, get m() { return on && shared ? shared.m : ZERO; }, get zoom() { return on && shared ? shared.zoom : 1; },
     };
   };
-  scope.cam3 = (camera, keys, { turn = true, yaw = 1.1, pitch = 0.5 } = {}) => {
+  scope.cam3 = (camera, keys, { turn = true, yaw = Infinity, pitch = Infinity, low = -STEEP, high = STEEP } = {}) => {
     const f = keyed(keys.map((k) => ({ at: k.at, v: [...k.pos, ...k.look, Math.log(k.fov ?? camera.fov)] }))), v = [];
-    // x, y: how far the view is moved, in half heights of the picture; zoom: how far off (1 = as the story says).
-    const o = turn ? hands(yaw, pitch) : linked();
-    const swing = (a, lim) => clamp(a, -lim, lim);
+    const o = turn ? hands() : linked();
+    let base = 0;
+    const [left, right] = Array.isArray(yaw) ? yaw : [-yaw, yaw];
+    const me = {
+      lim: { left, right, pitch, low, high }, ax: [[1, 0, 0], [0, 1, 0]],
+      // the part of a turn up or down this camera takes: never past its limits, never less than the story itself asks
+      side: (a) => clamp(a, left, right),
+      tip: (a) => clamp(clamp(a, -pitch, pitch), Math.min(0, low - base), Math.max(0, high - base)),
+    };
     return {
       turn: o,
       apply(t, aspect = camera.aspect) {
         f(t, v);
         const dx = v[0] - v[3], dy = v[1] - v[4], dz = v[2] - v[5], r = Math.hypot(dx, dy, dz) || 1e-6;
-        const th = Math.atan2(dx, dz) + swing(o.yaw, yaw), ph = clamp(Math.asin(clamp(dy / r, -1, 1)) + swing(o.pitch, pitch), -1.5, 1.5), d = r * o.zoom;
-        camera.position.set(v[3] + d * Math.sin(th) * Math.cos(ph), v[4] + d * Math.sin(ph), v[5] + d * Math.cos(th) * Math.cos(ph));
-        const tan = Math.tan(Math.exp(v[6]) * Math.PI / 360) * Math.max(1, 1 / aspect);
+        base = Math.asin(clamp(dy / r, -1, 1));
+        const th = Math.atan2(dx, dz) + me.side(o.yaw), ph = clamp(base + me.tip(o.pitch), -1.55, 1.55), d = r * o.zoom;
+        const tan = Math.tan(Math.exp(v[6]) * Math.PI / 360) * Math.max(1, 1 / aspect), k = r * tan;
+        const x = v[3] + o.m[0] * k, y = v[4] + o.m[1] * k, z = v[5] + o.m[2] * k;
+        const st = Math.sin(th), ct = Math.cos(th), sp = Math.sin(ph), cp = Math.cos(ph);
+        me.ax[0][0] = ct; me.ax[0][1] = 0; me.ax[0][2] = -st;
+        me.ax[1][0] = -st * sp; me.ax[1][1] = cp; me.ax[1][2] = -ct * sp;
+        if (turn || o.on) shared && (shared.cam = me);
+        camera.position.set(x + d * st * cp, y + d * sp, z + d * ct * cp);
         camera.fov = Math.atan(tan) * 360 / Math.PI;
         camera.aspect = aspect;
-        camera.lookAt(v[3], v[4], v[5]);
-        if (o.x || o.y) camera.translateX(-o.x * r * tan).translateY(o.y * r * tan);
+        camera.lookAt(x, y, z);
         camera.updateProjectionMatrix(); camera.updateMatrixWorld();
       },
     };
@@ -949,7 +990,7 @@ export function createScope({ stage, controls, side = 'original', split = false,
       seek(i) { i = clamp(i | 0, 0, beats.length - 1); st.go(starts[i] + (reducedMotion && !on ? 0.6 * beats[i].s : 0)); },
       go(t) { c = clamp(t, 0, total); wait = 0; looped = false; paint(); scope.invalidate(); },
       pause() { on = false; paint(); scope.invalidate(); },
-      play() { on = true; wait = 0; if (c >= total) { c = 0; st.seed++; } paint(); scope.invalidate(); kick(); },
+      play() { on = true; wait = 0; if (c >= total) { c = 0; st.seed++; if (shared) shared.reset(); } paint(); scope.invalidate(); kick(); },   // Replay also brings the view back
       hold(sec) { wait = Math.max(wait, sec); },
     };
     let shown = null;

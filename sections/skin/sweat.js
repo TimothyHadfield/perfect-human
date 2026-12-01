@@ -275,7 +275,7 @@ vec2 sWetF(vec2 p) { vec2 g = p / 0.15; vec2 n = floor(g); float m = 0.0, po = 9
     { at: OUT, ...CHEST },
     { at: 11.6, pos: [2.2, 1.2, 1.65], look: [0, 0.89, 0.03], fov: 39 },
     { at: 15, pos: [2.05, 1.08, 1.6], look: [0, 0.89, 0.05], fov: 41 },
-  ], { yaw: 0.6, pitch: 0.3 });
+  ], { low: 0.02 });
   const camIn = ctx.cam3(camera, [
     { at: IN, ...SKIN0 },
     { at: 3.6, pos: [1.15, 1.75, 2.35], look: [0, 0.86, 0.1], fov: 33 },
@@ -283,7 +283,7 @@ vec2 sWetF(vec2 p) { vec2 g = p / 0.15; vec2 n = floor(g); float m = 0.0, po = 9
     { at: 7.8, pos: [1.1, 2.15, 1.95], look: [0.02, 1.0, 0.12], fov: 31 },
     { at: 9.5, pos: [0.8, 2.1, 2.0], look: [0.02, 0.98, 0.12], fov: 31 },
     { at: OUT, ...SKIN0 },
-  ], { turn: false });
+  ], { turn: false, low: -0.3 });
   const near = (c, s) => smooth(c - 0.5, c - 0.04, s) * (1 - smooth(c + 0.04, c + 0.6, s));
   if (!await R.ready(ctx, s3)) return null;
   const pace = R.pace(s3.renderer, st);

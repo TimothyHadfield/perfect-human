@@ -133,7 +133,7 @@ export async function radiation(ctx) {
     { at: 12.5, pos: [0.25, 1.85, 2.2], look: [0.1, 0.05, 0], fov: 35 },
     { at: 15.0, pos: [-0.3, 2.9, 4.4], look: [0.15, 0, -0.2], fov: 36 },
     { at: 16.2, pos: [-0.4, 2.95, 4.5], look: [0.15, 0, -0.2], fov: 36 },
-  ], { yaw: 0.7, pitch: 0.3 });
+  ], { low: 0.4 });
   const camIn = ctx.cam3(camera, [
     { at: IN, pos: H(-3, 2, 44), look: H(-0.4, -0.4, 0), fov: 30 },
     { at: 5.8, pos: H(0.6, 1.2, 13), look: H(-0.4, -0.4, 0), fov: 30 },

@@ -480,7 +480,7 @@ async function radiator(ctx) {
   // The camera: the runner, then in close where the heat leaves (or cannot), then back out.
   const FAR = { pos: [0.69, 1.54, 1.52], look: [0, 1.46, 0] };
   const NEAR = [{ pos: [0.43, 1.62, 0.96], look: [0.01, 1.59, 0.02] }, { pos: [0.925, 1.65, 0.86], look: [0.09, 1.6, 0] }];
-  const cams = NEAR.map((near) => ctx.cam3(camera, [{ at: 0, ...FAR }, { at: 3, ...FAR }, { at: 5.8, ...near }, { at: 8.6, ...near }, { at: 10.8, ...FAR }, { at: END, ...FAR }]));
+  const cams = NEAR.map((near) => ctx.cam3(camera, [{ at: 0, ...FAR }, { at: 3, ...FAR }, { at: 5.8, ...near }, { at: 8.6, ...near }, { at: 10.8, ...FAR }, { at: END, ...FAR }], { low: -0.35 }));
   const over = ctx.canvas();
 
   function draw(i, aspect) {

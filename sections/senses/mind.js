@@ -59,7 +59,7 @@ export async function cortex(ctx) {
     { at: 7.6, pos: [C.x + 0.33, C.y + 0.24, C.z - 0.18], look: [C.x, C.y + 0.005, C.z], fov: 30 },
     { at: 9.6, pos: [C.x + 0.5, C.y + 0.08, C.z + 0.25], look: [C.x, C.y - 0.025, C.z], fov: 30 },
     { at: 11.2, pos: [C.x + 0.52, C.y + 0.07, C.z + 0.33], look: [C.x, C.y - 0.03, C.z], fov: 30 },
-  ], { yaw: 1.4, pitch: 0.5 });
+  ]);
 
   ctx.loop(() => {
     const t = st.t;

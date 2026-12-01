@@ -70,7 +70,7 @@ export async function cancer(ctx) {
     { at: 11.4, pos: [1.8, 3.3, 4.0], look: [1.0, 0.3, -0.5], fov: 36 },
     { at: 13.6, pos: [0.4, 5.5, 7.9], look: [0.1, 0.4, -0.5], fov: 37 },
     { at: 15.6, pos: [-0.2, 6.0, 8.8], look: [-0.05, 0.45, -0.5], fov: 37 },
-  ], { yaw: 0.7, pitch: 0.3 });
+  ], { low: 0.4 });
 
   const o = {}, list = [], lights = [];
   const build = (i, s) => {

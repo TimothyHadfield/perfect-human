@@ -43,13 +43,13 @@ export async function guards(ctx) {
     { at: 12.6, pos: [RX + 0.3, 2.8, 3.8], look: [RX, -0.05, -0.3], fov: 36 },
     { at: 14.8, pos: [0, 9.2, 11.2], look: [0, 0, -0.7], fov: 40 },
     { at: 16.8, pos: [0, 9.4, 11.5], look: [0, 0, -0.7], fov: 40 },
-  ], { yaw: 0.6, pitch: 0.25 });
+  ], { low: 0.4 });
   // a narrow stage sees the two patches one behind the other, so they fill its height
   const camTall = ctx.cam3(camera, [
     { at: 12.6, pos: [RX + 0.3, 2.8, 3.8], look: [RX, -0.05, -0.3], fov: 36 },
     { at: 14.8, pos: [6.6, 7.4, 6.4], look: [0.2, 0, -0.5], fov: 40 },
     { at: 16.8, pos: [6.7, 7.6, 6.5], look: [0.2, 0, -0.5], fov: 40 },
-  ], { turn: false });
+  ], { turn: false, low: 0.4 });
 
   const o = {}, list = [], lights = [];
   const build = (s) => {

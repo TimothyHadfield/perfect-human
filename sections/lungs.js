@@ -157,8 +157,8 @@ void pose(inout vec3 p, inout vec3 n) {
     { at: 2.4, pos: [0.12, y + 0.05, 0.98], look: [0, y + 0.015, 0.02] },
     { at: 6, pos: [0.02, y + 0.02, 0.86], look: [0, y, 0.02] },
     { at: 7.8, pos: [-sz.x * 0.25, y - 0.03, 0.2], look: [-sz.x * 0.26, y - 0.04, 0] },
-  ], { yaw: 0.9 });
-  const runCam = ctx.cam3(camera, [{ at: 10, pos: [2.0, 1.2, 1.7], look: [0, 1.12, 0.1] }, { at: 12.6, pos: [3.2, 1.15, 2.4], look: [0, 0.92, 0.1] }, { at: 15.8, pos: [3.5, 1.1, 1.7], look: [0, 0.9, 0.1] }], { yaw: 0.6 });
+  ]);
+  const runCam = ctx.cam3(camera, [{ at: 10, pos: [2.0, 1.2, 1.7], look: [0, 1.12, 0.1] }, { at: 12.6, pos: [3.2, 1.15, 2.4], look: [0, 0.92, 0.1] }, { at: 15.8, pos: [3.5, 1.1, 1.7], look: [0, 0.9, 0.1] }], { low: 0, high: 0.35 });
   const lobes = Object.keys(body.mesh).filter((k) => k.startsWith('lungs.lobes')).map((k) => body.mesh[k]);
   const airways = Object.keys(body.mesh).filter((k) => k.startsWith('lungs.airways')).map((k) => body.mesh[k]);
   const heart = Object.keys(body.mesh).filter((k) => k.includes('heart')).map((k) => body.mesh[k]);

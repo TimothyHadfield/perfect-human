@@ -55,7 +55,7 @@ export async function flicker(ctx) {
   // the ball thrown across in front
   const ballT = canvasTex(THREE, 256, 128, (g, w, h) => { g.fillStyle = '#c9e23c'; g.fillRect(0, 0, w, h); const r = kit.rng(7); for (let i = 0; i < 3000; i++) { g.fillStyle = 'rgba(' + (r() < 0.5 ? '120,150,20' : '250,255,170') + ',.14)'; g.fillRect(r() * w, r() * h, 2, 2); } g.strokeStyle = '#f7f7ea'; g.lineWidth = 8; g.beginPath(); for (let x = 0; x <= w; x += 4) g.lineTo(x, h / 2 + Math.sin((x / w) * TAU * 2) * h * 0.26); g.stroke(); });
   const N = 22, balls = Array.from({ length: N }, () => add(new THREE.SphereGeometry(0.3, 32, 22), new THREE.MeshStandardMaterial({ map: ballT, roughness: 0.95, transparent: true })));
-  const cam = ctx.cam3(camera, [{ at: 0, pos: [1.5, 0.9, 10.2], look: [0.2, 0.0, 0] }, { at: 4.2, pos: [0.7, 0.4, 7.4], look: [-0.1, 0.12, 0] }, { at: 9, pos: [-0.3, 0.5, 6.6], look: [-0.15, 0.15, 0] }, { at: 13.4, pos: [-0.9, 0.5, 8.6], look: [0, 0.1, 0] }]);
+  const cam = ctx.cam3(camera, [{ at: 0, pos: [1.5, 0.9, 10.2], look: [0.2, 0.0, 0] }, { at: 4.2, pos: [0.7, 0.4, 7.4], look: [-0.1, 0.12, 0] }, { at: 9, pos: [-0.3, 0.5, 6.6], look: [-0.15, 0.15, 0] }, { at: 13.4, pos: [-0.9, 0.5, 8.6], look: [0, 0.1, 0] }], { yaw: 0.9, low: 0.02, high: 1.2 });
   ctx.loop(() => {
     const t = st.t;
     if (held && held.t !== t) held = null;
@@ -146,7 +146,7 @@ export async function options(ctx) {
   const cones = [AIR, AIR, SEA, SEA, SEA].map((c) => { const m = lightCone(THREE, c); gl.group.add(m.mesh); return m; });
   const flap = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.5, 6, 16), new THREE.MeshPhysicalMaterial({ color: 0x3e678c, roughness: 0.5 })); flap.rotation.z = Math.PI / 2; flap.position.set(0, 0, 0.8); gl.group.add(flap);
 
-  const cam = ctx.cam3(camera, [{ at: 0, pos: [0.45, 1.86, 1.35], look: [0, 1.5, 0] }, { at: 3, pos: [0.75, 2.4, 1.55], look: [0, 1.48, -0.1] }, { at: 6.4, pos: [0.7, 2.15, 1.75], look: [-0.05, 1.56, -0.3] }, { at: 8.6, pos: [1.35, 1.9, 1.25], look: [0.02, 1.52, 0.2] }, { at: 11.8, pos: [1.2, 1.8, 1.2], look: [0, 1.53, 0.15] }]);
+  const cam = ctx.cam3(camera, [{ at: 0, pos: [0.45, 1.86, 1.35], look: [0, 1.5, 0] }, { at: 3, pos: [0.75, 2.4, 1.55], look: [0, 1.48, -0.1] }, { at: 6.4, pos: [0.7, 2.15, 1.75], look: [-0.05, 1.56, -0.3] }, { at: 8.6, pos: [1.35, 1.9, 1.25], look: [0.02, 1.52, 0.2] }, { at: 11.8, pos: [1.2, 1.8, 1.2], look: [0, 1.53, 0.15] }], { low: 0.02 });
   const camE = ctx.cam3(camera, [{ at: 0, pos: [10, 1.2, 4.6], look: [0, 0, 0.6] }, { at: 4, pos: [6.4, 0.5, 1.4], look: [0, 0, 0.1] }, { at: 8, pos: [5.2, 0.3, 0.6], look: [0, 0, 0] }, { at: 11.8, pos: [6, 0.4, 1.2], look: [0, 0, 0.2] }]);
   const tmp = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), accent = new THREE.Color(ctx.accent);
   const join = (m, a, b, op) => { tmp.copy(b).sub(a); const l = tmp.length(); m.position.copy(a).addScaledVector(tmp, 0.5); m.quaternion.setFromUnitVectors(up, tmp.normalize()); m.scale.set(1, l, 1); m.material.opacity = op; m.visible = op > 0.01; };
@@ -265,7 +265,7 @@ export async function mantis(ctx) {
   // what each one ends up seeing: the human's two marbles stay two, the shrimp's run together into one
   const halo = canvasTex(THREE, 128, 128, (g) => { const a = g.createRadialGradient(64, 64, 0, 64, 64, 64); a.addColorStop(0, 'rgba(255,255,255,.55)'); a.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = a; g.fillRect(0, 0, 128, 128); });
   const seen = [0, 1].map((e) => [0, 1].map(() => { const m = marble(0.17); m.castShadow = true; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); s.scale.setScalar(5); m.scale.setScalar(0.001); world.add(m); s.renderOrder = 8; world.add(s); return { m, s }; }));
-  const cam = ctx.cam3(camera, [{ at: 0, pos: [-1.5, 1.7, 5.6], look: [-1.15, -0.12, 0.1] }, { at: 1.6, pos: [-1.4, 1.75, 5.2], look: [-1.05, -0.12, 0.1] }, { at: 3.6, pos: [-0.1, 3.5, 7.0], look: [-0.06, -0.22, 0.2] }, { at: 7.6, pos: [0.1, 3.4, 6.7], look: [0, -0.16, 0.2] }, { at: 9.4, pos: [0.6, 3.2, 6.4], look: [0.14, -0.04, 0.15] }, { at: 12, pos: [0.6, 3.15, 6.3], look: [0.16, -0.04, 0.15] }]);
+  const cam = ctx.cam3(camera, [{ at: 0, pos: [-1.5, 1.7, 5.6], look: [-1.15, -0.12, 0.1] }, { at: 1.6, pos: [-1.4, 1.75, 5.2], look: [-1.05, -0.12, 0.1] }, { at: 3.6, pos: [-0.1, 3.5, 7.0], look: [-0.06, -0.22, 0.2] }, { at: 7.6, pos: [0.1, 3.4, 6.7], look: [0, -0.16, 0.2] }, { at: 9.4, pos: [0.6, 3.2, 6.4], look: [0.14, -0.04, 0.15] }, { at: 12, pos: [0.6, 3.15, 6.3], look: [0.16, -0.04, 0.15] }], { low: 0.1 });
   const camQ = ctx.cam3(camera, [{ at: 0, pos: [0.3, 2.4, 8.2], look: [0, -0.5, 3.6] }], { turn: false });
   const spots = [], pin = [0, 1].map(() => ({}));
   ctx.loop(() => s3.sides((i, a) => {

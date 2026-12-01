@@ -465,8 +465,8 @@ async function nerve(ctx) {
   const AT_BOX = { pos: [0.33, 1.52, 0.45], look: [0.02, 1.49, -0.002] }, AT_HOOK = { pos: [0.36, 1.425, 0.23], look: [0.02, 1.375, -0.012] };
   const BACK = { pos: [0.294, 1.495, 0.412], look: [0.012, 1.47, 0] }, SPEAKS = { pos: [0.245, 1.51, 0.383], look: [0.01, 1.49, 0] };
   const cams = [
-    ctx.cam3(camera, [{ at: 0, ...WHOLE }, { at: 1.2, ...WHOLE }, { at: 3.2, ...AT_BOX }, { at: 6, ...AT_HOOK }, { at: 7, ...AT_HOOK }, { at: 8.6, ...BACK }, { at: 9.8, ...BACK }, { at: 11.2, ...WHOLE }, { at: st.total, ...WHOLE }]),
-    ctx.cam3(camera, [{ at: 0, ...WHOLE }, { at: 1.2, ...WHOLE }, { at: 3.2, ...SPEAKS }, { at: 6.2, ...SPEAKS }, { at: 8.2, ...WHOLE }, { at: st.total, ...WHOLE }]),
+    ctx.cam3(camera, [{ at: 0, ...WHOLE }, { at: 1.2, ...WHOLE }, { at: 3.2, ...AT_BOX }, { at: 6, ...AT_HOOK }, { at: 7, ...AT_HOOK }, { at: 8.6, ...BACK }, { at: 9.8, ...BACK }, { at: 11.2, ...WHOLE }, { at: st.total, ...WHOLE }], { low: -0.6 }),
+    ctx.cam3(camera, [{ at: 0, ...WHOLE }, { at: 1.2, ...WHOLE }, { at: 3.2, ...SPEAKS }, { at: 6.2, ...SPEAKS }, { at: 8.2, ...WHOLE }, { at: st.total, ...WHOLE }], { low: -0.6 }),
   ];
   const over = ctx.canvas();
   const NOTES = [['Voice box', [-0.02, 1.492, 0.02], -1], ['Brain stem', [-0.014, 1.585, -0.02], -1], ['Aorta', [0.01, 1.39, 0.004], 1]];

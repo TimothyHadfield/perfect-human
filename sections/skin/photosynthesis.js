@@ -142,7 +142,7 @@ varying vec3 vS; uniform float uT, uSun; ${R.NOISE} ${GREEN}`,
     { at: 11.2, pos: [0.4, 3.9, 5.6], look: [0.4, 0.5, 0], fov: 34 },
     { at: 14.6, pos: [0.1, 9.0, 13.2], look: [0.45, -0.1, 0], fov: 36 },
     { at: 16.6, pos: [-0.2, 9.0, 13.2], look: [0.45, -0.1, 0], fov: 36 },
-  ], { yaw: 0.7, pitch: 0.25 });
+  ], { low: 0.05 });
   if (!await R.ready(ctx, s3)) return null;
   const pace = R.pace(s3.renderer, st);
   ctx.loop((t) => {

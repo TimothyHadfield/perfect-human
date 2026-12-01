@@ -42,7 +42,7 @@ export async function longevity(ctx) {
     { at: 11.6, pos: [0.3, 2.1, 2.7], look: [0.1, 0, -0.1], fov: 36 },
     { at: 14.2, pos: [-0.3, 3.0, 4.5], look: [0.1, -0.1, -0.2], fov: 36 },
     { at: 16.6, pos: [-0.5, 3.1, 4.6], look: [0.1, -0.1, -0.2], fov: 36 },
-  ], { yaw: 0.7, pitch: 0.3 });
+  ], { low: 0.4 });
 
   const o = {}, list = [], lights = [];
   const build = (i, s) => {

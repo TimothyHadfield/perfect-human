@@ -252,28 +252,79 @@ async function site(browser, where, ctxOpts) {
       await page.waitForTimeout(900);
       await page.screenshot({ path: path.join(shots, `${where.replace(/ /g, '-')}-${name.replace(/ /g, '-')}.png`) });
     }
-    // a story view: right drag moves it, wheel zooms it, left drag turns it, and it swings back by itself
-    await page.goto(ORIGIN + '/index.html?story=1#/lungs');
-    await page.waitForFunction(() => { const s = window.__sections && window.__sections.state(); return s && s.open && s.ready; }, null, { timeout: 60000 });
+    check(where, 'no exceptions', errs.length === 0, errs.join(' | '));
+  } finally { await ctx.close(); }
+}
+
+// A story view: it turns all the way round and stays where it is left.
+async function story(browser, where, ctxOpts) {
+  const phone = !!ctxOpts.hasTouch, ctx = await browser.newContext(ctxOpts), page = await ctx.newPage(), errs = [];
+  page.on('pageerror', (e) => errs.push(String(e.message || e)));
+  const ready = () => page.waitForFunction(() => { const s = window.__sections && window.__sections.state(); return s && s.open && s.ready; }, null, { timeout: 60000 });
+  try {
+    await page.goto(ORIGIN + '/index.html?story=1#/lungs'); await ready();
     await page.waitForTimeout(1500);
-    await page.evaluate(() => { const b = document.querySelector('.k-play'); if (b && /pause/i.test(b.getAttribute('aria-label') || '')) b.click(); });
-    const st = await page.evaluate(() => { const b = document.querySelector('.sec-stage').getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; });
-    const x = st.x + st.w * 0.25, y = st.y + st.h * 0.5;
-    const look = () => page.evaluate(() => { const o = window.__cam3; return o ? { ...o } : null; });
-    for (const [label, act, ok] of [
-      ['left drag turns', async () => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 60, y, { steps: 6 }); await page.mouse.up(); }, (o) => o && Math.abs(o.yaw) > 0.2 && !o.x],
-      ['right drag moves', async () => { await page.mouse.move(x, y); await page.mouse.down({ button: 'right' }); await page.mouse.move(x + 40, y + 20, { steps: 6 }); await page.mouse.up({ button: 'right' }); }, (o) => o && Math.abs(o.x) > 0.05 && Math.abs(o.y) > 0.02 && !o.yaw],
-      ['the wheel zooms', async () => { await page.evaluate(([a, b]) => document.querySelector('.sec-stage').dispatchEvent(new WheelEvent('wheel', { deltaY: -120, clientX: a, clientY: b, bubbles: true, cancelable: true })), [x, y]); }, (o) => o && o.zoom < 0.9],
-    ]) {
-      await act(); await page.waitForTimeout(120);
-      const o = await look();
-      check(where, `story view: ${label}`, !!ok(o), JSON.stringify(o));
-      await page.waitForFunction(() => { const c = window.__cam3; return c && !c.yaw && !c.x && !c.y && c.zoom === 1; }, null, { timeout: 45000, polling: 200 }).catch(() => {});
-      const e = await look();
-      check(where, `story view: then it swings back by itself (${label})`, !!e && !e.yaw && !e.x && !e.y && e.zoom === 1, JSON.stringify(e));
+    await page.evaluate(() => window.__sections.story().pause());
+    const st = await page.evaluate(() => { const r = document.querySelector('.sec-stage').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+    const x = Math.round(st.x + st.w * 0.25), y = Math.round(st.y + st.h * 0.5), S = async (fn, arg) => page.evaluate(fn, arg);
+    const look = () => S(() => { const o = window.__cam3; return o ? { yaw: o.yaw, pitch: o.pitch, x: o.x, y: o.y, zoom: o.zoom, m: o.m ? [...o.m] : null } : null; });
+    const drag = async (x0, y0, dx, dy, button = 'left') => { await page.mouse.move(x0, y0); await page.mouse.down({ button }); await page.mouse.move(x0 + dx, y0 + dy, { steps: 6 }); await page.mouse.up({ button }); };
+    const zero = async () => { await S(() => { const o = window.__cam3; if (o.reset) o.reset(); else { o.yaw = o.pitch = o.x = o.y = 0; o.zoom = 1; } }); await page.waitForTimeout(80); };
+    const rest = (o) => !!o && Math.abs(o.yaw) + Math.abs(o.pitch) + Math.abs(o.x) + Math.abs(o.y) + Math.abs(o.zoom - 1) < 1e-3, J = (o) => JSON.stringify(o);
+    const wheel = (px, py) => S(([p, q]) => { const e = new WheelEvent('wheel', { deltaY: -240, clientX: p, clientY: q, bubbles: true, cancelable: true }); document.querySelector('.sec-stage').dispatchEvent(e); return e.defaultPrevented; }, [px, py]);
+    const twice = async () => { for (let k = 0; k < 2; k++) { if (phone) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y); await page.waitForTimeout(60); } await page.waitForTimeout(900); };
+    const shot = async (n) => { const half = ctxOpts.viewport.width >= 900; return page.screenshot({ clip: { x: st.x + (n && half ? st.w / 2 : 0), y: st.y, width: half ? st.w / 2 : st.w, height: st.h } }); };
+    await S(() => window.__sections.story().go(3)); await page.waitForTimeout(300);
+    const before = [await shot(0), await shot(1)];
+    await drag(x, y, 60, 0);
+    const a = await look(); await page.waitForTimeout(200);
+    check(where, 'left drag turns', a && Math.abs(a.yaw) > 0.2 && Math.abs(a.x) < 1e-6, J(a));
+    check(where, 'every half shown turns', !before[0].equals(await shot(0)) && !before[1].equals(await shot(1)));
+    await page.waitForTimeout(5500);
+    let o = await look();
+    check(where, 'left alone, the view stays where it was put', !!o && Math.abs(o.yaw - a.yaw) < 1e-9, J(a.yaw) + ' then ' + J(o && o.yaw));
+    await S(() => window.__sections.story().play()); await page.waitForTimeout(3000);
+    o = await look(); await S(() => window.__sections.story().pause());
+    check(where, 'the story playing on keeps it too', !!o && Math.abs(o.yaw - a.yaw) < 1e-9, J(o && o.yaw));
+    await zero(); for (let k = 0; k < 14; k++) await drag(x, y, 90, 0);
+    o = await look(); check(where, 'it turns all the way round', o.yaw < -2 * Math.PI, J(o.yaw));
+    await zero(); for (let k = 0; k < 8; k++) await drag(x, y, 0, 100);
+    o = await look(); check(where, 'it tips up to straight down on it, nearly', o.pitch > 1.2 && o.pitch < 1.6, J(o.pitch));
+    const top = o.pitch; await drag(x, y, 0, -20); o = await look();
+    check(where, 'and comes back at once from there', top - o.pitch > 0.1, J(top - o.pitch));
+    await zero(); for (let k = 0; k < 8; k++) await drag(x, y, 0, -100);
+    o = await look(); check(where, 'and up to it from below', o.pitch < -1.2 && o.pitch > -1.8, J(o.pitch));
+    await twice(); o = await look(); check(where, phone ? 'a double tap brings it back' : 'a double click brings it back', rest(o), J(o));
+    await drag(x, y, 40, 20, 'right'); o = await look();
+    check(where, 'right drag moves it with the hand', Math.abs(o.x - 80 / st.h) < 0.01 && Math.abs(o.y - 40 / st.h) < 0.01 && !o.yaw, J(o));
+    const m = o.m; await drag(x, y, 80, 30); o = await look();
+    check(where, 'turning keeps the spot it was moved to in the middle', !!m && m.join() === o.m.join() && Math.abs(o.yaw) > 0.3, J(o));
+    await twice(); await twice(); o = await look(); check(where, 'a moved view comes back as well', rest(o), J(o));
+    for (const [label, fx] of ctxOpts.viewport.width >= 900 ? [['left half', 0.1], ['right half', 0.6]] : [['view', 0.2]]) {
+      await zero();
+      const half = ctxOpts.viewport.width >= 900 ? st.w / 2 : st.w, px = st.x + st.w * fx, py = st.y + st.h * 0.3, took = await wheel(px, py);
+      o = await look();
+      const mx = (((px - st.x) % half) - half / 2) * 2 / st.h, my = (0.3 - 0.5) * 2;
+      check(where, 'the wheel zooms about the spot under it: ' + label, took && o.zoom < 0.75 && Math.abs(o.x + mx * (1 - o.zoom)) < 0.02 && Math.abs(o.y + my * (1 - o.zoom)) < 0.02, J({ ...o, want: [-mx * (1 - o.zoom), -my * (1 - o.zoom)] }));
     }
-    const menu = await page.evaluate(() => { const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true }); document.querySelector('.sec-stage').dispatchEvent(e); return e.defaultPrevented; });
-    check(where, 'story view: no context menu', menu);
+    await zero(); await drag(x, y, 60, 0);
+    await S(() => { const s = window.__sections.story(); s.go(s.total); }); await page.waitForTimeout(100);
+    await S(() => document.querySelector('.k-play').click()); await page.waitForTimeout(250);
+    o = await look(); check(where, 'Replay brings it back', rest(o), J(o));
+    await page.goto('about:blank'); await page.goto(ORIGIN + '/index.html?story=1#/gut'); await ready(); await page.waitForTimeout(800);
+    await S(() => window.__sections.story().pause()); await drag(x, y, 60, 0); const left = await look();
+    await S(() => document.querySelector('[data-sec="next"]').click()); await page.waitForTimeout(400); await page.waitForFunction(() => window.__sections.state().i === 1); await ready();
+    await page.waitForTimeout(300); o = await look();
+    check(where, 'the next story starts as it was made', !!left && Math.abs(left.yaw) > 0.2 && !!o && rest(o), J([left && left.yaw, o]));
+    const menu = await S(() => { const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true }); document.querySelector('.sec-stage').dispatchEvent(e); return e.defaultPrevented; });
+    check(where, 'no context menu', menu || !o);
+    // the wheel or finger over a picture must never stand between him and something to read
+    const scroll = await S(() => {
+      const st = document.querySelector('.sec-stage'), can = (e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1, all = [...document.querySelectorAll('#section *, #section')].filter((e) => e.getClientRects().length);
+      const free = all.filter(can).map((e) => { const w = new WheelEvent('wheel', { deltaY: 60, bubbles: true, cancelable: true }); e.dispatchEvent(w); return [e.className, w.defaultPrevented]; });
+      return { around: all.filter((e) => can(e) && e.contains(st)).length, page: document.documentElement.scrollHeight - innerHeight, free, off: ['.sec-top', '.sec-title', '.sec-caption'].filter((q) => { const e = document.querySelector(q); if (!e || !e.getClientRects().length) return false; const r = e.getBoundingClientRect(); return r.bottom > innerHeight + 1 || r.top < -1; }) };
+    });
+    check(where, 'nothing to scroll lies behind the picture, and lists beside it still scroll', !scroll.around && scroll.page <= 0 && !scroll.off.length && scroll.free.every((f) => !f[1]), J(scroll));
     check(where, 'no exceptions', errs.length === 0, errs.join(' | '));
   } finally { await ctx.close(); }
 }
@@ -287,6 +338,9 @@ try {
   if (want('scene laptop')) await scene(browser, 'scene laptop', { viewport: { width: 1440, height: 900 } }, 900, 800, false);
   if (want('page phone') && shots) await site(browser, 'page phone', phone);
   if (want('page laptop')) await site(browser, 'page laptop', { viewport: { width: 1440, height: 900 } });
+  if (want('story laptop')) await story(browser, 'story laptop', { viewport: { width: 1440, height: 900 } });
+  if (want('story small')) await story(browser, 'story small laptop', { viewport: { width: 1366, height: 768 } });
+  if (want('story phone')) await story(browser, 'story phone', phone);
 } finally { await browser.close(); server.close(); }
 console.log(`\n${passed}/${passed + failed} passed, ${failed} failed (${engine})`);
 process.exit(failed ? 1 : 0);
