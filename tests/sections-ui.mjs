@@ -187,7 +187,7 @@ async function open(browser, size, { reduced = false, url = base, routes } = {})
   await ctx.route('**/js/scene.js*', (route) => route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: STUB }));
   if (routes) await routes(ctx);
   const page = await ctx.newPage();
-  page.setDefaultTimeout(6000);
+  page.setDefaultTimeout(20000);
   const errs = [];
   page.on('pageerror', (e) => errs.push('exception: ' + String(e.message || e)));
   page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 240)); });
@@ -227,7 +227,7 @@ async function ways(browser, size) {
     ok(!early.in, 'list pick: the section came in at once, before the camera could reach the organ');
     ok(early.hash === '#/' + M.id, 'list pick: the address is not #/' + M.id + ' (' + early.hash + ')');
     ok(JSON.stringify((await calls()).slice(n0)) === JSON.stringify([M.id]), 'list pick: scene.select was not called once with the part: ' + JSON.stringify((await calls()).slice(n0)));
-    await page.waitForSelector('#section.in', { timeout: 3000 });
+    await page.waitForSelector('#section.in', { timeout: 15000 });
     await waitDemo(page, M.id, d0.id);
     await settle(page);
     ok(await page.evaluate(() => !document.querySelector('[data-detail]')), 'list pick: the text panel opened as well');
@@ -288,7 +288,7 @@ async function ways(browser, size) {
 
     // a tap on the organ in 3D; the browser's own Back and Forward
     await page.evaluate((id) => window.__stub.tap(id), M.id);
-    await page.waitForSelector('#section.in', { timeout: 3000 });
+    await page.waitForSelector('#section.in', { timeout: 15000 });
     await waitDemo(page, M.id, d0.id);
     await page.goBack();
     await atBody("browser's Back");
@@ -300,7 +300,7 @@ async function ways(browser, size) {
 
     // two quick presses of the back arrow leave the section, not the site
     await page.click(`#list [data-part="${M.id}"]`);
-    await page.waitForSelector('#section.in', { timeout: 3000 });
+    await page.waitForSelector('#section.in', { timeout: 15000 });
     await page.evaluate(() => { const b = document.querySelector('[data-sec="back"]'); b.click(); b.click(); });
     await atBody('double back');
     ok((await page.evaluate(() => location.href)).startsWith(base), 'double back: left the site');

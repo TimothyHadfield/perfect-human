@@ -8,7 +8,8 @@ const EYE = [0.0302, 1.5958, 0.0505];   // centre of the model's left eye
 const DISC = 0.42;                      // how far round the back the nerve leaves, toward the nose (radians)
 const SUN = 0xffd27a;
 
-export function makeGlobe(THREE, ctx) {
+// { bare: true } leaves out the nerve fibers and the receptors, for scenes that never show them (much faster to build).
+export function makeGlobe(THREE, ctx, { bare = false } = {}) {
   const { rng, TAU, lerp } = ctx.kit;
   const G = new THREE.Group(), half = [];
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -100,7 +101,7 @@ export function makeGlobe(THREE, ctx) {
 
   // nerve fibers: over the front of the retina and down the hole, or behind it
   const r = rng(11), dirs = [];
-  while (dirs.length < 230) { const a = -0.02 + 1.5 * Math.pow(r(), 0.8), b = (r() - 0.5) * 2.1; const d = dirAt(a, b); if (d.angleTo(disc) > 0.16 && d.x < -0.012) dirs.push(d); }
+  while (dirs.length < (bare ? 4 : 230)) { const a = -0.02 + 1.5 * Math.pow(r(), 0.8), b = (r() - 0.5) * 2.1; const d = dirAt(a, b); if (d.angleTo(disc) > 0.16 && d.x < -0.012) dirs.push(d); }
   const arc = (d, rad, n = 18) => { const pts = [], w = d.angleTo(disc), s = Math.sin(w); for (let i = 0; i <= n; i++) { const k = i / n; pts.push(d.clone().multiplyScalar(Math.sin((1 - k) * w) / s).add(disc.clone().multiplyScalar(Math.sin(k * w) / s)).multiplyScalar(rad)); } return pts; };
   const fibers = [0, 1].map((side) => {
     const pos = [], along = [], seed = [], idx = [];
@@ -136,7 +137,7 @@ export function makeGlobe(THREE, ctx) {
     m.quaternion.copy(q); m.position.copy(disc).multiplyScalar(0.893); pit.add(m);
   }
   // receptors around it: one instanced bed. light(dir, width) makes the ones under the picture glow.
-  const N = 2600, rec = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.0085, 0.045, 3, 7), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 }), N);
+  const N = bare ? 1 : 2600, rec = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.0085, 0.045, 3, 7), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 }), N);
   const spots = [], o = new THREE.Object3D(), ax = V(0.3, 1, 0.1).cross(disc).normalize(), ay = disc.clone().cross(ax);
   for (let i = 0; i < N; i++) { const a = i * 2.399963, w = 0.43 * Math.sqrt((i + 0.5) / N); spots.push({ u: Math.cos(a) * w, v: Math.sin(a) * w, w, d: disc.clone().multiplyScalar(Math.cos(w)).add(ax.clone().multiplyScalar(Math.sin(w) * Math.cos(a))).add(ay.clone().multiplyScalar(Math.sin(w) * Math.sin(a))) }); }
   for (let i = 0; i < N; i++) { rec.setColorAt(i, new THREE.Color(0xd08a78)); }

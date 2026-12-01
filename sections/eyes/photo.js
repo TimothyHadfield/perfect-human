@@ -230,7 +230,7 @@ export async function night(ctx) {
   const up = V(0, 1, 0), d = V(0, 0, 0), join = (m, p, q, op) => { d.copy(q).sub(p); const l = d.length(); m.visible = op > 0.01 && l > 0.01; if (!m.visible) return; m.position.copy(p).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(up, d.normalize()); m.scale.set(1, l, 1); m.material.opacity = op; };
   const spot = (m, p, c, size, op) => { m.visible = op > 0.01; m.position.copy(p); m.material.color.copy(c); m.material.opacity = op; m.scale.setScalar(size); };
   const lamps = [0, 1].map(() => { const l = new THREE.PointLight(0xffffff, 0, 3, 1.6); scene.add(l); return l; });
-  const cam = ctx.cam3(camera, [{ at: 5.6, pos: [0.9, 2.6, 5.4], look: [0, 1.5, -0.6] }, { at: 7.4, pos: [0.35, 1.35, 3.5], look: [0.08, 0.95, -0.4] }, { at: 10.2, pos: [-0.25, 1.15, 3.1], look: [0.05, 0.88, -0.4] }, { at: 11.6, pos: [-0.3, 1.1, 2.6], look: [0.05, 0.9, -0.4] }]);
+  const cam = ctx.cam3(camera, [{ at: 5.6, pos: [0.9, 2.6, 5.4], look: [0, 1.5, -0.6] }, { at: 7.4, pos: [0.35, 1.45, 3.7], look: [0.08, 0.76, -0.3] }, { at: 10.2, pos: [-0.25, 1.3, 3.35], look: [0.05, 0.7, -0.3] }, { at: 11.6, pos: [-0.3, 1.2, 2.9], look: [0.05, 0.74, -0.3] }]);
   const pt = V(0, 0, 0), lit = new Map();
   ctx.loop(() => {
     const t = st.t, k = Math.min(st.span(5.4, 6.4), 1 - st.span(10.4, 11.6)); el.style.opacity = k; el.style.visibility = k > 0.005 ? '' : 'hidden'; if (k <= 0.005) return;
@@ -311,7 +311,7 @@ export async function underwater(ctx) {
   if (!s3) return null;
   const { THREE, scene, camera } = s3;
   if (!await ctx.body(s3, {}) || ctx.dead) return null;
-  const gl = makeGlobe(THREE, ctx); scene.add(gl.group); gl.rec.visible = gl.pit.visible = false; gl.fibers.forEach((f) => { f.visible = false; });
+  const gl = makeGlobe(THREE, ctx, { bare: true }); scene.add(gl.group); gl.rec.visible = gl.pit.visible = false; gl.fibers.forEach((f) => { f.visible = false; });
   const cones = [0, 1, 2].map(() => { const c = lightCone(THREE, 0xffe6a0); gl.group.add(c.mesh); return c; });
   const cam = ctx.cam3(camera, [{ at: 4.4, pos: [9, 1.4, 7], look: [0, 0, 0.9] }, { at: 6.4, pos: [5.6, 0.6, 2.3], look: [0, 0, 0.05] }, { at: 8.6, pos: [5.4, 0.5, 1.9], look: [0, 0, 0] }, { at: 10.6, pos: [5.6, 0.6, 5.6], look: [0, 0, 1.6] }]);
   ctx.loop(() => s3.sides((i, a) => {

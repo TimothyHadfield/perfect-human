@@ -142,7 +142,7 @@ export async function options(ctx) {
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.4, 32), new THREE.MeshBasicMaterial({ map: canvasTex(THREE, 64, 64, (g) => { const a = g.createRadialGradient(32, 32, 0, 32, 32, 32); a.addColorStop(0, 'rgba(0,0,0,.6)'); a.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = a; g.fillRect(0, 0, 64, 64); }), transparent: true, depthWrite: false, fog: false })); shadow.rotation.x = -Math.PI / 2; world.add(shadow);
 
   // the opened eye, half under water
-  const gl = makeGlobe(THREE, ctx); scene.add(gl.group); gl.rec.visible = false; gl.fibers.forEach((f) => { f.visible = false; }); gl.pit.visible = false; gl.nerve.visible = true;
+  const gl = makeGlobe(THREE, ctx, { bare: true }); scene.add(gl.group); gl.rec.visible = false; gl.fibers.forEach((f) => { f.visible = false; }); gl.pit.visible = false; gl.nerve.visible = true;
   const cones = [AIR, AIR, SEA, SEA, SEA].map((c) => { const m = lightCone(THREE, c); gl.group.add(m.mesh); return m; });
   const flap = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.5, 6, 16), new THREE.MeshPhysicalMaterial({ color: 0x3e678c, roughness: 0.5 })); flap.rotation.z = Math.PI / 2; flap.position.set(0, 0, 0.8); gl.group.add(flap);
 
@@ -167,7 +167,7 @@ export async function options(ctx) {
     const u = fov.material.uniforms; F.forEach((f, j) => u.uA.value[j].set(f[0] * DEG, f[1] * DEG)); u.uC.value = accent; u.uR.value = open; u.uT.value = t; fov.rotation.z = Math.PI; fov.scale.x = -1;
     // the bird comes in from behind
     const q = clamp((t - 2.6) / 5.4), ang = lerp(-168, -167, smooth(0, 1, q)) * DEG, r = lerp(2.6, 0.5, smooth(0, 0.85, q)), vis = smooth(0, 0.08, q) * (1 - smooth(0.86, 1, q));
-    bird.position.set(Math.sin(ang) * r, 1.74 + 0.4 * (1 - q) + 0.05 * Math.sin(t * 2), Math.cos(ang) * r); bird.quaternion.copy(camera.quaternion); bird.scale.setScalar(0.62); bird.material.opacity = vis; bird.visible = vis > 0.01;
+    bird.position.set(Math.sin(ang) * r, 1.7 + 0.16 * (1 - q) + 0.04 * Math.sin(t * 2), Math.cos(ang) * r); bird.quaternion.copy(camera.quaternion); bird.scale.setScalar(0.62); bird.material.opacity = vis; bird.visible = vis > 0.01;
     const deg = ((ang / DEG + 180) % 360) - 180, hit = F.some((f) => { const m = ((deg - (f[0] + f[1]) / 2 + 540) % 360 + 360) % 360 - 180; return Math.abs(m) < (f[1] - f[0]) / 2; });
     const seen = hit ? smooth(2.1, 1.5, r) : 0; bird.material.color.setRGB(lerp(0.2, 1.5, seen), lerp(0.22, 1.4, seen), lerp(0.28, 1.2, seen));
     glow.position.copy(bird.position); glow.quaternion.copy(camera.quaternion); glow.scale.setScalar(0.95); glow.material.opacity = 0.75 * seen * vis; glow.visible = seen > 0.01;
@@ -230,7 +230,7 @@ export async function mantis(ctx) {
   const BEAD = [new THREE.Vector3(-1.95, TOP + 0.3, -0.42), new THREE.Vector3(-1.95, TOP + 0.3, 0.6)];
   // the human eye, opened toward us, looking left at the marbles
   const EY = TOP + 0.62, human = new THREE.Group(); human.position.set(-0.45, EY + LY[0], Z[0]); world.add(human);
-  const gl = makeGlobe(THREE, ctx); gl.rec.visible = gl.pit.visible = gl.nerve.visible = false; gl.fibers.forEach((f) => { f.visible = false; }); gl.setLens(0.35, 0.3); gl.group.scale.setScalar(0.56); gl.group.traverse((m) => { if (m.isMesh) m.castShadow = true; }); gl.cornea.castShadow = false; human.add(gl.group);
+  const gl = makeGlobe(THREE, ctx, { bare: true }); gl.rec.visible = gl.pit.visible = gl.nerve.visible = false; gl.fibers.forEach((f) => { f.visible = false; }); gl.setLens(0.35, 0.3); gl.group.scale.setScalar(0.56); gl.group.traverse((m) => { if (m.isMesh) m.castShadow = true; }); gl.cornea.castShadow = false; human.add(gl.group);
   add(world, new THREE.CylinderGeometry(0.16, 0.26, 0.12, 32), brass, -0.45, TOP + LY[0] + 0.02, Z[0]);
   // the mantis shrimp's eye: a stalk, two domes of tiny facets, and the band of special rows across the middle
   const facet = canvasTex(THREE, 1024, 512, (g, w, h) => {
@@ -270,7 +270,7 @@ export async function mantis(ctx) {
   const spots = [], pin = [0, 1].map(() => ({}));
   ctx.loop(() => s3.sides((i, a) => {
     const t = st.t; if (quiz && quiz.t !== t) quiz = null;
-    world.visible = !quiz; (quiz ? camQ : cam).apply(quiz ? 0 : t, a);
+    world.visible = !quiz; (quiz ? camQ : cam).apply(quiz ? 0 : t, a); { const k = Math.max(1, 1.3 / Math.max(1, a)); if (k > 1.02 && !quiz) { camera.getWorldDirection(v3).multiplyScalar(6.5).add(camera.position); camera.position.y += (k - 1) * 6; camera.lookAt(v3); camera.updateMatrixWorld(); } camera.fov = 2 * Math.atan(Math.tan(camera.fov * Math.PI / 360) * k) * 180 / Math.PI; camera.updateProjectionMatrix(); }      // a narrow stage steps back, so the marbles and the verdicts both stay in view
     beads.forEach((m, j) => {
       const nm = quiz ? quiz.nm + (j === quiz.odd ? 7 : 0) : j ? B : A, c = rgb(nm), roll = st.span(0, 2.2);
       m.material.color.copy(c); m.material.emissive.copy(c); m.visible = quiz ? true : j < 2; m.scale.setScalar(quiz ? 1.3 : 0.86);
