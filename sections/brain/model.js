@@ -136,8 +136,9 @@ void main() {
   float live = 0.0;
   for (int i = 0; i < 8; i++) live += uGlow[i].a;
   if (live > 0.004 || uSpark > 0.004) {
-    vec3 cp = vP * 640.0, ci = floor(cp);                                        // single cells: round, each on its own clock
-    float tw = step(0.62, hash(ci + floor(uTime * 5.0 + hash(ci) * 5.0))) * smoothstep(0.5, 0.12, length(fract(cp) - 0.5));
+    vec3 cp = vP * 540.0, ci = floor(cp);                                        // single cells: round, each on its own clock,
+    vec3 seat = 0.3 + 0.4 * vec3(hash(ci + 1.7), hash(ci + 4.3), hash(ci + 9.1));   // and none in line with its neighbours
+    float tw = step(0.62, hash(ci + floor(uTime * 5.0 + hash(ci) * 5.0))) * smoothstep(0.3, 0.07, length(fract(cp) - seat));
     if (live > 0.004) {
       float pn = noise(vP * 240.0 + vec3(0.0, uTime * 0.5, 0.0));
       vec3 act = vec3(0.0);
