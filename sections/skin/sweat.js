@@ -106,7 +106,8 @@ vec3 sHeat(vec3 c, float h) { float l = dot(c, vec3(0.3, 0.5, 0.2)); return mix(
       outgoingLight += uHeat * vec3(0.75, 0.12, 0.02) * (0.1 + 0.6 * rimk) * (1.0 - sh) * (1.0 - shoe);
       outgoingLight += vec3(0.6, 0.34, 0.16) * rimk * 0.35; outgoingLight *= 1.0 - uDim * 0.97;`,
   });
-  const man = R.human(THREE, body.data, skinMat, { move: R.modest });
+  const man = await R.human(THREE, body.data, skinMat, { move: R.modest });
+  if (ctx.dead) return null;
   run.add(man.mesh);
 
   /* ---- the block of skin ---- */

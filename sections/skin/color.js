@@ -131,7 +131,8 @@ float sSac(vec2 p, float c, float amt, float seed, out float rays, out float glo
   mat.toneMapped = false;
   const add = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh) => { add(sh); sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;'); };
-  const arm = R.human(THREE, body.data, mat, { keep: R.armKeep(1), split: 1 });
+  const arm = await R.human(THREE, body.data, mat, { keep: R.armKeep(1), split: 1 });
+  if (ctx.dead) return null;
   const holder = new THREE.Group(), lay = new THREE.Group();
   lay.rotation.x = Math.PI / 2; lay.position.set(-0.243, 0.075, -0.955);   // back of the hand up, fingers away from the camera
   lay.add(arm.mesh); holder.add(lay); scene.add(holder);
@@ -192,6 +193,7 @@ float sSac(vec2 p, float c, float amt, float seed, out float rays, out float glo
     arm.mesh.updateMatrixWorld(true);
     scene.updateMatrixWorld();
   };
+  if (!await R.upload(ctx, s3, tex)) return null;
   if (!await R.ready(ctx, s3)) return null;
   const pace = R.pace(s3.renderer, st);
   ctx.loop((t) => {

@@ -272,6 +272,26 @@ function glbSubset(buf, want) {
 const bodyKeys = (want) => [...bodyCache.keys()].filter((k) => want.some((w) => k === w || k.startsWith(w + '.')));
 // Let the browser paint and handle taps before the next heavy step (a timer covers a hidden tab).
 export const breathe = () => new Promise((r) => { let t = 0; const go = () => { clearTimeout(t); setTimeout(r, 0); }; t = setTimeout(r, 120); requestAnimationFrame(go); });
+// The soft room light behind every real-body screen is drawn once with four small shaders. Asking the driver for them all
+// in one go made the page wait (measured in Skin: 0.55 s in headless WebKit), so they are built in the background first,
+// with the same settings PMREMGenerator.fromScene will use. Anything missed is simply built there, as before.
+async function warmEnvironment(THREE, renderer, pm, room, gone) {
+  let rt = null, box = null, plane = null, back = null;
+  try {
+    pm._setSize(256);
+    rt = pm._allocateTargets();
+    box = new THREE.BoxGeometry(); plane = new THREE.PlaneGeometry(1, 1);
+    back = new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false });
+    const cam = new THREE.PerspectiveCamera(90, 1, 0.1, 100), was = renderer.getRenderTarget(), tone = renderer.toneMapping;
+    renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(rt);
+    const mats = [...renderer.compile(room, cam), ...renderer.compile(new THREE.Mesh(box, back), cam), ...renderer.compile(new THREE.Mesh(plane, pm._blurMaterial), cam)];
+    renderer.setRenderTarget(was); renderer.toneMapping = tone;
+    const done = (m) => { const p = renderer.properties.get(m).currentProgram; return !p || p.isReady(); };
+    for (const t0 = performance.now(); !gone() && performance.now() - t0 < 4000 && !mats.every(done);) await new Promise((r) => setTimeout(r, 16));
+    await breathe();
+  } catch { /* fromScene builds what it needs */ }
+  return () => { for (const o of [rt, box, plane, back]) if (o) o.dispose(); };   // after fromScene: a material let go takes its shader along
+}
 async function loadBodyParts(THREE, want) {
   if (want.every((w) => bodyKeys([w]).length)) return true;
   const here = new URL(import.meta.url), v = here.searchParams.get('v') || '';
@@ -744,10 +764,13 @@ export function createScope({ stage, controls, side = 'original', split = false,
     if (lights) {
       if (!await alive()) return null;
       renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;
-      const pm = new THREE.PMREMGenerator(renderer), room = new Room(), rt = pm.fromScene(room, 0.04);
+      const pm = new THREE.PMREMGenerator(renderer), room = new Room();
+      const warmed = await warmEnvironment(THREE, renderer, pm, room, () => dead);
+      if (dead) { warmed(); pm.dispose(); pending--; return null; }
+      const rt = pm.fromScene(room, 0.04);
       scene.environment = rt.texture; scene.environmentIntensity = 0.5;
       room.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
-      pm.dispose();
+      pm.dispose(); warmed();
       undo.push(() => rt.dispose());
       scene.add(camera);
       for (const [c, p, x, y, z] of [[0xfff4e6, 1.85, -0.75, 0.95, 1.1], [0xcfe0ff, 0.45, 1, 0.1, 0.8], [0xdfe8ff, 1.4, 0.25, 0.7, -1.6]]) {

@@ -42,7 +42,10 @@ function weigh(x, y, z) {
 }
 
 // data = the arrays ctx.body gives; keep(x, y, z) cuts a piece out. split: cut every triangle in four (smoother close up).
-export function human(THREE, data, material, { keep = null, split = 0, move = null } = {}) {
+// The work comes in slices with a pause between them, so the page can paint and answer a tap meanwhile.
+const slices = () => { let t = performance.now(); return async () => { if (performance.now() - t > 24) { await new Promise((r) => setTimeout(r, 0)); t = performance.now(); } }; };
+export async function human(THREE, data, material, { keep = null, split = 0, move = null } = {}) {
+  const rest = slices();
   const d = data['skin.skin'];
   const map = new Int32Array(d.pos.length / 3).fill(-1), P = [], A = [];
   let I = [];
@@ -59,7 +62,9 @@ export function human(THREE, data, material, { keep = null, split = 0, move = nu
       I.push(map[k]);
     }
   }
+  await rest();
   for (let n = 0; n < split; n++) ({ I } = subdivide(P, A, I));
+  await rest();
   const g = new THREE.BufferGeometry(), nv = P.length / 3;
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
@@ -67,6 +72,7 @@ export function human(THREE, data, material, { keep = null, split = 0, move = nu
   for (let i = 0; i < nv; i++) g.attributes.color.setXYZ(i, A[i], A[i], A[i]);
   const si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4);
   for (let i = 0; i < nv; i++) {
+    if ((i & 127) === 0) await rest();
     const list = Object.entries(weigh(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])).sort((a, b) => b[1] - a[1]).slice(0, 4);
     const sum = list.reduce((s, e) => s + e[1], 0) || 1;
     list.forEach(([n, v], k) => { si[i * 4 + k] = ORDER.indexOf(n); sw[i * 4 + k] = v / sum; });
@@ -75,7 +81,9 @@ export function human(THREE, data, material, { keep = null, split = 0, move = nu
   g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
   g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
   g.setIndex(I);
+  await rest();
   g.computeVertexNormals();
+  await rest();
   const bones = {}, list = ORDER.map((n) => { const b = new THREE.Bone(); bones[n] = b; return b; });
   for (const n of ORDER) {
     const p = at(n), q = PARENT[n] ? at(PARENT[n]) : [0, 0, 0];
@@ -262,6 +270,11 @@ export function pace(renderer, st, { slow = 42, least = 0.4 } = {}) {
     }
     last = now; t0 = t;
   };
+}
+// Photos go to the graphics card one by one, not all inside the first frame.
+export async function upload(ctx, { renderer }, texs) {
+  for (const t of texs) { await new Promise((r) => setTimeout(r, 0)); if (ctx.dead) return false; if (t.image) renderer.initTexture(t); }
+  return true;
 }
 // Waits until every shader is ready and the section has come in, without holding the page up. Stops if the visitor has moved on.
 export async function ready(ctx, { renderer, scene, camera }) {

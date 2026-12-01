@@ -75,7 +75,8 @@ varying vec3 vRest; uniform float uPeel, uFill, uT, uGlow, uAlert; ${R.NOISE} ${
       gl += vec3(0.5, 0.09, 0.02) * uAlert * (1.0 - in1) * (0.25 + fr);
       outgoingLight = mix(mix(outgoingLight, gl, bare), outgoingLight + gl * 0.35 * in1, sh) + vec3(0.5, 1.0, 0.3) * rim2 * 0.7;`,
   });
-  const man = R.human(THREE, body.data, mat, { move: R.modest });
+  const man = await R.human(THREE, body.data, mat, { move: R.modest });
+  if (ctx.dead) return null;
   const stand = new THREE.Group(); stand.position.x = BX; stand.rotation.y = 0.5; stand.add(man.mesh); scene.add(stand);
 
   /* the skin as a sheet: 1.0 by 1.8 m, unrolled from the feet */

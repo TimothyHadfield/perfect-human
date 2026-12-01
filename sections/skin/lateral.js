@@ -68,7 +68,8 @@ varying vec3 vRest; uniform float uP, uT, uPulse, uDim; uniform vec3 uO[${NO}]; 
       if (vRest.x < 0.168 + 0.1 * max(0.0, vRest.y - 1.12) || vRest.y > 1.29) discard;
       outgoingLight *= 1.0 - 0.96 * uDim;`,
   });
-  const arm = R.human(THREE, body.data, armMat, { keep: R.armKeep(1), split: 1 });
+  const arm = await R.human(THREE, body.data, armMat, { keep: R.armKeep(1), split: 1 });
+  if (ctx.dead) return null;
   const hold = new THREE.Group(); hold.rotation.z = Math.PI / 2; hold.position.set(1.13, -0.44, 0); hold.scale.setScalar(1.25); hold.add(arm.mesh); scene.add(hold);
   const P = arm.mesh.geometry.attributes.position;
   // a row of organs along the side that faces up and toward the viewer
