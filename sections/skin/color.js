@@ -180,7 +180,7 @@ float sSac(vec2 p, float c, float amt, float seed, out float rays, out float glo
     { at: 6.6, pos: [0.0, 0.046, 0.004], look: [0, 0, 0], fov: 16 },
     { at: 8.0, pos: [0, 0.78, 0.36], look: [0.01, 0.03, -0.02], fov: 36 },
     { at: 13.4, pos: [0, 0.74, 0.34], look: [0.02, 0.03, -0.02], fov: 36 },
-  ], { low: 0.5 });
+  ], { low: 0.8 });
   const M = new THREE.Vector3(), N = new THREE.Vector3();
   const setArm = (t, i) => {
     const jerk = i ? 0 : ease.out(clamp((t - 10.75) / 0.5)), sway = Math.sin(t * 1.4) * 0.012;

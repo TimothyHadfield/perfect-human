@@ -194,7 +194,7 @@ export async function blindSpot(ctx) {
     { at: 8.2, pos: [0.42, 0.26, 0.12], look: [d.x, d.y, d.z] },
     { at: 11, pos: [0.3, 0.16, 0.0], look: [d.x, d.y, d.z] },
     { at: 12.4, pos: [0.55, 0.1, 0.5], look: [d.x, d.y, d.z] },
-  ], { yaw: [-0.5, 5], low: -0.5 });
+  ], { yaw: [-0.5, 2.4], low: -0.5 });
   const beam = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 40, 1, true), new THREE.MeshBasicMaterial({ color: SUN, transparent: true, opacity: 0.14, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
   s3.scene.add(beam);
   const glow = new THREE.PointLight(SUN, 0, 2.2, 1.5); s3.scene.add(glow);
@@ -288,7 +288,7 @@ export function flexLens(READ) {
       { at: 6.6, pos: [4.6, 0.5, 1.3], look: [0, 0, 0.02] },
       { at: 9.4, pos: [4.1, 0.35, 0.5], look: [0, 0, -0.12] },
       { at: 11.2, pos: [4.1, 0.35, 0.9], look: [0, 0, 0.1] },
-    ], { yaw: [-1.1, 4.2], low: -0.5 });
+    ], { yaw: [-1.1, 2], low: -0.5 });
     const young = new THREE.Color(0xcfe6ff), old = new THREE.Color(0xd9a648), c = new THREE.Color();
     const at = (i) => {
       const t = st.t, age = i ? 0 : st.span(0.2, 3), near = st.span(3, 5.8);

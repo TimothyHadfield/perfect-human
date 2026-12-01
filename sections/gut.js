@@ -284,7 +284,7 @@ async function fat(ctx) {
   const sparks = Array.from({ length: 16 }, () => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffc45c, blending: THREE.AdditiveBlending, depthTest: false, transparent: true })); sp.renderOrder = 950; scene.add(sp); return sp; });
 
   const FAR = { pos: [3.5, 1.25, 2.4], look: [0, 0.92, 0.12] }, TORSO = { pos: [1.9, 1.2, 1.25], look: [0, 1.02, 0.05] }, SLOG = { pos: [2.55, 1.2, 1.7], look: [0, 0.95, 0.1] };
-  const cams = [0, 1].map((i) => ctx.cam3(camera, [{ at: 0, ...FAR }, { at: 0.6, ...FAR }, { at: 2.2, ...TORSO }, { at: 3, ...TORSO }, { at: 4.6, ...FAR }, { at: 6.4, ...FAR }, { at: 8.4, ...(i ? FAR : SLOG) }, { at: 10.4, ...(i ? FAR : SLOG) }, { at: st.total, ...FAR }], { yaw: [-0.4, 4.9], low: 0.02 }));
+  const cams = [0, 1].map((i) => ctx.cam3(camera, [{ at: 0, ...FAR }, { at: 0.6, ...FAR }, { at: 2.2, ...TORSO }, { at: 3, ...TORSO }, { at: 4.6, ...FAR }, { at: 6.4, ...FAR }, { at: 8.4, ...(i ? FAR : SLOG) }, { at: 10.4, ...(i ? FAR : SLOG) }, { at: st.total, ...FAR }], { yaw: [-0.4, 4.6], low: 0.02 }));
   const over = ctx.canvas();
 
   function draw(i, aspect) {

@@ -55,7 +55,7 @@ export async function flicker(ctx) {
   // the ball thrown across in front
   const ballT = canvasTex(THREE, 256, 128, (g, w, h) => { g.fillStyle = '#c9e23c'; g.fillRect(0, 0, w, h); const r = kit.rng(7); for (let i = 0; i < 3000; i++) { g.fillStyle = 'rgba(' + (r() < 0.5 ? '120,150,20' : '250,255,170') + ',.14)'; g.fillRect(r() * w, r() * h, 2, 2); } g.strokeStyle = '#f7f7ea'; g.lineWidth = 8; g.beginPath(); for (let x = 0; x <= w; x += 4) g.lineTo(x, h / 2 + Math.sin((x / w) * TAU * 2) * h * 0.26); g.stroke(); });
   const N = 22, balls = Array.from({ length: N }, () => add(new THREE.SphereGeometry(0.3, 32, 22), new THREE.MeshStandardMaterial({ map: ballT, roughness: 0.95, transparent: true })));
-  const cam = ctx.cam3(camera, [{ at: 0, pos: [1.5, 0.9, 10.2], look: [0.2, 0.0, 0] }, { at: 4.2, pos: [0.7, 0.4, 7.4], look: [-0.1, 0.12, 0] }, { at: 9, pos: [-0.3, 0.5, 6.6], look: [-0.15, 0.15, 0] }, { at: 13.4, pos: [-0.9, 0.5, 8.6], look: [0, 0.1, 0] }], { yaw: 0.9, low: 0.02, high: 1.2 });
+  const cam = ctx.cam3(camera, [{ at: 0, pos: [1.5, 0.9, 10.2], look: [0.2, 0.0, 0] }, { at: 4.2, pos: [0.7, 0.4, 7.4], look: [-0.1, 0.12, 0] }, { at: 9, pos: [-0.3, 0.5, 6.6], look: [-0.15, 0.15, 0] }, { at: 13.4, pos: [-0.9, 0.5, 8.6], look: [0, 0.1, 0] }], { yaw: 0.75, low: 0.02, high: 1.2 });
   ctx.loop(() => {
     const t = st.t;
     if (held && held.t !== t) held = null;
