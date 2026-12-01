@@ -52,6 +52,7 @@ const MUTATIONS = {
   'no-see-through': ['/js/scene.js', 'const fadeT = through && through[name] !== undefined ? 1 : 0;', 'const fadeT = 0;'],          // nothing moves out of the way
   'no-highlight': ['/js/scene.js', 'const selT = name === selectedId ? 1 : 0;', 'const selT = 0;'],                                  // the picked part does not light up
   'no-small-targets': ['/js/scene.js', "pickable('eyes', sphereLo", "void ('eyes', sphereLo"],                                       // the eyes lose their generous tap target
+  'tap-dead': ['/js/app.js', 'if (sections) sections.sync(id);', ''],                                                               // a pick never opens its section
   'no-loading-ring': ['/js/app.js', "if (el.load) el.load.hidden = state.scene !== 'loading';", ''],                                 // the page shows nothing while loading
   'no-wait': ['/js/app.js', 'loaded = await Promise.resolve(scene.ready).catch(() => false);', ''],                                 // the page does not wait for the model
 };
@@ -366,12 +367,13 @@ async function pageRun(browser, where, ctxOpts) {
       });
       check(where, 'once loaded: ring gone, no note, the figure is on screen, the page does not scroll', loaded === true && late.ok === true && late.ring && late.note === true && late.canvas && late.scroll, JSON.stringify({ loaded, ...late }));
       if (shotsDir) await page.screenshot({ path: path.join(shotsDir, `page-${where}-home.png`) });
-      // a tap on the figure opens that part's text
+      // a tap on the figure opens that part's section. The body rests behind it (540404c), so it never reports
+      // "nothing moving" and settle() can't be used here; the text panel stays for parts without a section (522a430).
       const pos = await sc(page, () => { const p = window.__scene.screenPos('gut'); const r = document.getElementById('scene').getBoundingClientRect(); return p ? { x: p.x + r.left, y: p.y + r.top, hit: p.hit } : null; });
       if (pos && pos.hit) await page.mouse.click(pos.x, pos.y);
-      await settle(page);
-      const tapped = await sc(page, () => ({ detail: document.querySelector('#panel [data-detail]')?.dataset.detail || null, sel: window.__scene.selected(), current: document.querySelector('#list [aria-current]')?.dataset.part || null }));
-      check(where, 'a tap on the gut in 3D opens the gut text', !!pos && pos.hit && tapped.detail === 'gut' && tapped.sel === 'gut' && tapped.current === 'gut', JSON.stringify({ pos, ...tapped }));
+      await page.waitForFunction(() => { const s = window.__sections.state(); return s.open && s.ready; }, null, { timeout: 40000 }).catch(() => {});
+      const tapped = await sc(page, () => { const s = window.__sections.state(), r = document.getElementById('section'); return { open: s.open, part: s.part, ready: s.ready, hash: location.hash, seen: !!r && !r.hidden && getComputedStyle(r).visibility === 'visible', head: r ? r.innerText.trim().split('\n')[0] : '', sel: window.__scene.selected(), current: document.querySelector('#list [aria-current]')?.dataset.part || null }; });
+      check(where, 'a tap on the gut in 3D opens the gut section', !!pos && pos.hit && tapped.open && tapped.ready && tapped.part === 'gut' && tapped.hash === '#/gut' && tapped.seen && tapped.head === 'Gut' && tapped.sel === 'gut' && tapped.current === 'gut', JSON.stringify({ pos, ...tapped }));
       if (shotsDir) await page.screenshot({ path: path.join(shotsDir, `page-${where}-gut.png`) });
       check(where, 'no console errors or exceptions', errs.length === 0, errs.join(' | '));
     } finally { await ctx.close(); }
@@ -391,9 +393,9 @@ async function pageRun(browser, where, ctxOpts) {
       });
       check(where, "model files missing: the 3D area says it isn't available, with no ring and no canvas", shown && /3D view isn.t available/.test(st.note) && st.ring && !st.canvas && st.ok === false, JSON.stringify({ shown, ...st }));
       await page.click('#list [data-part="brain"]');
-      await page.waitForTimeout(300);
-      const after = await sc(page, () => document.querySelector('#panel [data-detail]')?.dataset.detail || null);
-      check(where, 'model files missing: the list still opens the text', after === 'brain', String(after));
+      await page.waitForFunction(() => { const s = window.__sections.state(); return s.open && s.ready; }, null, { timeout: 40000 }).catch(() => {});
+      const after = await sc(page, () => { const s = window.__sections.state(), r = document.getElementById('section'); return { open: s.open, ready: s.ready, part: s.part, seen: !!r && !r.hidden && getComputedStyle(r).visibility === 'visible' }; });
+      check(where, 'model files missing: the list still opens the section', after.open && after.ready && after.part === 'brain' && after.seen, JSON.stringify(after));
       check(where, 'model files missing: nothing else goes wrong', onlyTheMissingFile(errs).length === 0, errs.join(' | '));
     } finally { await ctx.close(); }
   }
