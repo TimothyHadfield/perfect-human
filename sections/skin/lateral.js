@@ -205,8 +205,7 @@ varying vec3 vB; ${R.NOISE}`, vert: 'vB = position;', out: `float fr = pow(1.0 -
     { at: 11.5, pos: [0.1, 0.06, 1.1], look: [0.06, 0.01, 0], fov: 33 },
     { at: 14.4, pos: [0.1, 0.06, 1.02], look: [0.08, 0.02, 0], fov: 33 },
   ], { yaw: 0.45, pitch: 0.25 });
-  await s3.renderer.compileAsync(scene, camera);
-  if (ctx.dead) return null;
+  if (!await R.ready(ctx, s3)) return null;
   const pace = R.pace(s3.renderer, st);
   ctx.loop((t) => {
     pace();

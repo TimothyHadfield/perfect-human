@@ -254,10 +254,16 @@ export function pace(renderer, st, { slow = 42, least = 0.4 } = {}) {
   let last = 0, t0 = -1, n = 0;
   return () => {
     const now = performance.now(), gap = now - last, t = st.t;
-    if (last && t !== t0 && gap < 3000) {
-      n = gap > slow ? n + (gap > 150 ? 3 : 1) : Math.max(0, n - 1);
-      if (n > 8) { n = 0; const pr = renderer.getPixelRatio(); if (pr > least) renderer.setPixelRatio(Math.max(least, pr * 0.75)); }
+    if (last && (t !== t0 || t < 0.05) && gap < 8000) {
+      n = gap > slow ? n + (gap > 300 ? 9 : gap > 150 ? 3 : 1) : Math.max(0, n - 1);
+      if (n > 8) { n = 0; const pr = renderer.getPixelRatio(); if (pr > least) renderer.setPixelRatio(Math.max(least, pr * (gap > 300 ? 0.5 : 0.75))); }
     }
     last = now; t0 = t;
   };
+}
+// Waits until every shader is ready, without holding the page up. Stops if the visitor has moved on.
+export async function ready(ctx, { renderer, scene, camera }) {
+  const list = renderer.compile(scene, camera), done = (m) => { const p = renderer.properties.get(m).currentProgram; return !p || p.isReady(); };
+  for (let k = 0; k < 200 && !ctx.dead && ![...list].every(done); k++) await new Promise((r) => setTimeout(r, 25));
+  return !ctx.dead;
 }

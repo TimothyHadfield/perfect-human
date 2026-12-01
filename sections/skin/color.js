@@ -192,8 +192,7 @@ float sSac(vec2 p, float c, float amt, float seed, out float rays, out float glo
     arm.mesh.updateMatrixWorld(true);
     scene.updateMatrixWorld();
   };
-  await s3.renderer.compileAsync(scene, camera);
-  if (ctx.dead) return null;
+  if (!await R.ready(ctx, s3)) return null;
   const pace = R.pace(s3.renderer, st);
   ctx.loop((t) => {
     pace();

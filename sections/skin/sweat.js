@@ -259,8 +259,7 @@ vec2 sWetF(vec2 p) { vec2 g = p / 0.15; vec2 n = floor(g); float m = 0.0, po = 9
     { at: 11.4, pos: [2.2, 1.2, 1.65], look: [0, 0.88, 0.03], fov: 34 },
     { at: 15, pos: [2.05, 1.08, 1.6], look: [0, 0.86, 0.05], fov: 34 },
   ], { yaw: 0.6, pitch: 0.3 });
-  await s3.renderer.compileAsync(scene, camera);
-  if (ctx.dead) return null;
+  if (!await R.ready(ctx, s3)) return null;
   const pace = R.pace(s3.renderer, st);
   ctx.loop((t) => {
     pace();

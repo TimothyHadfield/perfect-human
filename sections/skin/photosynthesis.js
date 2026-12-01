@@ -142,8 +142,7 @@ varying vec3 vS; uniform float uT, uSun; ${R.NOISE} ${GREEN}`,
     { at: 14.6, pos: [0.1, 9.0, 13.2], look: [0.45, -0.1, 0], fov: 36 },
     { at: 16.6, pos: [-0.2, 9.0, 13.2], look: [0.45, -0.1, 0], fov: 36 },
   ], { yaw: 0.7, pitch: 0.25 });
-  await s3.renderer.compileAsync(scene, camera);
-  if (ctx.dead) return null;
+  if (!await R.ready(ctx, s3)) return null;
   const pace = R.pace(s3.renderer, st);
   ctx.loop((t) => {
     pace();
