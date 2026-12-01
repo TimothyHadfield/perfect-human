@@ -100,8 +100,9 @@ export async function options(ctx) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; cover(c.getContext('2d'), im, 0, 0, w, h, 1.12);
     const n = 36, R = Math.min(w, h) * 0.05; for (let j = 0; j < n; j++) { const a = j * 2.39996, r = R * Math.sqrt((j + 0.5) / n); lg.globalAlpha = 1 / (j + 1); lg.drawImage(c, Math.cos(a) * r, Math.sin(a) * r); } c.width = 0;
   });
+  let hz = 0.25;                            // where the horizon is on the stage: the sky hazes into the land there
   ctx.canvas2d((g, v) => {
-    if (mode !== 2) { cover(g, sky, 0, 0, v.w, v.h * 0.8, 1.1, Math.sin(st.t * 0.12) * 0.5); const gr = g.createLinearGradient(0, 0, 0, v.h); gr.addColorStop(0, 'rgba(14,24,40,.45)'); gr.addColorStop(0.6, 'rgba(28,44,42,.8)'); gr.addColorStop(1, '#22301c'); g.fillStyle = gr; g.fillRect(0, 0, v.w, v.h); return; }
+    if (mode !== 2) { cover(g, sky, 0, 0, v.w, v.h * 0.8, 1.1, Math.sin(st.t * 0.12) * 0.5); const gr = g.createLinearGradient(0, (hz - 0.45) * v.h, 0, Math.max(1, hz * v.h + 2)); gr.addColorStop(0, 'rgba(60,90,120,.12)'); gr.addColorStop(0.55, 'rgba(111,132,130,.4)'); gr.addColorStop(1, '#6f8482'); g.fillStyle = gr; g.fillRect(0, 0, v.w, v.h); return; }
     const t = st.t, y0 = v.h * lerp(0.3, 0.5, st.span(0, 3)), wave = (x) => y0 + Math.sin(x * 0.021 + t * 1.4) * 5 + Math.sin(x * 0.05 - t * 1.9) * 2.2, W = Math.round(v.w), H = Math.round(v.h), top = Math.round(H * 0.62);
     g.drawImage(soft('air', v, W, top, sky, 0), 0, y0 - top, W, top);
     if (eagle) { const q = clamp(t / 11.8), bw = Math.min(v.w * 0.46, v.h * 0.4), x = lerp(v.w + bw, -bw, q), y = y0 - v.h * 0.3 + Math.sin(t) * 5; g.drawImage(eagle, x - bw / 2, y - bw * 0.35, bw, bw * eagle.naturalHeight / eagle.naturalWidth); }
@@ -120,9 +121,10 @@ export async function options(ctx) {
   const world = new THREE.Group(); scene.add(world);
   const pivot = new THREE.Group(); pivot.position.set(0, 1.25, 0); body.group.position.y = -1.25; pivot.add(body.group); world.add(pivot);
   // the ground far below, so the air around the head is not empty
-  const grass = canvasTex(THREE, 512, 512, (g, w, h) => { const r = kit.rng(12); g.fillStyle = '#2f4a22'; g.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const x = r() * w, y = r() * h; g.strokeStyle = 'hsla(' + (70 + r() * 45) + ',' + (25 + r() * 25) + '%,' + (12 + r() * 30) + '%,.6)'; g.lineWidth = 0.8 + r(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 7, y - 3 - r() * 10); g.stroke(); } }, 9, 9);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 64), new THREE.MeshStandardMaterial({ map: grass, roughness: 1 })); floor.rotation.x = -Math.PI / 2; world.add(floor);
-  scene.fog = new THREE.Fog(0x1c2c2a, 4, 10);
+  const grass = canvasTex(THREE, 512, 512, (g, w, h) => { const r = kit.rng(12); g.fillStyle = '#4c6a34'; g.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const x = r() * w, y = r() * h; g.strokeStyle = 'hsla(' + (70 + r() * 45) + ',' + (25 + r() * 25) + '%,' + (20 + r() * 32) + '%,.55)'; g.lineWidth = 0.8 + r(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 7, y - 3 - r() * 10); g.stroke(); } }, 30, 30);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 64), new THREE.MeshStandardMaterial({ map: grass, roughness: 1, emissive: 0xffffff, emissiveMap: grass, emissiveIntensity: 0.22 })); floor.rotation.x = -Math.PI / 2; world.add(floor);
+  scene.fog = new THREE.Fog(0x6f8482, 3.2, 15);
+  for (const k in body.mesh) { body.mesh[k].material.transparent = true; body.mesh[k].renderOrder = 6; }      // the body is drawn after the sheet of light, so the light lies behind it instead of on the skin
   // each eye's field: a sheet of light spreading from it
   const sheet = () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: { uA: { value: [new THREE.Vector2(), new THREE.Vector2()] }, uC: { value: new THREE.Color(ctx.accent) }, uR: { value: 1 }, uT: { value: 0 } },
     vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -149,7 +151,7 @@ export async function options(ctx) {
   const tmp = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), accent = new THREE.Color(ctx.accent);
   const join = (m, a, b, op) => { tmp.copy(b).sub(a); const l = tmp.length(); m.position.copy(a).addScaledVector(tmp, 0.5); m.quaternion.setFromUnitVectors(up, tmp.normalize()); m.scale.set(1, l, 1); m.material.opacity = op; m.visible = op > 0.01; };
   ctx.loop(() => s3.sides((i, a) => {
-    const t = st.t, water = mode === 2; world.visible = !water; gl.group.visible = water; scene.fog.far = 10;
+    const t = st.t, water = mode === 2; world.visible = !water; gl.group.visible = water; scene.fog.far = 15;
     if (water) {
       camE.apply(t, a);
       const on = st.span(1.6, 3.6); gl.setLens(0.5, 0.4); flap.visible = !!i;
@@ -158,13 +160,13 @@ export async function options(ctx) {
       cones[2].set([0, -1.5, 4.4], 0.02, [0, i ? -0.15 : 0, 0.6], i ? 0.1 : 0.2, 0.22 * on); cones[3].set([0, i ? -0.15 : 0, 0.6], i ? 0.1 : 0.2, [0, 0.4, -0.8], i ? 0.012 : 0.17, 0.4 * on); cones[4].set([0, 0.4, -0.8], seaR * 0.4, [0, 0.72, zb], 0.004, i ? 0 : 0.16 * on);
       return;
     }
-    cam.apply(t, a);
+    cam.apply(t, a); tmp.set(camera.position.x, 0, camera.position.z); { const dx = -0.05 - tmp.x, dz = -0.2 - tmp.z, l = 30 / Math.hypot(dx, dz); tmp.set(tmp.x + dx * l, 0, tmp.z + dz * l).project(camera); hz = (1 - tmp.y) / 2; }
     const open = 0.2 + 0.36 * st.span(0, 2.6), ind = i && mode === 1, w1 = -70 + 52 * Math.sin(t * 0.9), w2 = 66 + 56 * Math.sin(t * 0.7 + 1.3);
     const F = !i ? [[-95, 60], [-60, 95]] : ind ? [[w1 - 80, w1 + 80], [w2 - 80, w2 + 80]] : [[-170, 12], [-12, 170]];
     // + = to the right on screen from above, which is the body's own left
     const u = fov.material.uniforms; F.forEach((f, j) => u.uA.value[j].set(f[0] * DEG, f[1] * DEG)); u.uC.value = accent; u.uR.value = open; u.uT.value = t; fov.rotation.z = Math.PI; fov.scale.x = -1;
     // the bird comes in from behind
-    const q = clamp((t - 2.6) / 5.4), ang = lerp(169, 168, smooth(0, 1, q)) * DEG, r = lerp(2.6, 0.5, smooth(0, 0.85, q)), vis = smooth(0, 0.08, q) * (1 - smooth(0.86, 1, q));
+    const q = clamp((t - 2.6) / 5.4), ang = lerp(-168, -167, smooth(0, 1, q)) * DEG, r = lerp(2.6, 0.5, smooth(0, 0.85, q)), vis = smooth(0, 0.08, q) * (1 - smooth(0.86, 1, q));
     bird.position.set(Math.sin(ang) * r, 1.74 + 0.4 * (1 - q) + 0.05 * Math.sin(t * 2), Math.cos(ang) * r); bird.quaternion.copy(camera.quaternion); bird.scale.setScalar(0.62); bird.material.opacity = vis; bird.visible = vis > 0.01;
     const deg = ((ang / DEG + 180) % 360) - 180, hit = F.some((f) => { const m = ((deg - (f[0] + f[1]) / 2 + 540) % 360 + 360) % 360 - 180; return Math.abs(m) < (f[1] - f[0]) / 2; });
     const seen = hit ? smooth(2.1, 1.5, r) : 0; bird.material.color.setRGB(lerp(0.2, 1.5, seen), lerp(0.22, 1.4, seen), lerp(0.28, 1.2, seen));
@@ -194,65 +196,118 @@ function hue(nm) {
   return [c(r), c(g), c(b)];
 }
 export async function mantis(ctx) {
-  const kit = ctx.kit, { clamp, lerp } = kit;
+  const kit = ctx.kit, { clamp, lerp, smooth } = kit;
   const HUMAN = [[420, 26], [534, 42], [564, 46]];                                // three broad receptor types: peak, width
   const SHRIMP = Array.from({ length: 12 }, (_, i) => [412 + i * 25, 10]);         // twelve narrow ones
-  const st = ctx.story([{ label: 'Beads', s: 2.8 }, { label: 'Answer', s: 3.4 }, { label: 'Verdict', s: 4, turn: true }], { hold: 1.4, still: 8.6 });
+  const st = ctx.story([{ label: 'Beads', s: 2.8 }, { label: 'Answer', s: 4.8 }, { label: 'Verdict', s: 4.4, turn: true }], { hold: 1.8, still: 11.4 });
   let quiz = null, round = 0;
   ctx.action({ label: 'Odd one?', onPress: () => { round++; quiz = { odd: [1, 2, 0, 2, 1, 0, 0, 1][round % 8], nm: 505 + ((round * 37) % 90), pick: -1, t: st.t }; st.hold(9); } });
   const s3 = await ctx.three({ fov: 30, near: 0.1, far: 60, alpha: false });
   if (!s3) return null;
-  const { THREE, scene, camera } = s3;
+  const { THREE, scene, camera, renderer } = s3;
   if (!await ctx.body(s3, {}) || ctx.dead) return null;
-  scene.environmentIntensity = 0.55;
-  const tray = canvasTex(THREE, 1024, 512, wood(kit, '#3a2a22', 'rgba(16,8,4,'), 2, 1.5);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 20), new THREE.MeshStandardMaterial({ map: tray, roughness: 0.95, envMapIntensity: 0.6 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.7; scene.add(floor);
-  scene.fog = new THREE.Fog(0x100c0c, 9, 20); scene.background = new THREE.Color(0x100c0c);
-  const blob = canvasTex(THREE, 128, 128, (g) => { const a = g.createRadialGradient(64, 64, 4, 64, 64, 64); a.addColorStop(0, 'rgba(0,0,0,.85)'); a.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = a; g.fillRect(0, 0, 128, 128); });
+  scene.environmentIntensity = 0.5;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const sun = new THREE.DirectionalLight(0xfff0d8, 2.2); sun.position.set(-3.5, 6.5, 3); sun.target.position.set(0, -0.5, 0.6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -4.2, right: 4.2, top: 4.2, bottom: -4.2, near: 1, far: 18 }); sun.shadow.radius = 5; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02; scene.add(sun, sun.target);
+  const add = (p, g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
+  const TOP = -0.7, A = 568, B = 588, LY = [0.62, 0], v3 = new THREE.Vector3();
+  const rgb = (nm) => new THREE.Color().setRGB(...hue(nm), THREE.SRGBColorSpace);
+  const table = canvasTex(THREE, 1024, 512, wood(kit, '#2a1b14', 'rgba(8,4,2,'), 2, 1.5);
+  const floor = add(scene, new THREE.PlaneGeometry(30, 20), new THREE.MeshStandardMaterial({ map: table, roughness: 0.9, envMapIntensity: 0.6 }), 0, TOP - 0.2, 0); floor.rotation.x = -Math.PI / 2;
+  scene.fog = new THREE.Fog(0x140e0d, 9, 20); scene.background = new THREE.Color(0x140e0d);
+  const world = new THREE.Group(); scene.add(world);
+  // a tray for each eye: a lipped board with a felt bed, so everything on it stands in something
+  const wal = new THREE.MeshPhysicalMaterial({ map: canvasTex(THREE, 512, 256, wood(kit, '#6b4428', 'rgba(30,14,4,'), 1, 1), roughness: 0.45, clearcoat: 0.5 });
+  const felt = new THREE.MeshStandardMaterial({ map: canvasTex(THREE, 256, 256, (g, w, h) => { const r = kit.rng(3); g.fillStyle = '#20343a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 6000; i++) { g.fillStyle = 'rgba(' + (r() < 0.5 ? '10,20,24' : '70,104,108') + ',.14)'; g.fillRect(r() * w, r() * h, 1 + r() * 3, 1); } }, 4, 2), roughness: 1, envMapIntensity: 0.4 });
+  const Z = [-1.0, 1.15], W = 3.55, D = 1.6, CX = 0.62;
+  for (const z of Z) { const TOP = -0.7 + LY[z < 0 ? 0 : 1]; if (z < 0) add(world, new THREE.BoxGeometry(W + 0.1, LY[0], D + 0.1), wal, CX, TOP - 0.2 - LY[0] / 2, z); add(world, new THREE.BoxGeometry(W, 0.16, D), felt, CX, TOP - 0.12, z); for (const s of [-1, 1]) { add(world, new THREE.BoxGeometry(W + 0.16, 0.26, 0.08), wal, CX, TOP - 0.07, z + s * D / 2); add(world, new THREE.BoxGeometry(0.08, 0.26, D), wal, CX + s * W / 2, TOP - 0.07, z); } }
+  // the two marbles both eyes look at, on a dish; a third joins for the quiz
+  const brass = new THREE.MeshPhysicalMaterial({ color: 0x9c7640, metalness: 0.85, roughness: 0.32, clearcoat: 0.4 });
+  const dish = add(world, new THREE.CylinderGeometry(0.5, 0.56, 0.1, 48), brass, -1.95, TOP - 0.15, 0.1); dish.scale.z = 2.1;
   const streak = canvasTex(THREE, 256, 128, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); const r = kit.rng(5); for (let i = 0; i < 26; i++) { g.strokeStyle = 'rgba(0,0,0,' + (0.04 + 0.1 * r()) + ')'; g.lineWidth = 2 + r() * 8; const y = r() * h; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + (r() - 0.5) * 40, w * 0.7, y + (r() - 0.5) * 40, w, y); g.stroke(); } });
-  const beads = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.7, 48, 36), new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: streak, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.5 })); const s = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false })); s.rotation.x = -Math.PI / 2; s.position.y = -0.69; scene.add(m, s); const l = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.2), new THREE.MeshBasicMaterial({ map: canvasTex(THREE, 64, 64, (g) => { const a = g.createRadialGradient(32, 32, 2, 32, 32, 32); a.addColorStop(0, 'rgba(255,255,255,.5)'); a.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = a; g.fillRect(0, 0, 64, 64); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); l.rotation.x = -Math.PI / 2; l.position.y = -0.685; scene.add(l); return { m, s, l }; });
-  // the receptors: glass tubes that fill with what each one answers, one pair per receptor type
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transparent: true, opacity: 0.16, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.6 });
+  const marble = (r) => new THREE.Mesh(new THREE.SphereGeometry(r, 48, 36), new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: streak, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.75, emissive: 0x000000 }));
+  const beads = [0, 1, 2].map(() => { const m = marble(0.4); m.castShadow = true; scene.add(m); return m; });
+  const BEAD = [new THREE.Vector3(-1.95, TOP + 0.3, -0.42), new THREE.Vector3(-1.95, TOP + 0.3, 0.6)];
+  // the human eye, opened toward us, looking left at the marbles
+  const EY = TOP + 0.62, human = new THREE.Group(); human.position.set(-0.45, EY + LY[0], Z[0]); world.add(human);
+  const gl = makeGlobe(THREE, ctx); gl.rec.visible = gl.pit.visible = gl.nerve.visible = false; gl.fibers.forEach((f) => { f.visible = false; }); gl.setLens(0.35, 0.3); gl.group.scale.setScalar(0.56); gl.group.traverse((m) => { if (m.isMesh) m.castShadow = true; }); gl.cornea.castShadow = false; human.add(gl.group);
+  add(world, new THREE.CylinderGeometry(0.16, 0.26, 0.12, 32), brass, -0.45, TOP + LY[0] + 0.02, Z[0]);
+  // the mantis shrimp's eye: a stalk, two domes of tiny facets, and the band of special rows across the middle
+  const facet = canvasTex(THREE, 1024, 512, (g, w, h) => {
+    g.fillStyle = '#17423c'; g.fillRect(0, 0, w, h); const s = 10; for (let y = 0, j = 0; y < h + s; y += s * 0.86, j++) for (let x = (j % 2) * s / 2; x < w + s; x += s) { const c = g.createRadialGradient(x - 1.5, y - 2, 0.5, x, y, s * 0.55); c.addColorStop(0, 'hsl(' + (150 + 34 * Math.sin(y * 0.02)) + ',48%,58%)'); c.addColorStop(0.6, 'hsl(' + (158 + 22 * Math.sin(x * 0.02)) + ',50%,30%)'); c.addColorStop(1, '#0d2420'); g.fillStyle = c; g.beginPath(); g.arc(x, y, s * 0.5, 0, 6.2832); g.fill(); }
+    const mid = h / 2, bh = h * 0.16; g.fillStyle = '#1a0f14'; g.fillRect(0, mid - bh / 2 - 4, w, bh + 8); for (let k = 0; k < 6; k++) for (let x = 0; x < w; x += 13) { const y = mid - bh / 2 + (k + 0.5) * bh / 6, c = g.createRadialGradient(x + 4, y - 3, 0.5, x + 6, y, 8); c.addColorStop(0, '#fff2c8'); c.addColorStop(0.4, ['#ff9a5a', '#ffd35e', '#8ff09a', '#58d8ff', '#8d8bff', '#ff86d0'][k]); c.addColorStop(1, '#2c1420'); g.fillStyle = c; g.fillRect(x + 0.5, y - bh / 12 + 0.6, 12, bh / 6 - 1.2); }
+  });
+  const shrimp = new THREE.Group(); shrimp.position.set(-0.45, EY, Z[1]); world.add(shrimp);
+  const egg = add(shrimp, new THREE.SphereGeometry(0.5, 72, 52), new THREE.MeshPhysicalMaterial({ map: facet, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.12, iridescence: 0.9, iridescenceIOR: 1.7 })); egg.scale.set(0.82, 1.1, 0.82);
+  { const p = egg.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = 1 - 0.13 * Math.exp(-y * y * 90); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } egg.geometry.computeVertexNormals(); }
+  const stalk = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.05, -0.3, 0], [0.16, -0.55, 0.02], [0.34, -0.62, 0.06], [0.62, -0.64, 0.1]].map((p) => new THREE.Vector3(...p))), 30, 0.15, 24), new THREE.MeshPhysicalMaterial({ color: 0xb8643a, roughness: 0.4, clearcoat: 0.6 })); stalk.castShadow = stalk.receiveShadow = true; { const c = new THREE.Mesh(new THREE.SphereGeometry(0.15, 24, 18), stalk.material); c.position.set(0.62, -0.64, 0.1); c.castShadow = true; shrimp.add(c); } shrimp.add(stalk);
+  // receptors: glass tubes that fill with what each one answers to marble one (left of each pair) and marble two
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transparent: true, opacity: 0.17, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.6 });
   const tubes = [HUMAN, SHRIMP].map((set, e) => set.map(([pk, wd], j) => {
-    const n = set.length, gap = e ? 0.225 : 0.62, x0 = (j - (n - 1) / 2) * gap, rad = e ? 0.046 : 0.11, hgt = 0.92;
+    const n = set.length, gap = e ? 0.137 : 0.5, x0 = 1.36 + (j - (n - 1) / 2) * gap, rad = e ? 0.028 : 0.1, hgt = 0.8, z = Z[e] + 0.02, TOP = -0.7 + LY[e];
+    if (!j) { add(world, new THREE.BoxGeometry(1.72, 0.1, 0.34), wal, 1.36, TOP, z); }
     return [0, 1].map((b) => {
-      const grp = new THREE.Group(); grp.position.set(x0 + (b ? 1 : -1) * rad * 1.08, -0.68, e ? 3.15 : 1.75); scene.add(grp);
-      const g = new THREE.Mesh(new THREE.CapsuleGeometry(rad, hgt - rad * 2, 6, 20), glass); g.position.y = hgt / 2; g.renderOrder = 4; grp.add(g);
-      const c = hue(pk), f = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.78, rad * 0.78, 1, 18), new THREE.MeshPhysicalMaterial({ color: new THREE.Color().setRGB(...c, THREE.SRGBColorSpace), emissive: new THREE.Color(...c.map((v) => v * 0.8)), emissiveIntensity: 0.5, roughness: 0.5, envMapIntensity: 0.4 })); grp.add(f);
-      return { f, hgt, pk, wd };
+      const x = x0 + (b ? 1 : -1) * rad * 1.1, g = new THREE.Mesh(new THREE.CapsuleGeometry(rad, hgt - rad * 2, 6, 18), glass); g.position.set(x, TOP + 0.05 + hgt / 2, z); g.renderOrder = 4; world.add(g);
+      const c = rgb(pk), f = add(world, new THREE.CylinderGeometry(rad * 0.8, rad * 0.8, 1, 18), new THREE.MeshPhysicalMaterial({ color: c, emissive: c, emissiveIntensity: 0.1, roughness: 0.5, envMapIntensity: 0.4 }), x, TOP, z);
+      return { f, hgt, pk, wd, x, z };
     });
   }));
-  // the two racks the tubes stand in
-  const brass = new THREE.MeshPhysicalMaterial({ color: 0x8d6a35, metalness: 0.85, roughness: 0.35, clearcoat: 0.4 });
-  const racks = [[2.35, 1.75, 0.3], [2.95, 3.15, 0.2]].map(([w, z, d]) => { const r = new THREE.Group(); for (const y of [0.05, 0.42]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, y < 0.1 ? 0.1 : 0.04, y < 0.1 ? d + 0.14 : 0.03), brass); m.position.set(0, y, y < 0.1 ? 0 : -d / 2 - 0.03); r.add(m); } for (const x of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 0.1), brass); m.position.set(x * w / 2, 0.24, -d / 2); r.add(m); } r.position.set(0, -0.7, z); scene.add(r); return r; });
-  const cam = ctx.cam3(camera, [{ at: 0, pos: [0.5, 3.4, 5.6], look: [0, -0.2, 0.1] }, { at: 1.4, pos: [0.2, 3.3, 5.4], look: [0, -0.2, 0.1] }, { at: 3.4, pos: [0, 4.3, 7.4], look: [0, -0.4, 1.3] }, { at: 10.2, pos: [0, 4.1, 7.0], look: [0, -0.4, 1.35] }]);
-  const A = 573, B = 583, col = new THREE.Color(), v3 = new THREE.Vector3();
-  const spots = [];
+  // light: from each marble into each eye, and what the eye passes on to its receptors
+  const mat = (c, op) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+  const into = [0, 1].map((e) => [0, 1].map((b) => [0, 1].map(() => { const c = lightCone(THREE, rgb(b ? B : A).getHex()); scene.add(c.mesh); return c; })));
+  const wires = [HUMAN, SHRIMP].map((set, e) => set.map(([pk], j) => {
+    const p = tubes[e][j][0], q = tubes[e][j][1], x = (p.x + q.x) / 2, EY = -0.08 + LY[e], TOP = -0.7 + LY[e], from = e ? new THREE.Vector3(-0.1, EY + 0.02, Z[1]) : new THREE.Vector3(0.06, EY + 0.02, Z[0]), to = new THREE.Vector3(x, TOP + 0.86, p.z), h = 0.22 + 0.1 * (e ? j / 11 : j / 2);
+    const cv = new THREE.CatmullRomCurve3([from, new THREE.Vector3(lerp(from.x, x, 0.35), EY + h, p.z), new THREE.Vector3(lerp(from.x, x, 0.85), EY + h * 0.95, p.z), to]), m = new THREE.Mesh(new THREE.TubeGeometry(cv, 50, e ? 0.008 : 0.018, 8), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uC: { value: rgb(pk) }, uF: { value: 0 }, uT: { value: 0 }, uK: { value: 0 } },
+      vertexShader: `varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `varying vec2 vU; uniform vec3 uC; uniform float uF, uT, uK; void main() { if (vU.x > uF) discard; float p = pow(0.5 + 0.5 * sin(vU.x * 26.0 - uT * 11.0), 3.0); gl_FragColor = vec4(uC * (0.5 + 1.2 * p * uK) + 0.25 * uK * p, 0.16 + uK * (0.35 + 0.5 * p)); }` }));
+    m.renderOrder = 6; world.add(m); return m;
+  }));
+  // what each one ends up seeing: the human's two marbles stay two, the shrimp's run together into one
+  const halo = canvasTex(THREE, 128, 128, (g) => { const a = g.createRadialGradient(64, 64, 0, 64, 64, 64); a.addColorStop(0, 'rgba(255,255,255,.55)'); a.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = a; g.fillRect(0, 0, 128, 128); });
+  const seen = [0, 1].map((e) => [0, 1].map(() => { const m = marble(0.17); m.castShadow = true; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); s.scale.setScalar(5); m.scale.setScalar(0.001); world.add(m); s.renderOrder = 8; world.add(s); return { m, s }; }));
+  const cam = ctx.cam3(camera, [{ at: 0, pos: [-1.5, 1.7, 5.6], look: [-1.15, -0.12, 0.1] }, { at: 1.6, pos: [-1.4, 1.75, 5.2], look: [-1.05, -0.12, 0.1] }, { at: 3.6, pos: [-0.1, 3.5, 7.0], look: [-0.06, -0.22, 0.2] }, { at: 7.6, pos: [0.1, 3.4, 6.7], look: [0, -0.16, 0.2] }, { at: 9.4, pos: [0.6, 3.2, 6.4], look: [0.14, -0.04, 0.15] }, { at: 12, pos: [0.6, 3.15, 6.3], look: [0.16, -0.04, 0.15] }]);
+  const camQ = ctx.cam3(camera, [{ at: 0, pos: [0.3, 2.4, 8.2], look: [0, -0.5, 3.6] }], { turn: false });
+  const spots = [], pin = [0, 1].map(() => ({}));
   ctx.loop(() => s3.sides((i, a) => {
     const t = st.t; if (quiz && quiz.t !== t) quiz = null;
-    cam.apply(quiz ? 1.4 : t, a);
-    const roll = quiz ? 1 : st.span(0, 2.4), xs = quiz ? [-1.62, 0, 1.62] : [lerp(-1.25, -0.78, roll), lerp(1.25, 0.78, roll), 9];
-    beads.forEach((b, j) => {
-      const nm = quiz ? quiz.nm + (j === quiz.odd ? 7 : 0) : j ? B : A, c = hue(nm);
-      b.m.position.set(xs[j], 0, 0); b.m.rotation.set(0.5, 0.4, -xs[j] / 0.7); col.setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace); b.m.material.color.copy(col); b.l.material.color.copy(col);
-      const lift = quiz && quiz.pick >= 0 && j === quiz.odd ? 0.45 : 0; b.m.position.y = lift; b.s.position.x = b.l.position.x = xs[j]; b.l.position.z = 0.4; b.m.visible = b.s.visible = b.l.visible = Math.abs(xs[j]) < 6;
-      v3.copy(b.m.position).project(camera); spots[j] = [(v3.x + 1) / 2 * ctx.w, (1 - v3.y) / 2 * ctx.h];
+    world.visible = !quiz; (quiz ? camQ : cam).apply(quiz ? 0 : t, a);
+    beads.forEach((m, j) => {
+      const nm = quiz ? quiz.nm + (j === quiz.odd ? 7 : 0) : j ? B : A, c = rgb(nm), roll = st.span(0, 2.2);
+      m.material.color.copy(c); m.material.emissive.copy(c); m.visible = quiz ? true : j < 2; m.scale.setScalar(quiz ? 1.3 : 0.86);
+      if (quiz) { m.position.set((j - 1) * 1.2, TOP - 0.2 + 0.52 + (quiz.pick >= 0 && j === quiz.odd ? 0.4 : 0), 3.6); m.rotation.set(0.5, 0.4, 0); m.material.emissiveIntensity = 0; v3.copy(m.position).project(camera); spots[j] = [(v3.x + 1) / 2 * ctx.w, (1 - v3.y) / 2 * ctx.h]; } else if (j < 2) {
+        const p = BEAD[j], far = (1 - roll) * (j ? 0.9 : -0.9); m.position.set(p.x + (1 - roll) * 0.55, TOP + 0.245, p.z + far); m.rotation.set(0.5 + far / 0.34, 0.4, 0); m.material.emissiveIntensity = 0.32 * (j ? smooth(4.9, 5.4, t) : smooth(2.9, 3.4, t) * (1 - smooth(4.8, 5.2, t) * 0.6));
+      }
     });
-    const rise = quiz ? 0 : st.span(1.6, 3); racks.forEach((r) => { r.visible = rise > 0.01; r.scale.set(rise || 0.001, rise || 0.001, rise || 0.001); });
-    tubes.forEach((set, e) => set.forEach((pair, n) => pair.forEach((p, b) => {
-      const nm = b ? B : A, raw = Math.exp(-(((nm - p.pk) / p.wd) ** 2) / 2), k = e ? (n === 6 ? 0.86 : raw > 0.02 ? 0.12 : 0.03) : raw;      // the shrimp's answer is only which tube lit up, so both beads give one answer
-      const fill = quiz ? 0.03 : st.span(2.6 + n * (e ? 0.07 : 0.28) + e * 0.5, 4 + n * (e ? 0.07 : 0.28) + e * 0.5), wob = 0.012 * Math.sin(t * 2.4 + n + b), h = Math.max(0.02, (k * 0.86 + wob * k) * fill) * p.hgt;
-      p.f.scale.y = h; p.f.position.y = h / 2 + 0.03; p.f.material.emissiveIntensity = 0.04 + 0.16 * k * fill; const up = quiz ? 0 : st.span(1.8, 3.2); p.f.parent.scale.setScalar(Math.max(0.001, up)); p.f.parent.visible = up > 0.01;
-    })));
+    // first one marble, then the other: the eye turns to it, its light goes in, and the receptors answer
+    const turn = st.span(4.7, 5.4), look = st.span(1.8, 3), eyes = [human, shrimp];
+    const rise = st.span(6.9, 8), verdict = st.span(8, 9.6);
+    for (let e = 0; e < 2; e++) {
+      const P = eyes[e].position, aim = (b) => Math.atan2(BEAD[b].z - P.z, P.x - BEAD[b].x), yaw = lerp(0, lerp(aim(0), aim(1), turn), look);
+      if (e) { shrimp.rotation.y = yaw * 0.8; shrimp.rotation.x = 0.1 * Math.sin(t * 0.9); } else gl.group.rotation.y = -Math.PI / 2 + yaw;
+      for (let b = 0; b < 2; b++) {
+        const on = b ? smooth(5.1, 5.7, t) * (1 - 0.65 * smooth(8, 9.4, t)) : smooth(3, 3.6, t) * (1 - 0.8 * smooth(4.7, 5.2, t)), q = quiz ? 0 : on, dx = Math.cos(yaw), dz = -Math.sin(yaw), f = e ? 0.36 : 0.36;
+        const front = [P.x - dx * f, P.y, P.z - dz * f], src = [BEAD[b].x + 0.2, BEAD[b].y + 0.05, BEAD[b].z];
+        into[e][b][0].set(src, 0.05, front, e ? 0.07 : 0.1, 0.5 * q); into[e][b][1].set(front, e ? 0.07 : 0.1, e ? [P.x + 0.12, P.y, P.z] : [P.x + dx * 0.5, P.y, P.z + dz * 0.5], 0.015, e ? 0 : 0.55 * q);
+      }
+      wires[e].forEach((m, j) => { const [pk, wd] = e ? SHRIMP[j] : HUMAN[j], u = m.material.uniforms, go = st.span(3.5, 4.4), raw = (nm) => Math.exp(-(((nm - pk) / wd) ** 2) / 2), k = e ? (j === 6 ? 1 : 0.06) : lerp(raw(A), raw(B), turn); u.uF.value = go; u.uT.value = t; u.uK.value = k * go * (1 - 0.6 * st.span(7.2, 8.4)); });
+      tubes[e].forEach((pair, n) => pair.forEach((p, b) => {
+        const nm = b ? B : A, raw = Math.exp(-(((nm - p.pk) / p.wd) ** 2) / 2), k = e ? (n === 6 ? 0.88 : raw > 0.02 ? 0.12 : 0.03) : raw;      // the shrimp's answer is only which tube lit up, so both marbles give one answer
+        const t0 = (b ? 5.5 : 3.9) + n * (e ? 0.03 : 0.12), fill = st.span(t0, t0 + 1.1), h = Math.max(0.02, (k * 0.88 + 0.012 * k * Math.sin(t * 2.4 + n + b)) * fill) * p.hgt;
+        p.f.scale.y = h; p.f.position.y = TOP + LY[e] + 0.07 + h / 2; p.f.material.emissiveIntensity = 0.05 + 0.3 * k * fill;
+      }));
+      const cx = 1.36, y = TOP + LY[e] + 0.9 + 0.2 * rise, apart = e ? lerp(0.24, 0, verdict) : lerp(0.2, 0.34, verdict), bump = e ? 1 + 0.45 * verdict : 1 + 0.12 * verdict;
+      seen[e].forEach(({ m, s }, b) => { const c = rgb(e ? lerp(b ? B : A, (A + B) / 2, verdict) : b ? B : A); m.position.set(cx + (b ? 1 : -1) * apart, y + 0.015 * Math.sin(t * 2 + e), Z[e] + 0.1); m.rotation.set(t * 0.5, t * 0.4, 0); m.material.color.copy(c); m.material.emissive.copy(c); m.material.emissiveIntensity = 0.18; m.scale.setScalar(Math.max(0.001, rise * bump)); m.visible = rise > 0.01; s.position.copy(m.position); s.material.color.copy(c); s.material.opacity = 0.5 * rise * (0.4 + 0.6 * verdict); s.scale.setScalar(0.95 * bump); s.visible = m.visible; });
+      v3.set(-0.45, TOP + LY[e] + (e ? 1.24 : 1.32), Z[e]).project(camera); pin[e].name = [v3.x, v3.y]; v3.set(cx, y, Z[e] + 0.1).project(camera); pin[e].say = [v3.x, v3.y]; v3.set(cx, y + 0.42, Z[e] + 0.1).project(camera); pin[e].low = [v3.x, v3.y];
+    }
   }));
-  // the two verdicts, written beside their receptors
+  // the two verdicts, written beside what each one sees
   ctx.canvas2d((g, v) => {
-    const t = st.t, at = (x, y, z) => { v3.set(x, y, z).project(camera); return [(v3.x + 1) / 2 * v.w, (1 - v3.y) / 2 * v.h]; };
-    const pill = (s, x, y, a, hot, size) => { if (a <= 0.01) return; g.save(); g.globalAlpha = a; g.font = kit.font(size, 650); const w = g.measureText(s).width + size * 1.4, h = size * 2; x = clamp(x, w / 2 + 8, v.w - w / 2 - 8); g.fillStyle = hot ? ctx.accent : 'rgba(10,12,18,.8)'; g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, h / 2); g.fill(); g.fillStyle = hot ? '#06110d' : '#dfe5ee'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y); g.restore(); };
-    if (quiz) return;
-    const s = clamp(v.h * 0.034, 12, 17), h = at(-1.9, -0.1, 1.75), m = at(-1.9, -0.95, 3.5), in1 = st.span(2.4, 3.2);
-    pill('Human', h[0], h[1], in1, false, s); pill('Mantis shrimp', at(-0.9, -0.72, 3.6)[0], Math.min(v.h - s * 1.3, m[1] + s * 0.6), in1, false, s);
-    const p1 = at(1.95, -0.1, 1.75); pill('Different', p1[0], p1[1], st.span(6.2, 6.9), true, s * 1.15); pill('Same', at(0.9, -0.72, 3.6)[0], Math.min(v.h - s * 1.3, m[1] + s * 0.6), st.span(7, 7.7), true, s * 1.15);
+    const t = st.t, at = (p) => [(p[0] + 1) / 2 * v.w, (1 - p[1]) / 2 * v.h];
+    const pill = (s, x, y, a, hot, size) => { if (a <= 0.01) return; g.save(); g.globalAlpha = a; g.font = kit.font(size, 650); const w = g.measureText(s).width + size * 1.4, h = size * 1.9; x = clamp(x, w / 2 + 8, v.w - w / 2 - 8); y = clamp(y, h / 2 + 4, v.h - h / 2 - 4); g.fillStyle = hot ? ctx.accent : 'rgba(10,12,18,.82)'; g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, h / 2); g.fill(); g.fillStyle = hot ? '#06110d' : '#eef2f7'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y); g.restore(); };
+    if (quiz || !pin[0].name) return;
+    const s = clamp(v.h * 0.036, 13, 18), in1 = st.span(2.6, 3.4);
+    ['Human', 'Mantis shrimp'].forEach((n, e) => { const p = at(pin[e].name); pill(n, p[0], p[1], in1, false, s); });
+    ['Different', 'Same'].forEach((n, e) => { const p = at(pin[e].low); pill(n, p[0], p[1], st.span(8.6 + e * 0.5, 9.3 + e * 0.5), true, s * 1.3); });
   });
   ctx.drag(ctx.stage, { start: (p) => { if (!quiz || quiz.pick >= 0) return; let best = 0; spots.forEach((s, j) => { if (Math.abs(s[0] - p.x) < Math.abs(spots[best][0] - p.x)) best = j; }); quiz.pick = best; }, move: () => {} });
   return null;

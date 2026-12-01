@@ -102,7 +102,7 @@ Every simulation is an illustration of a mechanism, not a measurement. What is s
 | night | brightness in the dark 0.6 (Original) vs 0.86 (Perfect); a sixth of the light caught on the first pass | how much is seen |
 | underwater | blur radius 26 px (Original); before the lens squeezes, the Perfect side has about half of it | blur |
 | options | each human eye about 155° with 120° shared; side-facing eyes 182° each with a 24° overlap in front; independent eyes 160° each | the sheets of light |
-| mantis | the beads are 573 and 583 nm, the experiment's odd one 7 nm off; receptor peaks 420/534/564 nm; twelve peaks 25 nm apart | the tubes' fill |
+| mantis | the beads are 568 and 588 nm, the experiment's odd one 7 nm off; receptor peaks 420/534/564 nm; twelve peaks 25 nm apart | the tubes' fill |
 
 ---
 

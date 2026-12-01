@@ -113,8 +113,7 @@ function paintBee(g, kit) {
   const r = kit.rng(8), { TAU } = kit;
   const blob = (x, y, rx, ry, rot, stops) => { g.save(); g.translate(x, y); g.rotate(rot); g.scale(rx, ry); const gr = g.createRadialGradient(-0.25, -0.4, 0.05, 0, 0, 1); stops.forEach((c, i) => gr.addColorStop(i / (stops.length - 1), c)); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.fill(); g.restore(); };
   const leg = (pts, w) => { g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#1c120a'; g.lineWidth = w; g.beginPath(); g.moveTo(...pts[0]); for (const p of pts.slice(1)) g.lineTo(...p); g.stroke(); g.strokeStyle = 'rgba(190,130,70,.35)'; g.lineWidth = w * 0.3; g.stroke(); };
-  leg([[-0.16, 0.12], [-0.22, 0.24], [-0.16, 0.33]], 0.022); leg([[-0.05, 0.14], [-0.03, 0.29], [0.04, 0.37]], 0.026); leg([[0.06, 0.13], [0.17, 0.27], [0.21, 0.4]], 0.036);
-  blob(0.185, 0.335, 0.05, 0.065, -0.3, ['#ffd45c', '#e09a1c', '#8a5208']);                       // a full pollen basket
+  leg([[-0.15, 0.1], [-0.13, 0.17], [-0.04, 0.185]], 0.016); leg([[-0.04, 0.12], [0.01, 0.19], [0.1, 0.2]], 0.018); leg([[0.06, 0.12], [0.14, 0.2], [0.24, 0.235]], 0.022);      // legs folded back in flight
   g.save(); g.translate(0.24, 0.05); g.rotate(0.24);                                              // abdomen, banded
   g.beginPath(); g.ellipse(0, 0, 0.29, 0.145, 0, 0, TAU); g.save(); g.clip();
   for (let i = 0; i < 6; i++) { const x = -0.28 + i * 0.1; const gr = g.createLinearGradient(0, -0.15, 0, 0.15); gr.addColorStop(0, '#f0b050'); gr.addColorStop(0.35, '#b86e1c'); gr.addColorStop(1, '#3c1c06'); g.fillStyle = gr; g.fillRect(x, -0.2, 0.1, 0.4); const d = g.createLinearGradient(x + 0.03, 0, x + 0.1, 0); d.addColorStop(0, 'rgba(24,12,4,0)'); d.addColorStop(0.4, 'rgba(24,12,4,.95)'); d.addColorStop(1, 'rgba(12,6,2,1)'); g.fillStyle = d; g.fillRect(x + 0.03, -0.2, 0.07, 0.4); }
@@ -142,7 +141,7 @@ export async function uv(ctx) {
   });
   ctx.canvas2d((g, v) => {
     const t = st.t, out = st.span(7.6, 9); if (out >= 1) return;
-    const z = 1 + 0.12 * st.span(0, 8.4), size = Math.min(v.w, v.h) * lerp(0.62, 0.42, st.span(0, 4)) * z;
+    const z = 1 + 0.12 * st.span(0, 8.4), size = Math.min(v.w, v.h) * lerp(0.46, 0.3, st.span(0, 4)) * z;
     const k = st.span(0, 4.4), x = lerp(v.w * 0.98, v.w * 0.62, k) + Math.sin(t * 1.7) * v.w * 0.02 * (1 - k * 0.6), y = lerp(v.h * 0.16, v.h * 0.36, k) + Math.sin(t * 2.9) * v.h * 0.018 * (1 - 0.5 * k) - Math.sin(k * Math.PI) * v.h * 0.06;
     const el = ctx.layer('bee', String(Math.round(Math.min(v.w, v.h))), Math.round(Math.min(v.w, v.h) * 0.9), Math.round(Math.min(v.w, v.h) * 0.9), v.dpr, (lg) => { const w = Math.min(v.w, v.h) * 0.9; lg.translate(w / 2, w / 2); lg.scale(w * 0.9, w * 0.9); paintBee(lg, ctx.kit); });
     g.save(); g.globalAlpha = 1 - out;
@@ -150,7 +149,7 @@ export async function uv(ctx) {
     g.translate(x, y); g.rotate(0.12 + 0.07 * Math.sin(t * 2.1) - 0.16 * (1 - k));
     const wing = (rot, l, w, al) => { for (let i = 0; i < 4; i++) { g.save(); g.translate(-0.05 * size, -0.12 * size); g.rotate(rot + (i - 1.5) * 0.16 + 0.1 * Math.sin(t * 37 + i)); const gr = g.createLinearGradient(0, 0, l * size, 0); gr.addColorStop(0, 'rgba(190,160,110,' + al * 0.9 + ')'); gr.addColorStop(0.6, 'rgba(225,230,240,' + al * 0.55 + ')'); gr.addColorStop(1, 'rgba(255,255,255,' + al * 0.5 + ')'); g.fillStyle = gr; g.beginPath(); g.ellipse(l * size * 0.5, 0, l * size * 0.5, w * size, 0, 0, 6.2832); g.fill(); g.restore(); } };
     wing(-0.75, 0.5, 0.08, 0.28);
-    const W = size / 0.9; g.drawImage(el, -W / 2, -W / 2, W, W);
+    const W = size / 0.9, go = 0.012 + 0.05 * (1 - k); for (let j = 0; j < 7; j++) { g.globalAlpha = (1 - out) / (j + 1); const o = (j / 6 - 0.5) * 2; g.drawImage(el, -W / 2 + o * size * go, -W / 2 - o * size * go * 0.5 + o * size * 0.006, W, W); } g.globalAlpha = 1 - out;   // flight blur
     wing(-1.15, 0.62, 0.11, 0.34);
     g.restore();
   });
@@ -195,60 +194,62 @@ export async function night(ctx) {
   sh.texture('uPhoto', img);
   ctx.loop(() => { sh.set('uLight', 1 - st.span(-0.8, 3.6)); sh.set('uZoom', track(ctx.kit, [[0, 1.02], [6, 1.7], [9, 1.9], [14.6, 2.15]], st.t)[0]); sh.draw(st.t); });
 
-  // inside the retina: rods in rows, drawn from back to front so the far ones are dim and soft
-  const rods = (g, w, h, perfect) => {
-    const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#1c0e16'); bg.addColorStop(0.6, '#2c1018'); bg.addColorStop(1, '#0c0608'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
-    const r = rng(6), base = h * 0.8, u = Math.max(w, h * 0.9) / 13;
-    for (let row = 0; row < 5; row++) {
-      const k = row / 4, rw = u * lerp(0.34, 0.8, k), n = Math.ceil(w / rw) + 2, top = lerp(h * 0.3, h * 0.12, k), y1 = lerp(base - h * 0.03, base + h * 0.012, k), off = r() * rw;
-      for (let i = -1; i < n; i++) {
-        const x = i * rw + off + (r() - 0.5) * rw * 0.1, ww = rw * (0.74 + 0.1 * r()), y0 = top + (r() - 0.5) * h * 0.05, li = lerp(0.28, 1, k) * (0.85 + 0.2 * r());
-        const gr = g.createLinearGradient(x, 0, x + ww, 0); const c = (a, b, d) => 'rgb(' + [a, b, d].map((v) => Math.round(v * li)).join(',') + ')';
-        gr.addColorStop(0, c(70, 24, 40)); gr.addColorStop(0.3, c(226, 140, 128)); gr.addColorStop(0.55, c(168, 78, 84)); gr.addColorStop(1, c(46, 14, 28));
-        g.fillStyle = gr; g.beginPath(); g.roundRect(x, y0, ww, y1 - y0, ww * 0.5); g.fill();
-        g.strokeStyle = 'rgba(60,10,26,' + 0.32 * k + ')'; g.lineWidth = Math.max(0.5, h * 0.0016); for (let y = y0 + h * 0.2; y < y1 - ww * 0.4; y += h * 0.0085) { g.beginPath(); g.moveTo(x + 1, y); g.quadraticCurveTo(x + ww / 2, y + ww * 0.09, x + ww - 1, y); g.stroke(); }
-        const b = g.createRadialGradient(x + ww * 0.4, y0 + h * 0.1, 0, x + ww / 2, y0 + h * 0.1, ww * 0.75); b.addColorStop(0, c(255, 190, 170)); b.addColorStop(1, 'rgba(120,40,60,0)'); g.fillStyle = b; g.fillRect(x - ww * 0.2, y0, ww * 1.4, h * 0.2);
-      }
-      g.fillStyle = 'rgba(20,6,14,' + 0.2 * (1 - k) + ')'; g.fillRect(0, 0, w, h);
-    }
-    if (perfect) {                                // the mirror: stacked shining plates
-      const m = g.createLinearGradient(0, base, 0, h); m.addColorStop(0, '#dffff2'); m.addColorStop(0.08, '#4fe0c0'); m.addColorStop(0.3, '#1a8fa0'); m.addColorStop(0.7, '#173f72'); m.addColorStop(1, '#0a1428'); g.fillStyle = m; g.fillRect(0, base, w, h - base);
-      for (let i = 0; i < 260; i++) { const x = r() * w, y = base + r() * r() * (h - base), l = w * (0.03 + 0.07 * r()); g.fillStyle = 'hsla(' + (150 + r() * 60) + ',85%,' + (55 + r() * 30) + '%,' + (0.1 + 0.2 * r()) + ')'; g.beginPath(); g.ellipse(x, y, l, h * 0.004, 0, 0, TAU); g.fill(); }
-      const gl = g.createLinearGradient(0, base - h * 0.22, 0, base); gl.addColorStop(0, 'rgba(120,255,220,0)'); gl.addColorStop(1, 'rgba(120,255,220,.28)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = gl; g.fillRect(0, base - h * 0.22, w, h * 0.22); g.globalCompositeOperation = 'source-over';
-    } else {                                      // dark pigment: what is missed is swallowed
-      const m = g.createLinearGradient(0, base, 0, h); m.addColorStop(0, '#3a1d14'); m.addColorStop(0.25, '#1a0c08'); m.addColorStop(1, '#050303'); g.fillStyle = m; g.fillRect(0, base, w, h - base);
-      for (let i = 0; i < 900; i++) { const x = r() * w, y = base + r() * r() * (h - base) - h * 0.01; g.fillStyle = 'rgba(' + (r() < 0.6 ? '10,5,4' : '96,54,34') + ',.5)'; g.beginPath(); g.ellipse(x, y, h * 0.011 * (0.4 + r()), h * 0.006, r() * 3, 0, TAU); g.fill(); }
-    }
-    const vg = g.createRadialGradient(w / 2, h * 0.5, Math.min(w, h) * 0.2, w / 2, h / 2, Math.hypot(w, h) * 0.56); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(2,2,6,.85)'); g.fillStyle = vg; g.fillRect(0, 0, w, h);
-  };
-  const r = rng(21), N = 26, ray = Array.from({ length: N }, (_, i) => ({ x: 0.06 + 0.88 * ((i * 0.618) % 1), t0: 6.3 + r() * 3.1, d: (r() - 0.5) * 0.1, stop: r() < 0.16 ? 0.32 + 0.3 * r() : 0, back: 0.25 + 0.4 * r() }));
-  ctx.canvas2d((g, v) => {
-    const t = st.t, k = Math.min(st.span(5.6, 7), 1 - st.span(10.4, 11.8)); if (k <= 0.001) return;
-    const el = ctx.layer('rods' + v.i, v.w + 'x' + v.h, v.w, v.h, v.dpr, (lg) => rods(lg, v.w, v.h, v.i));
-    const cx = v.w / 2, cy = v.h * 0.5, R = Math.hypot(v.w, v.h) * 0.55 * k, z = 1 + 0.12 * (1 - st.span(5.6, 9));
-    g.save(); g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.clip();
-    g.translate(cx, cy); g.scale(z, z); g.translate(-cx, -cy); g.drawImage(el, 0, 0, v.w, v.h);
-    g.globalCompositeOperation = 'lighter';
-    const base = 0.8, sp = 1.0, X = (x) => x * v.w, Y = (y) => y * v.h;
-    const spot = (x, y, rad, c, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, 'rgba(' + c + ',' + a + ')'); gr.addColorStop(1, 'rgba(' + c + ',0)'); g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); };
-    const streak = (x0, y0, x1, y1, c, a) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, 'rgba(' + c + ',0)'); gr.addColorStop(1, 'rgba(' + c + ',' + a + ')'); g.strokeStyle = gr; g.lineCap = 'round'; g.lineWidth = v.h * 0.016; g.globalAlpha = 0.25; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.globalAlpha = 1; g.lineWidth = v.h * 0.006; g.stroke(); };
-    const caught = (x, y, age, c) => { if (age < 0) return; const a = Math.exp(-age * 1.5) * smooth(0, 0.12, age); spot(x, y, v.h * 0.15, c, 0.26 * a); g.fillStyle = 'rgba(' + c + ',' + 0.5 * a + ')'; g.beginPath(); g.roundRect(x - v.h * 0.02, y - v.h * 0.12, v.h * 0.04, v.h * 0.24, v.h * 0.02); g.fill(); };
-    for (const p of ray) {
-      const q = t - p.t0; if (q < 0) continue;
-      const end = p.stop || base, y = q * sp - 0.1, at = (yy) => X(p.x + p.d * yy);
-      if (y < end) { streak(at(y - 0.2), Y(y - 0.2), at(y), Y(y), '255,232,170', 1); spot(at(y), Y(y), v.h * 0.05, '255,226,150', 0.6); } else if (p.stop) caught(at(end), Y(end), (y - end) / sp, '255,200,120');
-      else {
-        const e = y - base;
-        if (v.perfect) {
-          const yb = base - e, dst = base - p.back, xb = (yy) => at(base) + X((base - yy) * p.d * 1.6);
-          spot(at(base), Y(base), v.h * 0.14, '150,255,225', 0.8 * Math.exp(-e * 6));
-          if (yb > dst) { streak(xb(Math.min(base, yb + 0.18)), Y(Math.min(base, yb + 0.18)), xb(yb), Y(yb), '130,255,225', 1); spot(xb(yb), Y(yb), v.h * 0.05, '130,255,220', 0.6); } else caught(xb(dst), Y(dst), (dst - yb) / sp, '110,255,215');
-        } else spot(at(base), Y(base + Math.min(0.05, e * 0.3)), v.h * 0.06, '190,110,60', 0.5 * Math.exp(-e * 5));
-      }
-    }
-    g.globalCompositeOperation = 'source-over';
-    g.restore();
-    if (k < 0.98) { g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 18 * (1 - k); g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.stroke(); }
+  // inside the retina, in 3D: rows of rods going back into the dark, light coming down between them, and
+  // behind them either dark pigment (what is missed is swallowed) or a mirror (what is missed comes back)
+  const s3 = await ctx.three({ fov: 30, near: 0.1, far: 40, alpha: false });
+  if (!s3) return null;
+  const { THREE, scene, camera, el } = s3;
+  if (!await ctx.body(s3, {}) || ctx.dead) return null;
+  scene.environmentIntensity = 0.2; camera.children.forEach((l) => { if (l.isLight) l.intensity *= 0.3; }); scene.background = new THREE.Color(0x0d0409); scene.fog = new THREE.Fog(0x0d0409, 3.2, 8.5);
+  const r = rng(6), V = (x, y, z) => new THREE.Vector3(x, y, z), tex = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 4; return x; };
+  // one rod: a long stack of discs (below), a narrow neck, and the fat living part above
+  const profile = [[0, 0], [0.05, 0.008], [0.088, 0.04], [0.1, 0.1], [0.1, 1.2], [0.086, 1.27], [0.05, 1.31], [0.05, 1.36], [0.105, 1.45], [0.128, 1.6], [0.12, 1.85], [0.085, 2.02], [0.05, 2.1], [0.05, 2.25], [0.11, 2.36], [0.15, 2.5], [0.11, 2.66], [0.04, 2.74], [0.03, 3.4]].map((p) => new THREE.Vector2(...p));
+  const rodG = new THREE.LatheGeometry(new THREE.SplineCurve(profile).getPoints(90), 22);
+  const skin = tex(64, 1024, (g, w, h) => { g.fillStyle = '#f0c3b0'; g.fillRect(0, 0, w, h); const yOf = (y) => h * (1 - y); const a = g.createLinearGradient(0, yOf(0.36), 0, h); a.addColorStop(0, '#e58a80'); a.addColorStop(1, '#b2464e'); g.fillStyle = a; g.fillRect(0, yOf(0.38), w, h); g.fillStyle = 'rgba(70,8,22,.45)'; for (let y = yOf(0.375); y < h; y += 6) g.fillRect(0, y, w, 2.2); const q = rng(4); for (let i = 0; i < 260; i++) { g.fillStyle = 'rgba(170,70,70,.25)'; g.beginPath(); g.ellipse(q() * w, yOf(0.42 + 0.2 * q()), 2, 9, 0, 0, TAU); g.fill(); } });
+  { const p = rodG.attributes.position, u = rodG.attributes.uv; for (let i = 0; i < p.count; i++) u.setY(i, 0.008 + 0.98 * p.getY(i) / 3.4); }
+  const rodM = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: skin, roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.4 });
+  const gap = 0.44, cells = []; for (let row = 0; row < 16; row++) for (let i = -14; i <= 14; i++) cells.push([(i + (row % 2 ? 0.5 : 0)) * gap + (r() - 0.5) * 0.05, -row * gap * 0.86 - (row ? 0.12 : 0) + (r() - 0.5) * 0.05, row, i]);
+  const rods = new THREE.InstancedMesh(rodG, rodM, cells.length), o = new THREE.Object3D(), col = new THREE.Color(); rods.frustumCulled = false; scene.add(rods);
+  cells.forEach(([x, z], i) => { o.position.set(x, 0.05, z); o.rotation.set((r() - 0.5) * 0.03, r() * TAU, (r() - 0.5) * 0.03); o.scale.set(1, 0.97 + 0.06 * r(), 1); o.updateMatrix(); rods.setMatrixAt(i, o.matrix); rods.setColorAt(i, col.setRGB(1, 1, 1)); });
+  // what lies behind them
+  const floorG = new THREE.PlaneGeometry(16, 12, 90, 70); { const p = floorG.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, 0.025 * Math.sin(p.getX(i) * 5.2) * Math.cos(p.getY(i) * 4.4) + 0.012 * (r() - 0.5)); floorG.computeVertexNormals(); }
+  const pig = tex(512, 512, (g, w, h) => { g.fillStyle = '#1b0e0a'; g.fillRect(0, 0, w, h); const q = rng(2); for (let i = 0; i < 4200; i++) { g.fillStyle = 'rgba(' + (q() < 0.65 ? '6,3,2' : '104,60,38') + ',.55)'; g.beginPath(); g.ellipse(q() * w, q() * h, 1.5 + 3 * q(), 1 + 1.6 * q(), q() * 3, 0, TAU); g.fill(); } }); pig.repeat.set(5, 4);
+  const tap = tex(512, 512, (g, w, h) => { const a = g.createLinearGradient(0, 0, w, h); a.addColorStop(0, '#1fb59e'); a.addColorStop(0.5, '#3fd8e0'); a.addColorStop(1, '#2a7fc0'); g.fillStyle = a; g.fillRect(0, 0, w, h); const q = rng(3); for (let i = 0; i < 1100; i++) { g.fillStyle = 'hsla(' + (150 + q() * 60) + ',85%,' + (40 + q() * 40) + '%,.16)'; g.beginPath(); g.ellipse(q() * w, q() * h, 14 + 40 * q(), 2 + 3 * q(), 0.2, 0, TAU); g.fill(); } }); tap.repeat.set(3, 2);
+  const floors = [new THREE.MeshStandardMaterial({ map: pig, roughness: 0.95, envMapIntensity: 0.25 }), new THREE.MeshPhysicalMaterial({ map: tap, metalness: 0.85, roughness: 0.22, clearcoat: 1, envMapIntensity: 1.6, emissive: 0x0f6a66, emissiveIntensity: 0.55 })].map((m) => { const f = new THREE.Mesh(floorG, m); f.rotation.x = -Math.PI / 2; f.position.set(0, 0, -2); scene.add(f); return f; });
+  const glowT = tex(128, 128, (g) => { const a = g.createRadialGradient(64, 64, 0, 64, 64, 64); a.addColorStop(0, 'rgba(255,255,255,1)'); a.addColorStop(0.16, 'rgba(255,255,255,.7)'); a.addColorStop(0.4, 'rgba(255,255,255,.18)'); a.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = a; g.fillRect(0, 0, 128, 128); });
+  const glowM = () => new THREE.SpriteMaterial({ map: glowT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const SUNNY = new THREE.Color(0xffb84a), BACK = new THREE.Color(0x30f0c0), EMBER = new THREE.Color(0xa8452a);
+  // each bit of light: where it falls, when, and the rod that catches it (at once, or on the way back)
+  const at = (row, i) => cells.findIndex((c) => c[2] === row && c[3] === i);
+  const shots = [{ row: 0, i: -1, t0: 6.1 }, { row: 0, i: 2, t0: 6.9, direct: 1 }, { row: 0, i: 0, t0: 7.5 }, { row: 0, i: -4, t0: 7.2 }, { row: 2, i: 1, t0: 6.6 }, { row: 2, i: -3, t0: 7.0 }, { row: 2, i: 4, t0: 7.8 }, { row: 0, i: 3, t0: 8.2 }, { row: 2, i: -1, t0: 8.1, direct: 1 }, { row: 4, i: 3, t0: 6.8 }, { row: 4, i: -5, t0: 7.6 }, { row: 0, i: -3, t0: 8.4 }].map((s) => {
+    const c = cells[at(s.row, s.i)], n = cells[at(s.row, s.i + 1)], x = (c[0] + n[0]) / 2, z = c[1] + 0.13, cell = at(s.row, s.direct ? s.i : s.i + 1);
+    const mk = (cc) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1, 8), new THREE.MeshBasicMaterial({ color: cc, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.renderOrder = 4; scene.add(m); return m; }, sp = () => { const m = new THREE.Sprite(glowM()); m.renderOrder = 6; m.material.depthTest = false; scene.add(m); return m; };
+    const hit = s.direct ? 1.0 : 0.72;
+    return { ...s, cell, top: V(s.direct ? c[0] + 0.05 : x - 0.05, 3.3, z), low: V(s.direct ? c[0] : x, s.direct ? hit : 0.05, s.direct ? c[1] + 0.11 : z), end: V(n[0] - 0.05, hit, n[1] + 0.1), a: mk(SUNNY), b: mk(BACK), head: sp(), splash: sp(), core: sp(), big: !s.row };
+  });
+  const up = V(0, 1, 0), d = V(0, 0, 0), join = (m, p, q, op) => { d.copy(q).sub(p); const l = d.length(); m.visible = op > 0.01 && l > 0.01; if (!m.visible) return; m.position.copy(p).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(up, d.normalize()); m.scale.set(1, l, 1); m.material.opacity = op; };
+  const spot = (m, p, c, size, op) => { m.visible = op > 0.01; m.position.copy(p); m.material.color.copy(c); m.material.opacity = op; m.scale.setScalar(size); };
+  const lamps = [0, 1].map(() => { const l = new THREE.PointLight(0xffffff, 0, 3, 1.6); scene.add(l); return l; });
+  const cam = ctx.cam3(camera, [{ at: 5.6, pos: [0.9, 2.6, 5.4], look: [0, 1.5, -0.6] }, { at: 7.4, pos: [0.35, 1.35, 3.5], look: [0.08, 0.95, -0.4] }, { at: 10.2, pos: [-0.25, 1.15, 3.1], look: [0.05, 0.88, -0.4] }, { at: 11.6, pos: [-0.3, 1.1, 2.6], look: [0.05, 0.9, -0.4] }]);
+  const pt = V(0, 0, 0), lit = new Map();
+  ctx.loop(() => {
+    const t = st.t, k = Math.min(st.span(5.4, 6.4), 1 - st.span(10.4, 11.6)); el.style.opacity = k; el.style.visibility = k > 0.005 ? '' : 'hidden'; if (k <= 0.005) return;
+    s3.sides((i, a) => {
+      cam.apply(t, a); floors[0].visible = !i; floors[1].visible = !!i; lit.clear(); lamps.forEach((l) => { l.intensity = 0; });
+      shots.forEach((s, j) => {
+        const q = t - s.t0, D = 1.0, down = Math.min(1, Math.max(0, q / D)), e = q - D, gone = Math.exp(-Math.max(0, e - 1.2) * 1.1);
+        pt.copy(s.top).lerp(s.low, down); join(s.a, s.top, pt, q < 0 ? 0 : 0.6 * (e > 0 ? (i || s.direct ? 0.75 * gone : 0.5 * Math.exp(-e * 1.4)) : 1));
+        let head = q > 0 && e < 0 ? 1 : 0; spot(s.head, pt, SUNNY, s.big ? 0.34 : 0.28, head);
+        s.b.visible = s.splash.visible = s.core.visible = false;
+        if (e < 0) return;
+        let fire = -1;
+        if (s.direct) fire = e;
+        else if (i) { const u = Math.min(1, e / 0.75); pt.copy(s.low).lerp(s.end, u); join(s.b, s.low, pt, 0.85 * gone); if (u < 1) spot(s.head, pt, BACK, 0.36, 1); spot(s.splash, s.low, BACK, 0.75, 0.95 * Math.exp(-e * 2.4)); if (u >= 1) fire = e - 0.75; if (j < 2) { lamps[j].position.copy(pt); lamps[j].color.copy(BACK); lamps[j].intensity = 1.6 * Math.exp(-e * 0.9); } }
+        else spot(s.splash, s.low, EMBER, 0.42 * Math.exp(-e * 0.9) + 0.05, 0.8 * Math.exp(-e * 2.2));        // swallowed: an ember that goes out
+        if (fire >= 0) { const f = smooth(0, 0.15, fire) * Math.exp(-fire * 0.55), cc = s.direct ? SUNNY : BACK; lit.set(s.cell, [f, cc]); pt.copy(s.direct ? s.low : s.end); spot(s.core, pt, cc, 0.95, 0.75 * f); }
+      });
+      cells.forEach(([, , row], j) => { const f = lit.get(j), dim = Math.pow(0.82, row); col.setRGB(dim, dim, dim); if (f) { col.lerp(f[1], 0.7 * f[0]).multiplyScalar(1 + 2.4 * f[0]); } rods.setColorAt(j, col); }); rods.instanceColor.needsUpdate = true;
+    });
   });
   return null;
 }
@@ -270,6 +271,7 @@ void main() {
     under += texture2D(uPhoto, p + vec2(cos(an), sin(an)) * sqrt((fi + 0.5) / 30.0) * rad / uPhotoSize).rgb;
   }
   under /= 30.0;
+  { float warm = clamp((under.r + under.g * 0.5 - under.b * 1.5) * 2.2, 0.0, 1.0), lu = kLuma(under); under = mix(under, lu * vec3(0.3, 0.85, 1.05) + vec3(0.0, 0.07, 0.12), smoothstep(-0.05, 0.3, uLine) * (0.5 + 0.5 * warm)); }
   float depth = uv.y - line;
   float ca = kNoise(vec2(uv.x * asp * 7.0 + uTime * 0.25, depth * 9.0 - uTime * 0.35)) * kNoise(vec2(uv.x * asp * 11.0 - uTime * 0.2, depth * 13.0));
   under += vec3(0.5, 0.65, 0.6) * smoothstep(0.3, 0.75, ca) * 0.25 * exp(-depth * 2.2);
