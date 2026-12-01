@@ -7,6 +7,7 @@ const Q = new URL(import.meta.url).search;
 const head = await import('./brain/head.js' + Q);
 const flow = await import('./brain/flow.js' + Q);
 const micro = await import('./brain/micro.js' + Q);
+const nerve = await import('./brain/nerve.js' + Q);
 const think = await import('./brain/think.js' + Q);
 
 export const demos = [
@@ -29,7 +30,7 @@ export const demos = [
     borrowed: ['Shrimp'],
     help: 'Fire sends the signal down both fibers again.',
     labels: ['Thin fiber', 'Race', 'Muscle', 'Fire', 'Axon', 'Myelin'],
-    mount: micro.myelin,
+    mount: nerve.myelin,
   },
   {
     id: 'organs', title: 'Processing in the sense organs.',
@@ -66,7 +67,7 @@ export const demos = [
     id: 'noise', title: 'Hard limit: ion channel noise below ~0.1 µm fiber diameter.',
     sides: false,
     labels: ['Thick fiber', 'Thinner', 'Fires alone', '~0.1 µm', 'Signal', 'Noise', 'Ion channels', 'Sent', 'Arrives'],
-    mount: micro.noise,
+    mount: nerve.noise,
   },
   {
     id: 'heat', title: 'Hard limit: heat density. A compact brain needs dedicated cooling.',

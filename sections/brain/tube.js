@@ -7,10 +7,10 @@
 export const BEND = `
 uniform float uBend; uniform vec3 uElbow;
 vec3 bendV(vec3 d, float a) { float c = cos(a), s = sin(a); return vec3(d.x, d.y * c + d.z * s, d.z * c - d.y * s); }
-float bendW(vec3 p) { return uBend * (1.0 - smoothstep(uElbow.y - 0.04, uElbow.y + 0.04, p.y)); }`;
+float bendW(vec3 p) { return uBend * (1.0 - smoothstep(uElbow.y - 0.025, uElbow.y + 0.025, p.y)); }`;
 // The same in JS, for points that ride on the arm.
 export function bent(p, bend, elbow, out = [0, 0, 0]) {
-  const k = Math.min(1, Math.max(0, (elbow[1] + 0.04 - p[1]) / 0.08)), a = bend * k * k * (3 - 2 * k), c = Math.cos(a), s = Math.sin(a);
+  const k = Math.min(1, Math.max(0, (elbow[1] + 0.025 - p[1]) / 0.05)), a = bend * k * k * (3 - 2 * k), c = Math.cos(a), s = Math.sin(a);
   const y = p[1] - elbow[1], z = p[2] - elbow[2];
   out[0] = p[0]; out[1] = elbow[1] + y * c + z * s; out[2] = elbow[2] + z * c - y * s;
   return out;
@@ -102,13 +102,13 @@ void main() {
   float key = max(dot(n, L), 0.0), fill = 0.5 + 0.5 * n.y, fres = pow(1.0 - abs(dot(n, v)), 2.4);
   vec3 base = mix(uA, uB, smoothstep(uMix.x, uMix.y, vS.x));
   if (back) base = mix(base, uInner, 0.85);
-  vec3 col = base * (0.22 + 0.26 * fill + 0.8 * key);
+  vec3 col = base * (0.2 + 0.24 * fill + 0.62 * key);
   col += vec3(0.5, 0.66, 1.0) * fres * 0.18;
   col += pow(max(dot(reflect(-L, n), v), 0.0), 28.0) * 0.25;
   if (back) col *= 0.62;
   if (uFlow > 0.001) {
     float lane = floor(vS.y * uLanes), q = fract(vS.x * uCells * (0.8 + 0.4 * hash1(lane)) - uTime * uSpeed * (0.8 + 0.4 * hash1(lane + 7.0)) + hash1(lane + 3.0));
-    float cell = smoothstep(0.0, 0.14, q) * smoothstep(0.62, 0.34, q) * smoothstep(0.5, 0.22, abs(fract(vS.y * uLanes) - 0.5));
+    float cell = smoothstep(0.0, 0.16, q) * (1.0 - smoothstep(0.3, 0.52, q)) * (1.0 - smoothstep(0.16, 0.42, abs(fract(vS.y * uLanes) - 0.5)));
     col = mix(col, base * 1.75 + 0.14, cell * uFlow);
   }
   for (int i = 0; i < 8; i++) {

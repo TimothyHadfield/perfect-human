@@ -13,55 +13,60 @@ const mixv = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a
 
 /* ================= shrimp-style myelin =================
    The same fibre in both bodies, drawn many times its real width so it can be seen: from the shoulder,
-   down the real arm, to the hand. Original: ordinary myelin, wrapped tight in layers, with a gap every
-   short stretch, so the signal makes many short jumps. Perfect: the shrimp's kind, a thin axon in a wide
-   fluid-filled space inside one sleeve with a few windows, so it makes a few long jumps. A flame comes
-   up under the hand, the order to pull away is sent at the same moment in both, and the hand moves when
-   it gets there. The crossing times (5.4 s and 1.5 s) are drawing values, not measurements. */
-const ELBOW = [0.21, 1.13, -0.035];
-// The left arm's centre line in the model (measured from its bones), and how far the skin is from it.
-const ARM = [[0.165, 1.41, -0.022, 0.066], [0.191, 1.3, -0.026, 0.056], [0.2, 1.22, -0.035, 0.052], [0.21, 1.13, -0.035, 0.05], [0.227, 1.06, -0.026, 0.05], [0.241, 0.98, -0.011, 0.045], [0.254, 0.9, 0.015, 0.043], [0.271, 0.84, 0.035, 0.06], [0.274, 0.78, 0.055, 0.068], [0.28, 0.71, 0.085, 0.06]];
+   down the real arm, to the hand, which is held out over a candle. Original: ordinary myelin, wrapped
+   tight in layers, with a gap every short stretch, so the signal makes many short jumps. Perfect: the
+   shrimp's kind, a thin axon in a wide fluid-filled space inside one sleeve with a few windows, so it
+   makes a few long jumps. The candle lights, the order to pull away is sent at the same moment in both,
+   and the hand moves when it gets there. The crossing times (5.4 s and 1.5 s) are drawing values. */
+const ELBOW = [0.21, 1.13, -0.035], REST = 1.35;      // the elbow, and how far it is bent while the hand is held out
+// The left arm's centre line in the model (measured from its bones) and how far the skin is from it:
+// shoulder, elbow, wrist, fingertips.
+const LIMB = [[0.165, 1.41, -0.022, 0.074], [0.21, 1.13, -0.035, 0.058], [0.254, 0.9, 0.015, 0.054], [0.28, 0.71, 0.085, 0.09]];
 const onArm = (x, y, z) => {
-  for (let k = 0; k < ARM.length - 1; k++) {
-    const a = ARM[k], b = ARM[k + 1], dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+  for (let k = 0; k < 3; k++) {
+    const a = LIMB[k], b = LIMB[k + 1], dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
     const t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz)));
-    if (Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t, z - a[2] - dz * t) < a[3] + (b[3] - a[3]) * t) return true;
+    if (x > a[0] + dx * t - 0.062 && Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t, z - a[2] - dz * t) < a[3] + (b[3] - a[3]) * t + 0.02) return true;
   }
   return false;
 };
-// The fibre's way: in front of the bones, under the skin.
-const FIBRE = [[0.152, 1.4, -0.004], [0.176, 1.33, 0.004], [0.19, 1.25, 0], [0.2, 1.17, -0.004], [0.212, 1.1, 0], [0.228, 1.02, 0.008], [0.243, 0.94, 0.02], [0.256, 0.88, 0.036], [0.268, 0.83, 0.05], [0.272, 0.79, 0.06]];
-const RAD = 0.0045, SENT = 3.3, CROSS = [5.4, 1.5], HOPS = [18, 5], FOV = 34;
-const SIDE = [0.62, 0.3, 0.72].map((v) => v / Math.hypot(0.62, 0.3, 0.72));   // the fibre is cut open on this side, and seen from it
-const FLAME = [0.278, 0.664, 0.084], TIP = [0.278, 0.722, 0.086];
+const LEFT = (x) => x > 0;
+// The fibre's way: under the skin, round the outside of the elbow (as the arm bends there), to the palm.
+const FIBRE = [[0.158, 1.4, -0.005], [0.2, 1.335, 0], [0.226, 1.26, -0.006], [0.243, 1.19, -0.018], [0.25, 1.13, -0.032], [0.25, 1.085, -0.018], [0.246, 1.03, 0.004], [0.248, 0.97, 0.022], [0.256, 0.91, 0.04], [0.266, 0.85, 0.052], [0.272, 0.8, 0.06]];
+const RAD = 0.0055, SENT = 3.3, CROSS = [5.4, 1.5], HOPS = [18, 5], FOV = 34;
+const SIDE = [0.8, 0.25, 0.55].map((v) => v / Math.hypot(0.8, 0.25, 0.55));   // the fibre is cut open on this side, and seen from it
+const WICK = [0.27, 1.032, 0.31];                     // the candle's wick, under the held-out hand
+const PALM = [0.27, 0.789, 0.023], HAND = [0.266, 0.81, 0.05];   // the skin over the flame, and the middle of the hand (where they are in the hanging arm)
 const WARM = [1, 0.92, 0.66];
 
 export async function myelin(ctx) {
-  const kit = ctx.kit, { clamp, lerp, smooth } = kit;
+  const kit = ctx.kit, { clamp, smooth } = kit;
   const st = A.story(ctx, [{ label: 'Thin fiber', s: 3 }, { label: 'Race', s: 4.4, turn: true }, { label: 'Muscle', s: 4.2 }], { hold: 1.4, still: 6.4 });
   ctx.action({ label: 'Fire', onPress: () => { st.go(SENT - 0.3); st.play(); } });
-  const S = await M.stage(ctx, ['skin.skin', 'limbs.arm', 'limbs.hand', 'girdle.bone'], { fov: FOV });
+  const S = await M.stage(ctx, ['skin.skin', 'limbs.arm', 'limbs.hand'], { fov: FOV, cut: { 'skin.skin': onArm, 'limbs.arm': LEFT, 'limbs.hand': LEFT } });
   if (!S) return null;
-  const T3 = S.THREE, left = (x) => x > 0;
+  const T3 = S.THREE;
   const bone = () => M.lit(T3, { color: 0xe6dcc6, rim: 0xe8dcc0, see: true });
-  const arm = [S.add('limbs.arm', bone(), left), S.add('limbs.hand', bone(), left), S.add('girdle.bone', bone(), (x) => x > 0.07), S.add('skin.skin', M.lit(T3, { color: 0xc99f88, rim: 0x9dbcf0, see: true }), onArm)];
-  arm[3].renderOrder = 6;
+  const bones = [S.add('limbs.arm', bone(), LEFT), S.add('limbs.hand', bone(), LEFT)];
+  const skin = S.add('skin.skin', M.lit(T3, { color: 0xc99f88, rim: 0x9dbcf0, see: true }), onArm);
+  skin.renderOrder = 6;
+  { const u = skin.material.uniforms; u.uGlass.value = 0.9; u.uAlpha.value = 0.95; u.uPow.value = 2; u.uLimbOn.value = 1; LIMB.forEach((p, k) => u.uLimb.value[k].set(p[0], p[1], p[2], p[3])); }
+  for (const b of bones) { const u = b.material.uniforms; u.uGlass.value = 0.36; u.uAlpha.value = 0.86; }
   const fb = P.tube(T3, FIBRE, { n: 520, m: 12 });
   const layer = (o) => { const m = P.pipe(T3, fb, o); m.material.uniforms.uCutDir.value.set(SIDE[0], SIDE[1], SIDE[2]); S.scene.add(m); return m; };
-  const wrap = (share, color, open) => layer({ r: RAD * share, color, inner: 0x7d7258, cut: Math.cos(open), hops: HOPS[0], gap: 0.0016, round: RAD * 0.9 * share, neck: 0.3 / share });
+  const wrap = (share, color, open) => layer({ r: RAD * share, color, inner: 0x7d7258, cut: Math.cos(open), hops: HOPS[0], gap: 0.0018, round: RAD * 0.9 * share, neck: 0.3 / share });
   // Original: four layers of the sheath, each cut back a little further, on an axon; a gap between beads
   const orig = [wrap(1, 0xebe2c8, 1.08), wrap(0.84, 0xd3c59e, 0.87), wrap(0.68, 0xefe6cc, 0.66), wrap(0.52, 0xc9b88e, 0.45), layer({ r: RAD * 0.34, color: 0xe59aa6 })];
   // Perfect: one sleeve with a window now and then, a wide space of fluid, a thin axon
-  const perf = [layer({ r: RAD, color: 0xebe2c8, inner: 0x263a66, cut: Math.cos(1.08), hops: HOPS[1], gap: 0.003, hole: true }), layer({ r: RAD * 0.2, color: 0xe59aa6 }), layer({ r: RAD * 0.88, color: 0x5f93e6, alpha: 0.3, order: 4 })];
+  const perf = [layer({ r: RAD, color: 0xebe2c8, inner: 0x263a66, cut: Math.cos(1.08), hops: HOPS[1], gap: 0.0034, hole: true }), layer({ r: RAD * 0.2, color: 0xe59aa6 }), layer({ r: RAD * 0.88, color: 0x5f93e6, alpha: 0.3, order: 4 })];
   const axon = [orig[4], perf[1]];
-  const candle = P.pipe(T3, P.tube(T3, [[FLAME[0], 0.2, FLAME[2]], [FLAME[0], FLAME[1], FLAME[2]]], { n: 1, m: 18 }), { r: 0.012, color: 0xe8e0cc });
-  S.scene.add(candle);
-  const moving = [...arm, ...orig, ...perf];
+  S.scene.add(P.pipe(T3, P.tube(T3, [[WICK[0], 0.6, WICK[2]], [WICK[0], WICK[1] - 0.004, WICK[2]]], { n: 1, m: 18 }), { r: 0.013, color: 0xe8e0cc }));
+  const moving = [...bones, skin, ...orig, ...perf];
   for (const m of moving) m.material.uniforms.uElbow.value.set(ELBOW[0], ELBOW[1], ELBOW[2]);
-  const dots = M.points(T3, 120, { depth: false });
+  const dots = M.points(T3, 140, { depth: false });
   S.scene.add(dots.mesh);
 
-  const cam = S.camera, tanF = Math.tan(FOV * Math.PI / 360), q = [0, 0, 0], a3 = [0, 0, 0], b3 = [0, 0, 0], pt = [0, 0], pt2 = [0, 0];
+  const cam = S.camera, tanF = Math.tan(FOV * Math.PI / 360), q = [0, 0, 0], a3 = [0, 0, 0], b3 = [0, 0, 0], pt = [0, 0];
   // A camera that looks at `tg` from `yaw` round and `pitch` up, far enough for a box of `size` metres.
   const orbit = (tg, size, yaw, pitch, aspect) => {
     const d = 1.04 * Math.max(size[1] / 2 / tanF, size[0] / 2 / (tanF * aspect));
@@ -72,46 +77,48 @@ export async function myelin(ctx) {
   await S.run((mix, i, box) => {
     const T = st.t, since = T - SENT, sk = clamp(since / CROSS[i]), arrived = since - CROSS[i], arrive = SENT + CROSS[i];
     const n = HOPS[i], pos = sk * n, node = Math.floor(pos), s = Math.min(1, (node + smooth(0.55, 1, pos - node)) / n);
-    const bend = arrived < 0 ? 0 : 0.56 * smooth(0, 0.16, arrived) * (1 - 0.22 * smooth(0.5, 2.2, arrived));    // the flinch: fast away, then held
+    const bend = REST + (arrived < 0 ? 0 : 0.5 * smooth(0, 0.16, arrived) * (1 - 0.2 * smooth(0.5, 2.2, arrived)));   // the flinch: fast away, then held
+    const onArmAt = (x, out) => P.bent(fb.at(x, out), bend, ELBOW, out);
     for (const m of moving) m.material.uniforms.uBend.value = bend;
     for (const m of orig) m.visible = !i;
     for (const m of perf) m.visible = !!i;
-    const sk3 = arm[3].material.uniforms; sk3.uGlass.value = 0.9; sk3.uAlpha.value = 0.95; sk3.uPow.value = 2;
-    for (let k = 0; k < 3; k++) { const u = arm[k].material.uniforms; u.uGlass.value = 0.42; u.uAlpha.value = 0.8; }
     const live = since >= 0 && arrived < 0.4;
-    fb.at(s, q); P.bent(q, bend, ELBOW, q);
-    M.glow(axon[i].material, 0, q, 0.03, WARM, live ? 1.1 : 0);
+    fb.at(s, q);
+    M.glow(axon[i].material, 0, P.bent(q, bend, ELBOW, b3), 0.03, WARM, live ? 1.1 : 0);
+    // the hand over the flame: the longer it stays, the more it burns
+    const on = smooth(2.7, 3, T), burn = on * clamp((T - 3) / CROSS[0] + 0.12) * (1 - smooth(0.15, 1.5, arrived));
+    M.glow(skin.material, 0, PALM, 0.09, [1, 0.24, 0.1], 9 * burn);
+    M.glow(bones[1].material, 0, PALM, 0.09, [1, 0.24, 0.1], 1.5 * burn);
 
-    // the camera: the whole arm, into the fibre, back out for the flame, down the fibre with the signal, the hand
-    const aspect = box.w / box.h, into = st.span(0.5, 2.1) - st.span(2.3, 3), ride = st.span(SENT - 0.1, SENT + 0.7), toHand = smooth(arrive - 0.8, arrive - 0.12, T);
+    // the camera: the whole arm, into the fibre, back out for the flame, along the fibre beside the signal, the hand
+    const aspect = box.w / box.h, into = st.span(0.5, 2) - st.span(2.3, 3), ride = st.span(SENT - 0.15, SENT + 0.6), toHand = smooth(arrive - 0.75, arrive - 0.15, T), out = smooth(arrive + 1.2, arrive + 2.6, T);
     const sc = i ? 0.2 : 3 / 18;
-    let c = orbit([0.225, 1.04, 0.03], [0.3, 0.9], 0.5, 0.04, aspect);
-    c = blend(c, orbit(fb.at(sc, a3).slice(), [0.045, 0.062], 0.42, 0.26, aspect), into);
-    fb.at(Math.max(0, sk - 0.14), a3); fb.at(Math.min(1, sk + 0.08), b3);
-    c = blend(c, [[a3[0] + SIDE[0] * 0.05, a3[1] + SIDE[1] * 0.05 + 0.012, a3[2] + SIDE[2] * 0.05], b3.slice()], ride);
-    c = blend(c, orbit([0.262, 0.87, 0.12], [0.4, 0.46], 0.3, 0.1, aspect), toHand);
-    c = blend(c, orbit([0.235, 1.03, 0.07], [0.44, 0.92], 0.45, 0.05, aspect), st.span(10, 11.4));
-    cam.aspect = aspect; cam.position.set(c[0][0], c[0][1], c[0][2]); cam.up.set(0, 1, 0); cam.lookAt(c[1][0], c[1][1], c[1][2]);
+    let c = orbit([0.235, 1.18, 0.16], [0.56, 0.52], 0.32, 0.14, aspect);
+    c = blend(c, orbit(fb.at(sc, a3).slice(), [0.036, 0.048], 0.5, 0.25, aspect), into);
+    fb.at(clamp(sk - 0.1), a3); for (let k = 0; k < 3; k++) a3[k] += SIDE[k] * 0.085;
+    P.bent(a3, bend, ELBOW, a3); onArmAt(clamp(sk + 0.035), b3);
+    c = blend(c, [a3.slice(), b3.slice()], ride);
+    P.bent(HAND, REST + (bend - REST) * 0.6, ELBOW, b3); b3[1] -= 0.012;         // the hand and the flame; it follows the hand part of the way up
+    c = blend(c, orbit(b3.slice(), [0.32, 0.3], 0.4, 0.14, aspect), toHand);
+    c = blend(c, orbit([0.235, 1.22, 0.15], [0.6, 0.6], 0.36, 0.14, aspect), out);
+    const tilt = ride * (1 - toHand);                                  // looking along the fibre, "up" leans forward so the view never rolls over
+    cam.aspect = aspect; cam.position.set(c[0][0], c[0][1], c[0][2]); cam.up.set(0, 1 - 0.4 * tilt, 0.8 * tilt).normalize(); cam.lookAt(c[1][0], c[1][1], c[1][2]);
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
 
     dots.begin();
     // every gap (or window) of the fibre: lit as the signal reaches it
     for (let j = 0; j <= n; j++) {
-      const x = j / n, a = since >= 0 && s >= x - 1e-4 ? Math.max(0, 1 - (s - x) / (1.5 / n)) * (arrived > 0.4 ? 0 : 1) : 0;
-      fb.at(x, a3); P.bent(a3, bend, ELBOW, a3);
-      dots.put(a3[0], a3[1], a3[2], WARM, RAD * (0.42 + 1.1 * a), 0.3 + 0.7 * a);
+      const x = j / n, a = since >= 0 && s >= x - 1e-4 && arrived < 0.4 ? Math.max(0, 1 - (s - x) / (1.5 / n)) : 0;
+      onArmAt(x, a3);
+      dots.put(a3[0], a3[1], a3[2], WARM, RAD * (0.3 + 0.75 * a), 0.12 + 0.5 * a);
     }
-    if (since >= 0 && arrived < 0) dots.put(q[0], q[1], q[2], [1, 0.97, 0.82], RAD * 1.5, 1);
-    // the flame under the hand, and what it does to the fingers while they stay in it
-    const on = smooth(2.7, 3, T);
+    if (since >= 0 && arrived < 0) { P.bent(q, bend, ELBOW, a3); dots.put(a3[0], a3[1], a3[2], [1, 0.97, 0.82], RAD * 0.7, 0.7); }
+    // the flame under the hand
     if (on > 0) {
-      for (let k = 0; k < 14; k++) {
-        const hgt = k / 13, fl = 0.85 + 0.15 * Math.sin(T * 19 + k * 1.7);
-        dots.put(FLAME[0] + 0.004 * (1 - hgt) * Math.sin(T * 13 + k * 2.3), FLAME[1] + 0.006 + 0.054 * hgt * on * fl, FLAME[2] + 0.004 * (1 - hgt) * Math.cos(T * 11 + k * 1.9), mixv([1, 0.92, 0.55], [1, 0.46, 0.1], hgt), 0.0078 * (1 - 0.7 * hgt) * on, 0.9);
+      for (let k = 0; k < 22; k++) {
+        const hgt = k / 21, fl = 0.85 + 0.15 * Math.sin(T * 19 + k * 1.7);
+        dots.put(WICK[0] + 0.004 * (1 - hgt) * Math.sin(T * 13 + k * 2.3), WICK[1] + 0.004 + 0.056 * hgt * on * fl, WICK[2] + 0.004 * (1 - hgt) * Math.cos(T * 11 + k * 1.9), mixv([1, 0.92, 0.55], [1, 0.46, 0.1], hgt), 0.0095 * (1 - 0.78 * hgt) * on, 0.5);
       }
-      const burn = clamp((T - 3) / CROSS[0]) * (1 - smooth(0, 0.5, arrived));
-      P.bent(TIP, bend, ELBOW, a3);
-      dots.put(a3[0], a3[1], a3[2], [1, 0.2, 0.08], 0.01 + 0.014 * burn, on * (0.25 + 0.75 * burn) * (1 - smooth(0.1, 0.6, arrived)));
     }
     dots.end(cam, S.pxHigh());
 
@@ -160,8 +167,11 @@ export async function noise(ctx) {
   // the fibre's radius and a channel's radius in the picture, and how many of the channels are left
   const RV = (th) => lerp(0.34, 0.1, Math.pow(th, 0.7)), CV = (th) => lerp(0.013, 0.05, Math.pow(th, 1.2)), CV0 = CV(0.04), LEFT = (th) => lerp(1, 0.3, th);
   // channels on the part of the outside that faces us, and on the far wall seen through the opening
-  const chans = Array.from({ length: NCH }, (_, k) => { const inner = k % 2; return { x: (r() * 2 - 1) * 1.8, phi: inner ? lerp(3.8, 5, r()) : lerp(1.75, 2.7, r()), u: r(), inner, last: -9 }; });
-  Object.assign(chans[0], { x: 0.2, phi: 2.25, u: 0.05 });           // the one the words point at
+  const chans = Array.from({ length: NCH }, (_, k) => { const inner = k % 2; return { x: (r() * 2 - 1) * 1.8, phi: inner ? lerp(5.25, 6.05, r()) : lerp(1.3, 2.5, r()), u: r(), inner, last: -9 }; });
+  Object.assign(chans[0], { x: 0.1, phi: 1.9, u: 0.05 });           // the one the words point at
+  // the channels still there in the thin fibre stand clear of each other (one too close leaves on the way)
+  const ZF = CV(1) / CV0, kept = [];
+  for (const c of chans) { if (c.u > 0.4) continue; if (kept.some((o) => Math.abs(o.x - c.x) * ZF < 0.15)) c.u += 0.45; else kept.push(c); }
   // chance openings of single channels, all the time; in a thin enough fibre one of them is a spike
   const EV = [];
   for (let k = 0; k < N; k++) {
@@ -176,13 +186,13 @@ export async function noise(ctx) {
 
   const S = await M.stage(ctx, [], { fov: 30 });
   if (!S) return null;
-  const T3 = S.THREE, CUT = 0.7, OPEN = 0.9;
+  const T3 = S.THREE, CUT = 0.5, OPEN = 0.68;
   const tb = P.tube(T3, [[-3.4, 0, 0], [3.4, 0, 0]], { n: 40, m: 44 });
-  const wall = [P.pipe(T3, tb, { color: 0x7f8ad6, inner: 0x2a3168, cut: Math.cos(OPEN) }), P.pipe(T3, tb, { color: 0x39417c, inner: 0x39417c, cut: Math.cos(OPEN) })];
+  const wall = [P.pipe(T3, tb, { color: 0x7480d8, inner: 0x6258a8, cut: Math.cos(OPEN), lift: 0.1 }), P.pipe(T3, tb, { color: 0x6258a8, inner: 0xb0a0f0, cut: Math.cos(OPEN), lift: 0.16 })];
   for (const m of wall) { m.material.uniforms.uCutDir.value.set(0, Math.cos(CUT), Math.sin(CUT)); S.scene.add(m); }
   const lips = [CUT - OPEN, CUT + OPEN].map((phi) => { const m = new T3.Mesh(new T3.PlaneGeometry(6.8, 1), new T3.MeshBasicMaterial({ color: 0xaab4f0, side: T3.DoubleSide })); m.matrixAutoUpdate = false; S.scene.add(m); return { m, phi }; });
-  const ring = new T3.InstancedMesh(new T3.TorusGeometry(1, 0.42, 8, 20), new T3.MeshStandardMaterial({ roughness: 0.45, metalness: 0 }), NCH);
-  const plug = new T3.InstancedMesh(new T3.CylinderGeometry(0.64, 0.64, 1, 14), new T3.MeshStandardMaterial({ roughness: 0.6, metalness: 0, color: 0x1b2150 }), NCH);
+  const ring = new T3.InstancedMesh(new T3.TorusGeometry(1, 0.32, 8, 22), new T3.MeshStandardMaterial({ roughness: 0.45, metalness: 0 }), NCH);
+  const plug = new T3.InstancedMesh(new T3.CylinderGeometry(0.74, 0.74, 1, 14), new T3.MeshStandardMaterial({ roughness: 0.6, metalness: 0, color: 0x1b2150 }), NCH);
   ring.frustumCulled = plug.frustumCulled = false;
   const sun = new T3.DirectionalLight(0xffffff, 2);
   sun.position.set(-0.5, 1, 1.3);
@@ -195,16 +205,16 @@ export async function noise(ctx) {
     const T = st.t, thin = thinAt(T), p = Pn(T), R = RV(thin), cv = CV(thin), z = cv / CV0, thick = cv * 0.9, mid = R - thick / 2;
     wall[0].material.uniforms.uR.value = R; wall[1].material.uniforms.uR.value = R - thick;
     for (const l of lips) { const cy = Math.cos(l.phi), sy = Math.sin(l.phi); l.m.matrix.set(1, 0, 0, 0, 0, cy * thick, -sy, cy * mid, 0, sy * thick, cy, sy * mid, 0, 0, 0, 1); l.m.matrixWorldNeedsUpdate = true; }
-    S.look(box, { yaw: 1.3 + 0.08 * st.span(0, 12.6), pitch: 0.46, target: [0, 0, 0], size: [lerp(2.5, 1.5, smooth(3, 8.8, T)), lerp(2.2, 1.34, smooth(3, 8.8, T))], shift: [0, -0.21], margin: 1 });
+    S.look(box, { yaw: 1.47 + 0.07 * st.span(0, 12.6), pitch: 0.42, target: [0, 0, 0], size: [0.8, lerp(1.7, 1.08, smooth(3, 8.8, T))], shift: [0, -0.23], margin: 1 });
 
     dots.begin();
     // the spikes on the fibre: the real ones cross from the left; the false ones start at a channel and run both ways
-    M.dark(wall[0].material);
+    M.dark(wall[0].material); M.dark(wall[1].material);
     let src = 0;
     const front = (x, rgb) => {
       if (Math.abs(x) > HALF + 0.6 || src > 7) return;
-      M.glow(wall[0].material, src++, [x, 0, 0], R + 0.46, rgb, 0.95);
-      dots.put(x, 0, 0, rgb, (R * 1.5 + 0.12) / 5.2 * 2.2, 0.5);
+      M.glow(wall[0].material, src, [x, 0, 0], R + 0.46, rgb, 0.55); M.glow(wall[1].material, src++, [x, 0, 0], R + 0.46, rgb, 0.4);
+      dots.put(x, 0, 0, rgb, (R * 1.5 + 0.12) / 5.2 * 2.2, 0.22);
     };
     const k0 = T % PERIOD;
     if (k0 < CROSS) front((k0 / CROSS * 2 - 1) * HALF, SIG3);
@@ -222,11 +232,12 @@ export async function noise(ctx) {
     }
     // the channels: a ring through the membrane, and its plug while it is shut
     chans.forEach((c, k) => {
-      const here = clamp((LEFT(thin) - c.u) / 0.05), x = c.x * z, cy = Math.cos(c.phi), sy = Math.sin(c.phi), cs = Math.abs(x) < HALF + 0.8 ? cv * here : 0, dz = thick * 1.5, on = open.has(c);
-      m4.set(cs, 0, 0, x, 0, sy * cs, cy * dz, cy * mid, 0, -cy * cs, sy * dz, sy * mid, 0, 0, 0, 1);
+      const here = clamp((LEFT(thin) - c.u) / 0.05), x = c.x * z, cy = Math.cos(c.phi), sy = Math.sin(c.phi), cs = Math.abs(x) < HALF + 0.8 ? cv * here : 0, dz = thick * 1.25, on = open.has(c);
+      const at = c.inner ? R - thick : R;                             // the ring stands a little proud of the membrane, on the side we see
+      m4.set(cs, 0, 0, x, 0, sy * cs, cy * dz, cy * at, 0, -cy * cs, sy * dz, sy * at, 0, 0, 0, 1);
       ring.setMatrixAt(k, m4);
       ring.setColorAt(k, on ? tint.setRGB(1, 0.86, 0.42) : tint.setRGB(0.66, 0.71, 0.98));
-      const ps = on ? 0 : cs, dy = thick * 0.9;
+      const ps = on ? 0 : cs, dy = thick * 1.2;
       m4.set(ps, 0, 0, x, 0, cy * dy, -sy * ps, cy * mid, 0, sy * dy, cy * ps, sy * mid, 0, 0, 0, 1);
       plug.setMatrixAt(k, m4);
     });
@@ -247,7 +258,8 @@ export async function noise(ctx) {
     text(g, kit, 'Ion channels', lx, ly, { size, align: 'center', color: '#c9d1e0' });
     if (p > 0.02) {                                                   // how thin it is by now
       const a = smooth(0.02, 0.5, p);
-      S.at([1.02, R, 0], box, pt); S.at([1.02, -R, 0], box, pt2);
+      const bx = 0.62 * (lerp(1.7, 1.08, smooth(3, 8.8, T)) + 0.17) * w / h / 2;   // well inside the picture at any width
+      S.at([bx, R, 0], box, pt); S.at([bx, -R, 0], box, pt2);
       const x = pt[0], top = Math.min(pt[1], pt2[1]), low = Math.max(pt[1], pt2[1]);
       g.strokeStyle = `rgba(255,150,130,${a})`; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x - 6, top); g.lineTo(x + 6, top); g.moveTo(x - 6, low); g.lineTo(x + 6, low); g.moveTo(x, top - 15 * u); g.lineTo(x, top); g.moveTo(x, low); g.lineTo(x, low + 15 * u); g.stroke();
       text(g, kit, '~0.1 µm', x, top - 24 * u, { size, align: 'center', color: `rgba(255,170,150,${a})`, weight: 600 });

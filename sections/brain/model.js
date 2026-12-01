@@ -26,7 +26,14 @@ function subset(buf, want) {
   return out.buffer;
 }
 
-async function loadBody(ctx, THREE, want) {
+// The kit's own pause ("let the page paint and answer a tap before the next heavy step"): `rest()` waits
+// one frame when the work since the last pause has taken over 30 ms, so no step freezes the page.
+function pacer(breathe) {
+  let since = performance.now();
+  return async (always) => { if (always || performance.now() - since > 30) { await breathe(); since = performance.now(); } };
+}
+
+async function loadBody(ctx, THREE, want, rest) {
   const need = want.filter((k) => !cache.has(k));
   if (need.length) {
     try {
@@ -35,13 +42,17 @@ async function loadBody(ctx, THREE, want) {
       if (v) url.searchParams.set('v', v);            // the same address js/scene.js used: served from the browser's cache
       const res = await fetch(url);
       if (!res.ok) throw new Error('model ' + res.status);
+      const sub = subset(await res.arrayBuffer(), need);
+      await rest(true);
       const loader = new GLTFLoader();
       loader.setMeshoptDecoder(MeshoptDecoder);
-      const gltf = await loader.parseAsync(subset(await res.arrayBuffer(), need), '');
+      const gltf = await loader.parseAsync(sub, '');
       gltf.scene.updateMatrixWorld(true);
-      const p = new THREE.Vector3();
-      gltf.scene.traverse((o) => {
-        if (!o.isMesh || !o.userData || !o.userData.id) return;
+      await rest(true);
+      const p = new THREE.Vector3(), found = [];
+      gltf.scene.traverse((o) => { if (o.isMesh && o.userData && o.userData.id) found.push(o); });
+      for (const o of found) {
+        await rest();
         const src = o.geometry.attributes.position, shade = o.geometry.attributes.color;
         const pos = new Float32Array(src.count * 3), ao = new Float32Array(src.count);
         for (let i = 0; i < src.count; i++) {
@@ -51,7 +62,7 @@ async function loadBody(ctx, THREE, want) {
         }
         cache.set(o.userData.id + '.' + o.userData.sub, { pos, idx: Uint32Array.from(o.geometry.index.array), ao });
         o.geometry.dispose();
-      });
+      }
     } catch (e) { console.error('section visual: ' + (e.message || e)); return null; }
   }
   if (ctx.dead) return null;
@@ -61,28 +72,42 @@ async function loadBody(ctx, THREE, want) {
 }
 
 // A BufferGeometry from a part; keep(x, y, z) on each triangle's centre cuts it down (a head out of the skin).
-function geometry(THREE, part, keep) {
-  const { pos, idx, ao } = part;
-  let index = idx;
-  if (keep) {
-    const out = [];
-    for (let i = 0; i < idx.length; i += 3) {
-      const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
-      if (keep((pos[a] + pos[b] + pos[c]) / 3, (pos[a + 1] + pos[b + 1] + pos[c + 1]) / 3, (pos[a + 2] + pos[b + 2] + pos[c + 2]) / 3)) out.push(idx[i], idx[i + 1], idx[i + 2]);
+// The cut-down arrays are kept (per part and per keep function), so the next screen that shows the same
+// piece gets it at once.
+const made = new Map();             // part key -> [{ keep, P, S, I, N }]
+function geometry(THREE, name, part, keep) {
+  let list = made.get(name);
+  if (!list) made.set(name, list = []);
+  let hit = list.find((e) => e.keep === keep);
+  if (!hit) {
+    const { pos, idx, ao } = part;
+    let index = idx;
+    if (keep) {
+      const out = [];
+      for (let i = 0; i < idx.length; i += 3) {
+        const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
+        if (keep((pos[a] + pos[b] + pos[c]) / 3, (pos[a + 1] + pos[b + 1] + pos[c + 1]) / 3, (pos[a + 2] + pos[b + 2] + pos[c + 2]) / 3)) out.push(idx[i], idx[i + 1], idx[i + 2]);
+      }
+      index = out;
     }
-    index = out;
-  }
-  const map = new Int32Array(pos.length / 3).fill(-1), P = [], S = [], I = new Uint32Array(index.length);
-  for (let i = 0; i < index.length; i++) {
-    const k = index[i];
-    if (map[k] < 0) { map[k] = P.length / 3; P.push(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]); S.push(ao[k]); }
-    I[i] = map[k];
+    const map = new Int32Array(pos.length / 3).fill(-1), P = [], S = [], I = new Uint32Array(index.length);
+    for (let i = 0; i < index.length; i++) {
+      const k = index[i];
+      if (map[k] < 0) { map[k] = P.length / 3; P.push(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]); S.push(ao[k]); }
+      I[i] = map[k];
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
+    g.setIndex(new THREE.BufferAttribute(I, 1));
+    g.computeVertexNormals();
+    hit = { keep, P: g.attributes.position.array, S: new Float32Array(S), I, N: g.attributes.normal.array };
+    list.push(hit);
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
-  g.setAttribute('shade', new THREE.BufferAttribute(new Float32Array(S), 1));
-  g.setIndex(new THREE.BufferAttribute(I, 1));
-  g.computeVertexNormals();
+  g.setAttribute('position', new THREE.BufferAttribute(hit.P, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(hit.N, 3));
+  g.setAttribute('shade', new THREE.BufferAttribute(hit.S, 1));
+  g.setIndex(new THREE.BufferAttribute(hit.I, 1));
   return g;
 }
 
@@ -110,8 +135,17 @@ void main() {
 const FS = `
 precision highp float;
 uniform vec3 uBase, uRim; uniform float uAlpha, uGlass, uHot, uFail, uSpark, uTime, uDeep, uCut, uFade, uPow, uPress;
-uniform vec4 uSrc[8]; uniform vec4 uGlow[8];
+uniform vec4 uSrc[8]; uniform vec4 uGlow[8]; uniform vec4 uLimb[4]; uniform float uLimbOn;
 varying vec3 vN, vV, vP; varying float vAo, vW;
+// How far a point is outside a limb: a chain of three round sleeves, each end with its own radius (uLimb).
+float limb(vec3 p) {
+  float d = 1e3;
+  for (int i = 0; i < 3; i++) {
+    vec3 a = uLimb[i].xyz, ab = uLimb[i + 1].xyz - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
+    d = min(d, length(p - a - ab * t) - mix(uLimb[i].w, uLimb[i + 1].w, t));
+  }
+  return d;
+}
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -157,6 +191,7 @@ void main() {
   col = mix(col, uRim, uGlass);
   col = mix(col, vec3(1.0, 0.3, 0.2), uPress * vW);                              // bone under strain: the braincase only
   float alpha = mix(uAlpha, uAlpha * (pow(1.0 - abs(dot(n, v)), uPow) * 0.85 + 0.03), uGlass) * smoothstep(uFade, uFade + 0.07, vP.y);
+  if (uLimbOn > 0.5) alpha *= 1.0 - smoothstep(-0.016, 0.0, limb(vP));           // one limb out of the whole skin, with a soft edge
   gl_FragColor = vec4(col, alpha);
 }`;
 const hex = (THREE, c) => new THREE.Vector3((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255);   // screen colours as they are
@@ -168,7 +203,7 @@ export function lit(THREE, { color = 0xdcaaa2, rim = 0x8fb4e8, alpha = 1, glass 
       uBase: { value: hex(THREE, color) }, uRim: { value: hex(THREE, rim) }, uAlpha: { value: alpha }, uGlass: { value: glass },
       uHot: { value: 0 }, uFail: { value: 0 }, uSpark: { value: 0 }, uTime: { value: 0 }, uDeep: { value: 0 }, uCut: { value: 1e3 }, uFade: { value: -1e3 }, uPow: { value: 2.4 }, uPress: { value: 0 },
       uGrow: { value: 1 }, uFold: { value: 0 }, uPivot: { value: new THREE.Vector3(0, 1.6, -0.02) }, uSrc: { value: four(0.01) }, uGlow: { value: four(0) },
-      uBend: { value: 0 }, uElbow: { value: new THREE.Vector3(0, 0, 0) },
+      uBend: { value: 0 }, uElbow: { value: new THREE.Vector3(0, 0, 0) }, uLimb: { value: four(0.05).slice(0, 4) }, uLimbOn: { value: 0 },
     },
   });
 }
@@ -231,16 +266,28 @@ export function points(THREE, max = 400, { depth = true, solid = false } = {}) {
 //   S.run((mix, i, box) => { ...set uniforms; S.look(box, { yaw, pitch, target, size, shift }); ...draw on S.over.g inside box... });
 // The kit's ctx.body gives the same model with its own materials; this section needs one material that
 // can grow, open, glow and heat, so it reads the model's pieces itself.
-let coarse = 1;      // how much of full sharpness the 3D pictures are drawn at on this machine (see run)
-export async function stage(ctx, want, { fov = 24 } = {}) {
-  // Setting a 3D stage up keeps the page busy for a moment: let the screen that is coming in show first.
-  await new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 300); });
+//   cut: { 'skin.skin': keep } names the keep function a part will be added with, so its piece is cut out
+//   here, between frames, instead of in the middle of the mount (the skin is cut to the head unless told).
+export async function stage(ctx, want, { fov = 24, cut = {} } = {}) {
+  // Setting a 3D stage up keeps the page busy: the heavy steps come one per frame, so the screen that is
+  // coming in shows first and a tap is answered between them.
+  const { breathe } = await import(new URL('../../js/kit.js' + HERE.search, HERE).href);
+  const rest = pacer(breathe);
+  await rest(true);
   if (ctx.dead) return null;
   const s3 = await ctx.three({ fov, near: 0.02, far: 20 });
   if (!s3) return null;
   const { THREE, renderer, scene, camera } = s3;
-  const body = await loadBody(ctx, THREE, want);
+  await rest(true);
+  const body = await loadBody(ctx, THREE, want, rest);
   if (!body) { if (!ctx.dead) ctx.stage.dataset.nogl = '1'; return null; }
+  for (const k of want) {
+    await rest();
+    if (ctx.dead) return null;
+    geometry(THREE, k, body[k], k in cut ? cut[k] : k === 'skin.skin' ? SKIN : undefined).dispose();
+  }
+  await rest(true);
+  if (ctx.dead) return null;
   const paint = () => { s3.el.style.background = ctx.split ? `radial-gradient(circle at 25% 44%, #182238, transparent 46%), radial-gradient(circle at 75% 44%, #182238, #06080c 46%)` : `radial-gradient(circle at 50% 44%, #182238, #06080c 78%)`; };
   const over = ctx.canvas();
   const turn = { yaw: 0, pitch: 0, held: false };
@@ -253,7 +300,7 @@ export async function stage(ctx, want, { fov = 24 } = {}) {
   const tanF = Math.tan(fov * Math.PI / 360), up = new THREE.Vector3(), tg = new THREE.Vector3();
   const S = {
     s3, THREE, scene, camera, body, over, turn,
-    add(name, mat, keep) { const m = new THREE.Mesh(geometry(THREE, body[name], keep), mat); scene.add(m); return m; },
+    add(name, mat, keep) { const m = new THREE.Mesh(geometry(THREE, name, body[name], keep), mat); scene.add(m); return m; },
     // Put the camera so a box of `size` metres around `target` fills the view. shift = [right, down] moves
     // the subject on the picture, in fractions of the view's height.
     look(box, { yaw = 0, pitch = 0.05, target, size, shift = [0, 0], margin = 1.1 }) {
@@ -272,31 +319,26 @@ export async function stage(ctx, want, { fov = 24 } = {}) {
     at(p, box, out = [0, 0]) { tg.set(p[0], p[1], p[2]).project(camera); out[0] = box.x + (tg.x * 0.5 + 0.5) * box.w; out[1] = (0.5 - tg.y * 0.5) * box.h; return out; },
     pxHigh: () => renderer.domElement.height,
     // draw(mix, i, box) and a render for every visible side: side by side on a wide stage, and a wipe
-    // from one to the other while the switch is flipped (as the kit's s3.sides does, plus the 2D canvas).
+    // from one to the other while the switch is flipped (the kit's s3.sides, plus the 2D canvas).
     run(draw, opts) {
-      // Three savings, all for machines that draw slowly (a browser without a graphics chip takes about
-      // half a second for one full-size frame, measured 2026-11-30 in headless Chromium):
+      // Two savings for machines that draw slowly (a browser without a graphics chip takes about half a
+      // second for one full-size frame, measured 2026-11-30 in headless Chromium):
       // - a still picture that is already on screen is not drawn again (the kit asks for a still twice,
       //   and again when the screen is ready; the first two draws are kept for Safari, see kit.js);
-      // - while it plays, the frame after a slow one is given back to the page, so taps are answered;
-      // - four slow frames in a row make the picture coarser (never finer again until the page reloads).
+      // - while it plays, the frame after a slow one is given back to the page, so taps are answered.
+      // (The picture is never made coarser on the way: changing the canvas size after the first draw left
+      // the 3D picture blank in headless WebKit, measured 2026-11-30.)
       // run() resolves once two frames are on screen (or after five seconds), so a mount that awaits it
       // is "ready" with its picture showing, not with a slow frame still on the way.
-      let sized = 0, shown = '', times = 0, slow = 0, cost = 0, began = 0, rest = false, drawn = 0, done = null;
+      let sized = 0, shown = '', times = 0, began = 0, rest = false, drawn = 0, done = null;
       const first = new Promise((r) => { const timer = setTimeout(r, 5000); done = () => { clearTimeout(timer); r(); }; });
       const setSize = renderer.setSize.bind(renderer);
       renderer.setSize = (...a) => { sized++; setSize(...a); };
       ctx.loop((t, dt) => {
         const now = performance.now(), took = began ? now - began : 0;      // the last drawn frame, from its start to this call
         began = 0;
-        if (dt > 0 && took > 100 && took < 2500) {
-          slow++; cost += took;
-          if (slow >= 4 && coarse > 0.36) { coarse = Math.max(0.35, coarse * ctx.kit.clamp(Math.sqrt(90 / (cost / slow)), 0.45, 0.8)); slow = 0; cost = 0; }
-          if (!rest) { rest = true; return; }
-        } else if (took) { slow = 0; cost = 0; }
+        if (dt > 0 && took > 100 && took < 2500 && !rest) { rest = true; return; }
         rest = false;
-        const ratio = Math.min(2, window.devicePixelRatio || 1) * coarse;
-        if (Math.abs(renderer.getPixelRatio() - ratio) > 1e-3) renderer.setPixelRatio(ratio);
         const key = dt > 0 ? '' : [t, ctx.storyState ? ctx.storyState.t : 0, ctx.mix, ctx.w, ctx.h, ctx.split, turn.yaw, turn.pitch, sized].join('|');
         times = key && key === shown ? times + 1 : 1;
         shown = key;
@@ -306,18 +348,19 @@ export async function stage(ctx, want, { fov = 24 } = {}) {
         paint();
         const g = over.g, w = ctx.w, h = ctx.h, m = ctx.mix;
         g.setTransform(over.dpr, 0, 0, over.dpr, 0, 0); g.clearRect(0, 0, over.w, over.h);
-        const one = (i, x, bw, cx, cw) => {
-          renderer.setViewport(x, 0, bw, h); renderer.setScissor(cx, 0, cw, h);
-          g.save(); g.beginPath(); g.rect(cx, 0, cw, h); g.clip();
+        // The kit renders each visible side (and builds the shaders in the background first); the words
+        // and drawings of a side go on the 2D canvas, inside that side's part of the stage.
+        const before = renderer.info.render.frame;
+        s3.sides((i) => {
+          let x = 0, bw = w, cx = 0, cw = w;
+          if (ctx.split) { x = cx = i ? w / 2 : 0; bw = cw = w / 2; }
+          else if (m > 0.001 && m < 0.999) { cx = i ? 0 : w * m; cw = i ? w * m : w * (1 - m); }
+          camera.aspect = bw / h;
+          g.save(); g.beginPath(); g.rect(cx, 0, cw, h); g.clip(); g.clearRect(cx, 0, cw, h);
           draw(i, i, { x, w: bw, h, i, perfect: i === 1 });
           g.restore();
-          renderer.render(scene, camera);
-        };
-        renderer.setScissorTest(true);
-        if (ctx.split) { one(0, 0, w / 2, 0, w / 2); one(1, w / 2, w / 2, w / 2, w / 2); }
-        else if (m <= 0.001 || m >= 0.999) one(m > 0.5 ? 1 : 0, 0, w, 0, w);
-        else { one(0, 0, w, w * m, w * (1 - m)); one(1, 0, w, 0, w * m); }
-        renderer.setScissorTest(false);
+        });
+        if (renderer.info.render.frame === before) { g.clearRect(0, 0, over.w, over.h); shown = ''; began = 0; return; }   // the shaders are not built yet: no picture, so no words either
         if (++drawn === 2) requestAnimationFrame(done);
       }, opts);
       return first;

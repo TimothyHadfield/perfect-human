@@ -5,38 +5,49 @@
 const Q = new URL(import.meta.url).search;
 const A = await import('./anat.js' + Q);
 const M = await import('./model.js' + Q);
+const P = await import('./tube.js' + Q);
 
 const HEAD = [0, 1.585, -0.005];
 const mixv = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const c01 = (rgb) => [rgb[0] / 255, rgb[1] / 255, rgb[2] / 255];
 
 /* ================= a brain cooling system =================
-   A hard run heats the blood. In the Original it goes straight up into the brain. In the Perfect it first
-   threads a net of fine arteries (a carotid rete, as in a gazelle) that lies in a pool of blood cooled in
-   the nose by breathing, and gives its heat to it.
+   A hard run heats the blood. In the Original the artery goes straight up into the brain. In the Perfect
+   it first fans out into a net of fine arteries (a carotid rete, as in a gazelle) that lies against a vein
+   full of blood cooled in the nose by breathing, gives its heat to it, and joins up again.
+   The vessels are tubes with the blood moving inside them; their colour is the blood's temperature.
    Hidden numbers (not shown): body 37 at rest to 40.6 on the run; the net takes up to 2.7 off; the brain
    follows the blood that reaches it. The only number on screen is Tim's 40 degrees. */
+const ACROSS = [0.58, 0, -0.81], DEEP = [0.81, 0, 0.58];             // across the picture and into it, when the camera is close
 export async function cooling(ctx) {
   const kit = ctx.kit, { lerp, smooth, clamp } = kit;
   const st = A.story(ctx, [{ label: 'Rest', s: 2.4 }, { label: 'Hard run', s: 3.4 }, { label: 'Hot blood', s: 3.8 }, { label: '40°C', s: 4.4, turn: true }], { hold: 1.4, still: 12.6 });
   const S = await M.stage(ctx, M.HEAD_PARTS);
   if (!S) return null;
-  const H = M.head(S, {});
-  const dots = M.points(S.THREE, 640, { depth: false });
+  const H = M.head(S, {}), T3 = S.THREE;
+  const dots = M.points(T3, 40, { depth: false });
   S.scene.add(dots.mesh);
-  const NET = [0.024, 1.566, 0.002];
-  const artery = M.path(S, [[0.038, 1.4, 0.006], [0.036, 1.47, 0.002], [0.032, 1.53, -0.004], [0.03, 1.548, -0.004]]);
-  const through = M.path(S, [[0.03, 1.548, -0.004], [0.027, 1.566, 0.003], [0.021, 1.586, 0.008]]);
-  const vein = M.path(S, [[0.008, 1.59, 0.082], [0.012, 1.578, 0.05], [0.022, 1.568, 0.016], [0.03, 1.556, -0.014], [0.044, 1.49, -0.022], [0.047, 1.4, -0.02]]);
-  const lines = [artery.line(0xc8404c, 0.45), through.line(0xc8404c, 0.45)], cool = vein.line(0x4a86e0, 0.5);
-  const r = kit.rng(12), seeds = Array.from({ length: 640 }, () => [r(), r(), r()]);
-  const strand = (k, s, out) => {                                     // one fine artery of the net
+  const NET = [0.0255, 1.567, 0.002], IN = [0.03, 1.548, -0.004], OUT = [0.021, 1.586, 0.008];
+  const through = M.path(S, [IN, [0.027, 1.566, 0.003], OUT]);
+  const strand = (k, s, out) => {                                     // one fine artery of the net: they fan out, cross and join again
     through.at(s, out);
-    const b = Math.sin(Math.PI * s) * 0.0085, a = k * 0.898 + s * 2.6;
-    out[0] += b * Math.cos(a) * 0.8; out[2] += b * Math.sin(a) * 1.5; out[1] += b * 0.25 * Math.sin(a * 2);
+    const fan = Math.pow(Math.sin(Math.PI * s), 0.6), a = ((k - 3) / 3 * 0.0115 + 0.0022 * Math.sin(s * 9.42 + k * 3.1416)) * fan, d = 0.002 * Math.cos(s * 7 + k * 2.1) * fan;
+    for (let j = 0; j < 3; j++) out[j] += ACROSS[j] * a + DEEP[j] * d;
     return out;
   };
-  const p = [0, 0, 0], pt = [0, 0], AIR = [0.6, 0.82, 1];
+  const line = (fn, n) => Array.from({ length: n + 1 }, (_, j) => fn(j / n, [0, 0, 0]));
+  const vessel = (pts, o, n = 48) => { const m = P.pipe(T3, P.tube(T3, pts, { n, m: 10 }), { alpha: 0.98, depth: false, flow: 0.7, lift: 0.3, lanes: 6, ...o }); S.scene.add(m); return m; };
+  // the cold vein first, so the arteries lie on it; then the artery up the neck, its way through, and the branches over the brain
+  const vein = vessel([[0.008, 1.59, 0.082], [0.012, 1.578, 0.05], [0.02, 1.57, 0.02], [0.024, 1.563, -0.002], [0.034, 1.545, -0.02], [0.044, 1.49, -0.024], [0.047, 1.4, -0.02]].map((p) => [p[0] - DEEP[0] * 0.004, p[1], p[2] - DEEP[2] * 0.004]), { r: 0.0052, color: 0x4a90ea, to: 0x9a6ad8, cells: 60, lanes: 8, order: 8 }, 70);
+  vein.material.uniforms.uMix.value.set(0.3, 0.55);
+  const artery = vessel([[0.038, 1.4, 0.006], [0.036, 1.47, 0.002], [0.032, 1.53, -0.004], IN], { r: 0.0028, cells: 46, order: 9 });
+  const straight = vessel(line((s, o) => through.at(s, o), 8), { r: 0.0026, cells: 13, order: 9 }, 24);
+  const net = Array.from({ length: 7 }, (_, k) => vessel(line((s, o) => strand(k, s, o), 14), { r: 0.00085, cells: 16, lanes: 4, order: 10 }, 40));
+  const over = Array.from({ length: 7 }, (_, k) => vessel([OUT, ...line((s, o) => M.over(k, 0.04 + s * 0.88, o), 7)], { r: 0.001, cells: 40, lanes: 4, order: 9 }));
+  for (const m of net) m.material.uniforms.uMix.value.set(0.15, 0.9);
+  const r = kit.rng(12), seeds = Array.from({ length: 30 }, () => [r(), r(), r()]);
+  const pt = [0, 0], AIR = [0.6, 0.82, 1];
+  const tint = (m, a, b) => { m.material.uniforms.uA.value.set(a[0], a[1], a[2]); m.material.uniforms.uB.value.set(b[0], b[1], b[2]); };
 
   await S.run((mix, i, box) => {
     const T = st.t, run = st.span(2.4, 5.6), e2 = st.span(4.2, 11.6);
@@ -44,32 +55,28 @@ export async function cooling(ctx) {
     const brain = 37.2 + 3.6 * e2 - (i ? 2.7 * smooth(0.05, 0.85, e2) : 0), fail = 0.8 * smooth(40, 40.5, brain);
     M.each(H, (u) => { u.uTime.value = T; });
     const near = st.span(5.6, 7.4) - st.span(9.2, 10.8);
-    H.skin.material.uniforms.uGlass.value = 1; H.skin.material.uniforms.uAlpha.value = lerp(0.9, 0.45, near);
-    const sk = H.skull.material.uniforms; sk.uGlass.value = 0.9; sk.uPow.value = 1.7; sk.uAlpha.value = lerp(1, 0.38, near);   // close up, the bone steps back for the vessels
+    H.skin.material.uniforms.uGlass.value = 1; H.skin.material.uniforms.uAlpha.value = lerp(0.9, 0.4, near);
+    const sk = H.skull.material.uniforms; sk.uGlass.value = 0.9; sk.uPow.value = 1.7; sk.uAlpha.value = lerp(1, 0.3, near);   // close up, the bone steps back for the vessels
     for (const k of ['ear', 'nose']) { H[k].material.uniforms.uGlass.value = 0.8; H[k].material.uniforms.uAlpha.value = 0.9; }
     for (const k of ['cortex', 'cerebellum', 'stem']) { const u = H[k].material.uniforms; u.uHot.value = clamp((brain - 37.2) / 3.7); u.uFail.value = fail; }
     H.cortex.material.uniforms.uSpark.value = 0.3 * (1 - near);     // single cells are not this screen's subject close up
-    cool.visible = i === 1;
     S.look(box, {
-      yaw: lerp(0.3, 0.62, near) + 0.12 * st.span(9.6, 14), pitch: lerp(0.05, -0.08, near), target: mixv(HEAD, NET, near),
-      size: [lerp(0.25, 0.085, near), lerp(0.36, 0.085, near)], shift: [box.w > box.h * 0.9 ? -0.05 : -0.035 * (1 - near), 0], margin: 1.02,
+      yaw: lerp(0.3, 0.62, near) + 0.12 * st.span(9.6, 14), pitch: lerp(0.05, -0.04, near), target: mixv(HEAD, NET, near),
+      size: [lerp(0.25, 0.056, near), lerp(0.36, 0.06, near)], shift: [lerp(box.w > box.h * 0.9 ? -0.05 : -0.035, -0.09, near), 0], margin: 1.02,
     });
 
-    const hot = c01(A.ramp(A.BLOOD, body)), after = c01(A.ramp(A.BLOOD, body - off)), speed = 0.34 + 0.3 * run, size = lerp(0.0019, 0.0011, near);
+    // the blood: its colour is its temperature, and it runs faster on the run
+    const hot = c01(A.ramp(A.BLOOD, body)), after = c01(A.ramp(A.BLOOD, body - off)), u = clamp((T - 2.4) / 3.2), flow = 2.2 * T + 2.4 * (3.2 * (u * u * u - u * u * u * u / 2) + Math.max(0, T - 5.6));
+    tint(artery, hot, hot); tint(straight, hot, hot);
+    for (const m of net) tint(m, hot, after);
+    for (const m of over) tint(m, after, after);
+    for (const m of [vein, artery, straight, ...net, ...over]) m.material.uniforms.uTime.value = flow;
+    vein.visible = i === 1; straight.visible = i === 0;
+    for (const m of net) m.visible = i === 1;
     dots.begin();
-    seeds.forEach(([a, b, c], k) => {
-      const s = (T * speed * (0.8 + 0.4 * c) + a * 7) % 1, jx = (b - 0.5) * 0.004, jz = (c - 0.5) * 0.004, fade = Math.sin(Math.PI * s);
-      if (k < 70) { artery.at(s, p); dots.put(p[0] + jx, p[1], p[2] + jz, hot, size, 0.9); return; }
-      if (k < 180) {
-        if (i) { strand(k % 7, s, p); dots.put(p[0], p[1], p[2], mixv(hot, after, s), size * 0.8, 0.95); } else { through.at(s, p); dots.put(p[0] + jx, p[1], p[2] + jz, hot, size, 0.9); }
-        return;
-      }
-      if (k < 390) { M.over(k % 7, s * 0.92, p); dots.put(p[0] + jx, p[1], p[2] + jz * 2, after, size, fade * 0.9); return; }
-      if (k < 470) { if (i) { vein.at(s, p); dots.put(p[0] + jx, p[1], p[2] + jz, mixv([0.3, 0.62, 1], [0.66, 0.44, 0.92], smooth(0.3, 0.6, s)), size, 0.9); } return; }
-      if (k < 500) {                                                  // breath: in and out at the nose, faster on the run
-        const ph = T * (0.5 + 1.5 * run) + a, d = 0.5 - 0.5 * Math.cos(ph * 6.2832);
-        dots.put(0.006 + jx * 3, 1.572 + jz * 3 - 0.02 * d, 0.1 + 0.07 * d + b * 0.02, AIR, size * 1.3, 0.3 * Math.sin(Math.PI * d));
-      }
+    seeds.forEach(([a, b, c]) => {                                    // breath: in and out at the nose, faster on the run
+      const ph = T * (0.5 + 1.5 * run) + a, d = 0.5 - 0.5 * Math.cos(ph * 6.2832);
+      dots.put(0.006 + (b - 0.5) * 0.012, 1.572 + (c - 0.5) * 0.012 - 0.02 * d, 0.1 + 0.07 * d + b * 0.02, AIR, lerp(0.0025, 0.0014, near), 0.3 * Math.sin(Math.PI * d));
     });
     dots.end(S.camera, S.pxHigh());
 
@@ -80,8 +87,8 @@ export async function cooling(ctx) {
     g.save(); g.setLineDash([4, 3]); g.strokeStyle = 'rgba(255,120,90,.9)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x0 - 12, yOf(40)); g.lineTo(x1 + 12, yOf(40)); g.stroke(); g.restore();
     A.text(g, kit, '40°C', x0 - 16, yOf(40), { size: fs, align: 'right', color: '#ff9c82' });
     if (i && near > 0.05) {
-      S.at([NET[0], NET[1] + 0.012, NET[2]], box, pt);
-      A.text(g, kit, 'Carotid rete', pt[0], Math.max(fs * 1.4 + (ctx.split ? 44 : 34), pt[1] - (big ? 70 : 46)), { size: big ? 15 : 12.5, align: 'center', color: `rgba(232,235,242,${near})`, weight: 600 });
+      S.at([NET[0], NET[1] + 0.02, NET[2]], box, pt);
+      A.text(g, kit, 'Carotid rete', pt[0], Math.max(fs * 1.4 + (ctx.split ? 44 : 34), pt[1] - (big ? 46 : 30)), { size: big ? 15 : 12.5, align: 'center', color: `rgba(232,235,242,${near})`, weight: 600 });
     }
   }, { stillAt: 0 });
   return null;
