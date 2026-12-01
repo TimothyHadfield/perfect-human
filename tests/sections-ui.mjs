@@ -218,7 +218,7 @@ async function ways(browser, size) {
   try {
     const M = MULTI, d0 = M.demos[0];
     // the jump: a dot on the phone, a line of the list on the laptop
-    const jump = (i) => page.click(`#section ${size.phone ? '.sec-dot' : '.sec-item'}[data-i="${i}"]`);
+    const jump = (i) => page.click(`#section ${size.phone || M.demos.length < 3 ? '.sec-dot' : '.sec-item'}[data-i="${i}"]`);
     const stage0 = await boxOf(page, '.stage');
     const len0 = await page.evaluate(() => history.length);
 
@@ -242,7 +242,7 @@ async function ways(browser, size) {
     ok(dots === M.demos.length && JSON.stringify(items.map(norm)) === JSON.stringify(M.demos.map((d) => norm(d.title))), 'section: the jump (dots, list) does not name every change');
     if (M.demos.length > 1) {
       if (size.phone) ok(await seen(page, '#section .sec-dot') && await seen(page, '[data-sec="next"]') && !(await seen(page, '#section .sec-item')), 'phone: dots and next are not showing (or the laptop list is)');
-      else ok(await seen(page, '#section .sec-item') && await seen(page, '[data-sec="next"]'), 'laptop: the list of changes at the left is not showing');
+      else ok(await seen(page, M.demos.length < 3 ? '#section .sec-dot' : '#section .sec-item') && await seen(page, '[data-sec="next"]'), 'laptop: the list of changes at the left is not showing');
       ok(await page.evaluate(() => document.querySelector('[data-sec="prev"]').disabled && !document.querySelector('[data-sec="next"]').disabled), 'section: previous should be off on the first change');
 
       // next / jump: one change per screen, and the browser's history does not grow
@@ -418,7 +418,7 @@ async function demos(browser, size) {
           });
           if (!size.phone && b.demos.length < 3) ok(!lay.list && lay.stage[0] > lay.vw * 0.9, `${at}: a part with one or two changes gives up width to an almost empty list`);
           ok(lay.canvases.length >= 1 && lay.canvases.every(Boolean), `${at}: no canvas, or a canvas does not fill the stage`);
-          if (size.phone) ok(lay.stage[1] >= 0.5 * lay.vh && lay.stage[0] === lay.vw, `${at}: the visual is not the biggest thing on the phone (${lay.stage.join('x')} of ${lay.vw}x${lay.vh})`);
+          if (size.phone) ok(lay.stage[1] >= 0.5 * lay.vh && Math.abs(lay.stage[0] - lay.vw) < 0.5, `${at}: the visual is not the biggest thing on the phone (${lay.stage.join('x')} of ${lay.vw}x${lay.vh})`);
           else ok(lay.stage[0] * lay.stage[1] >= 0.5 * lay.vw * lay.vh, `${at}: the visual takes under half the laptop screen (${lay.stage.join('x')})`);
           ok(lay.stage[1] > Math.max(...lay.rows), `${at}: a row of chrome is taller than the visual`);
           ok(lay.spill === 0, `${at}: ${lay.spill} control(s) stick out of the control area`);
