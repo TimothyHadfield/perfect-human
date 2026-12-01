@@ -81,6 +81,15 @@ export async function density(ctx) {
     return { layers, all };
   });
   const pt = [0, 0], pt2 = [0, 0], p3 = [0, 0, 0], BRAIN = [0, 1.636, -0.022];
+  // One depth layer of one cube, painted once. Further back it is out of focus (the same cells, halved
+  // and stretched back). Painted here, before the first frame, so that frame is as quick as the rest.
+  const tile = (i, z, dpr) => {
+    const stamp = `${dpr}`;
+    let soft = ctx.layer(`c${i}${z}`, stamp, V, V, dpr, (lg) => { lg.globalCompositeOperation = 'lighter'; lg.lineCap = 'round'; for (const c of fields[i].layers[z]) paintCell(lg, c); });
+    for (let d = 2; d <= (z === 2 ? 8 : z === 1 ? 2 : 1); d *= 2) { const from = soft; soft = ctx.layer(`s${d}${i}${z}`, stamp, V / d, V / d, dpr, (lg) => lg.drawImage(from, 0, 0, V / d, V / d)); }
+    return soft;
+  };
+  for (const i of [0, 1]) for (let z = 0; z < 3; z++) tile(i, z, S.over.dpr);
 
   S.run((mix, i, box) => {
     const T = st.t, zoom = st.span(1.3, 5.6), big = i ? 1.04 : 1, F = fields[i];
@@ -105,11 +114,8 @@ export async function density(ctx) {
       g.strokeStyle = `rgba(150,190,255,${0.35 * f})`; g.lineWidth = 1; g.strokeRect(b[0], b[1], b[2], b[2]);
       g.beginPath(); for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { g.moveTo(a[0] + u * a[2], a[1] + v * a[2]); g.lineTo(b[0] + u * b[2], b[1] + v * b[2]); } g.stroke();
       for (let z = 2; z >= 0; z--) {
-        const q = face(z), stamp = `${dpr}`;
-        const tile = ctx.layer(`c${i}${z}`, stamp, V, V, dpr, (lg) => { lg.globalCompositeOperation = 'lighter'; lg.lineCap = 'round'; for (const c of F.layers[z]) paintCell(lg, c); });
-        let soft = tile;                                              // further back: out of focus (the same cells, halved and stretched back)
-        for (let d = 2; d <= (z === 2 ? 8 : z === 1 ? 2 : 1); d *= 2) { const from = soft; soft = ctx.layer(`s${d}${i}${z}`, stamp, V / d, V / d, dpr, (lg) => lg.drawImage(from, 0, 0, V / d, V / d)); }
-        g.globalAlpha = f * [1, 0.85, 0.7][z]; g.drawImage(soft, q[0], q[1], q[2], q[2]);
+        const q = face(z);
+        g.globalAlpha = f * [1, 0.85, 0.7][z]; g.drawImage(tile(i, z, dpr), q[0], q[1], q[2], q[2]);
       }
       g.globalAlpha = 1;
       // counting: a plane sweeps the cube and every cell body it meets is marked

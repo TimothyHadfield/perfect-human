@@ -132,7 +132,8 @@ void main() {
   col += hot * (smoothstep(0.3, 1.0, uHot) * 0.16 * (1.0 - quiet));
   if (!gl_FrontFacing) col *= 0.42;
   float pn = noise(vP * 240.0 + vec3(0.0, uTime * 0.5, 0.0));
-  float tw = step(0.8, hash(floor(vP * 820.0) + floor(uTime * 7.0)));
+  vec3 cp = vP * 640.0, ci = floor(cp);                                          // single cells: round, each on its own clock
+  float tw = step(0.62, hash(ci + floor(uTime * 5.0 + hash(ci) * 5.0))) * smoothstep(0.5, 0.12, length(fract(cp) - 0.5));
   vec3 act = vec3(0.0);
   for (int i = 0; i < 8; i++) {
     float d = distance(vP, uSrc[i].xyz);

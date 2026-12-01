@@ -48,7 +48,7 @@ export async function cooling(ctx) {
     const sk = H.skull.material.uniforms; sk.uGlass.value = 0.9; sk.uPow.value = 1.7; sk.uAlpha.value = lerp(1, 0.38, near);   // close up, the bone steps back for the vessels
     for (const k of ['ear', 'nose']) { H[k].material.uniforms.uGlass.value = 0.8; H[k].material.uniforms.uAlpha.value = 0.9; }
     for (const k of ['cortex', 'cerebellum', 'stem']) { const u = H[k].material.uniforms; u.uHot.value = clamp((brain - 37.2) / 3.7); u.uFail.value = fail; }
-    H.cortex.material.uniforms.uSpark.value = 0.3;
+    H.cortex.material.uniforms.uSpark.value = 0.3 * (1 - near);     // single cells are not this screen's subject close up
     cool.visible = i === 1;
     S.look(box, {
       yaw: lerp(0.3, 0.62, near) + 0.12 * st.span(9.6, 14), pitch: lerp(0.05, -0.08, near), target: mixv(HEAD, NET, near),
@@ -74,7 +74,7 @@ export async function cooling(ctx) {
     dots.end(S.camera, S.pxHigh());
 
     // body and brain, against Tim's 40 degrees
-    const g = S.over.g, big = box.w > 520, tall = box.h * (big ? 0.34 : 0.4), x1 = box.x + box.w - (big ? 54 : 26), x0 = x1 - (big ? 62 : 44), y0 = box.h * 0.5 - tall / 2, y1 = y0 + tall, fs = big ? 13 : 11;
+    const g = S.over.g, big = box.w > 520, tall = box.h * (big ? 0.34 : 0.4), x1 = box.x + box.w - (big ? 54 : 26), x0 = x1 - (big ? 62 : 44), y0 = box.h * (box.h > box.w * 1.15 ? 0.74 : 0.5) - tall / 2, y1 = y0 + tall, fs = big ? 13 : 11;   // a tall stage has room beside the neck
     const yOf = A.thermo(g, kit, x0, y0, y1, body, 'Body', { w: big ? 10 : 8, size: fs });
     A.thermo(g, kit, x1, y0, y1, brain, 'Brain', { w: big ? 10 : 8, size: fs });
     g.save(); g.setLineDash([4, 3]); g.strokeStyle = 'rgba(255,120,90,.9)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x0 - 12, yOf(40)); g.lineTo(x1 + 12, yOf(40)); g.stroke(); g.restore();

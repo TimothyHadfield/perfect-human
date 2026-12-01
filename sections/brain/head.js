@@ -119,7 +119,7 @@ export async function heat(ctx) {
     cu.uFold.value = 0.0024 * more; cu.uDeep.value = 0.34 * more; cu.uSpark.value = lerp(0.25, 0.55, more); cu.uFail.value = fail;
     M.dark(H.cortex.material);
     const near = st.span(5.6, 8) - st.span(9.2, 11);
-    S.look(box, { yaw: -0.2 + 0.5 * st.span(0, 13.4), pitch: 0.1, target: [0, 1.628, -0.022], size: [lerp(0.215, 0.195, near), lerp(0.21, 0.17, near)], shift: [box.w > box.h * 0.9 ? -0.07 : -0.05, 0], margin: 1.04 });
+    S.look(box, { yaw: -0.2 + 0.5 * st.span(0, 13.4), pitch: 0.1, target: [0, 1.628, -0.022], size: [lerp(0.215, 0.195, near), box.w > box.h * 1.3 ? lerp(0.178, 0.16, near) : lerp(0.21, 0.17, near)], shift: [box.w > box.h * 0.9 ? -0.07 : -0.05, 0], margin: 1.04 });
     dots.begin();
     if (cooling > 0 || T > 9.2) {
       const flow = T - 9.2;
