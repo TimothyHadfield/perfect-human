@@ -20,6 +20,7 @@ Turn the site from "pick a part, read text" into **a section per body part full 
 | **Ears (2), Throat (2), Gut (5) stories** | **live 2026-11-30, version .6** | |
 | **Brain story, turn fix** | **live, version .7 (ff08cc6)** | |
 | **Limbs (3), Skin (4), Every cell (4) stories** | **live, version 2026-12-01.2** | see Authorized next steps |
+| **Pelvis (5) stories** | **live, version 2026-12-01.6** | designed from published sources, speculation marked; quotes, whose line is whose, weakest claims: [docs/pelvis-knees-plan.md](docs/pelvis-knees-plan.md) (the data test allows its numbers and animals on these two parts only) |
 | Prior-art notes (`docs/research.md`) | written | nothing equivalent exists; closest: Meet Graham, Alice Roberts' Perfect Body |
 
 ## Authorized next steps
@@ -40,12 +41,12 @@ Turn the site from "pick a part, read text" into **a section per body part full 
     - `perfect-human-etg`, branch `sec-etg`: ears, throat, gut
     - `perfect-human-lsc`, branch `sec-lsc`: limbs, skin, cells
   - Manager, as each reports: look at its screenshots (scratchpad `section-shots/<part>/`), merge its branch into main from this folder (expect one-line conflicts in `sections/index.js`, `tests/data.test.mjs`, `docs/visual-sources.md`, `docs/sections-plan.md`: keep both), run `node tests/data.test.mjs` + `node tests/sections-ui.mjs` for the merged parts + `node tests/ui-flow.mjs`, bump `version.json`, push, live-check, look at the live section at 393 + laptop, `git worktree remove`, tell Tim with its choices and questions. If a builder died: check its worktree's `git log`/status and re-brief only the unfinished parts.
-  - **Spine, pelvis and knees wait for Tim's description**: his notes say only "Redesigned …" and nobody invents the redesign.
+  - The old rule "spine, pelvis and knees wait for Tim's description" was lifted 2026-12-01 (Tim: they "still don't have any visuals or many details on them"): they are designed from published sources and wait for his OK.
   - Phase-1 leftovers worth a pass after phase 2: four Eyes trade-off lines are captions only; the lens eye is small in the laptop side-by-side view; Lungs on a laptop has a nearly empty left column; shader demos redraw every frame even when static; helpers that phase-2 builders had to keep inside their own section files should move into `js/kit.js`.
 - (2026-11-30 · real body model → done, live. 2026-11-29 · v1 → done.)
 
 ## Open for Tim (told to him 2026-11-30; no answer yet)
-- **What the spine, knees and pelvis redesigns are** (needed before those sections can show anything).
+- **OK the pelvis redesigns** (front joint that opens at birth, thicker pelvic floor) and every pelvis line that is ours (table in `docs/pelvis-knees-plan.md`); knees and spine follow.
 - **Body model weight:** cut detail by about a quarter (softer brain and bone) for slow phones, or keep it? Kept; decide after he tries it on his iPhone.
 - Body look choices he didn't specify: glass skin, ivory bones, muted pink/brown organs; heart and liver shown but not selectable; hand and foot bones count as Arms and legs, sacrum with Pelvis, airways with Lungs; knees = kneecaps + bone ends; Extra senses = the nose; the skin's groin smoothed flat (the source body is a nude man); skull, ribs and eyes fade when they hide the picked part; the cell is a hand-built bubble; credit wording and place.
 - Section choices he didn't specify: full-screen section with a zoom-fade; side by side on wide screens; the chosen side is kept between changes; leaving returns with nothing picked; dots instead of a counter; the words "Original" / "Perfect", "Trade-off", "Borrowed from" and every control label; the UV flower pattern is drawn in false colour, not a UV photo. Researched values that drive visuals but are not printed are listed in `docs/visual-sources.md` for him to approve.
