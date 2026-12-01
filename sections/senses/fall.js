@@ -2,7 +2,9 @@
 // The motion and its sources: docs/visual-sources.md.
 // Part of sections/senses.js. Numbers in here drive the picture and are never printed.
 
-const { LUMBAR, NECK, ARM, LEG, BONES, loadBody } = await import('./rig.js' + new URL(import.meta.url).search);
+const Q = new URL(import.meta.url).search;
+const { LUMBAR, NECK, ARM, LEG, BONES, loadBody } = await import('./rig.js' + Q);
+const { thrift } = await import('./cam.js' + Q);
 
 export async function righting(ctx) {
   const { clamp, lerp, smooth, ease } = ctx.kit;
@@ -21,6 +23,7 @@ export async function righting(ctx) {
 
   // the room: a dark floor that fades out, one key light with a shadow, a rim light from behind
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  thrift(ctx, renderer);
   scene.add(new THREE.HemisphereLight(0xfff0de, 0x2b2420, 1.0));
   const key = new THREE.DirectionalLight(0xfff4e6, 2.4);
   key.position.set(-1.6, 6, 3.4);

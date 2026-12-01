@@ -5,6 +5,7 @@
 
 const Q = new URL(import.meta.url).search;
 const { ARM, loadBody } = await import('./rig.js' + Q);
+const { thrift } = await import('./cam.js' + Q);
 
 const HEAT = `
 vec3 kHeat(float t) {
@@ -30,6 +31,7 @@ export async function reachArm(ctx, color = 0xd8a88c) {
   if (ctx.dead || !body || !body.shell) return null;
   scene.add(body.mesh, body.shell);
   renderer.toneMapping = THREE.NoToneMapping;
+  thrift(ctx, renderer);
   const fill = new THREE.AmbientLight(0xffffff, 1), key = new THREE.DirectionalLight(0xffffff, 1);
   key.position.set(-0.55, 0.75, 1); scene.add(fill, key);
   const heat = { value: 0 }, glow = { value: new THREE.Color(0, 0, 0) };

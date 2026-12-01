@@ -9,12 +9,15 @@ const HUES = [[1.0, 0.42, 0.02], [0.0, 0.62, 1.0], [0.5, 0.18, 1.0], [0.05, 0.85
 const FIRST = 2.5, EVERY = 0.92;      // when the first region lights (s), and the gap to the next
 const GROW = 0.12;                    // the cortex's gain in width: 1.12 across is 1.4 times the volume
 
+const { thrift } = await import('./cam.js' + new URL(import.meta.url).search);
+
 export async function cortex(ctx) {
   const { lerp, smooth } = ctx.kit;
   const st = ctx.story([{ label: 'Today', s: 2.2 }, { label: 'New senses', s: 6 }, { label: 'No room', s: 3, turn: true }], { hold: 1.6, still: 9.9 });
   const s3 = await ctx.three({ fov: 30, near: 0.05, far: 30 });
   if (!s3) return null;
-  const { THREE, scene, camera } = s3;
+  const { THREE, renderer, scene, camera } = s3;
+  thrift(ctx, renderer);
   const inner = await ctx.body(s3, { show: ['brain'] });
   if (!inner) { ctx.stage.dataset.nogl = '1'; return null; }
   const box = inner.box('brain.cortex'), C = box.getCenter(new THREE.Vector3()), H = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
