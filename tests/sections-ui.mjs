@@ -174,7 +174,9 @@ const hash = (page) => page.evaluate(() => location.hash);
 const probe = (page) => page.evaluate(() => ({ raf: window.__probe.raf, gl: window.__probe.liveGl(), timers: window.__probe.timers.size, listeners: window.__probe.listeners }));
 const rafIn = async (page, ms) => { const a = (await probe(page)).raf; await page.waitForTimeout(ms); return (await probe(page)).raf - a; };
 const waitDemo = (page, p, d, ms = 60000) => page.waitForFunction(([pp, dd]) => { const s = window.__sections && window.__sections.state(); return !!s && s.open && s.part === pp && (!dd || s.demo === dd) && s.ready; }, [p, d], { timeout: ms });
-const waitBody = (page) => page.waitForFunction(() => { const e = document.querySelector('#section'); return !window.__sections.state().open && (!e || e.hidden); }, null, { timeout: 4000 });
+// A press of Back is taken at once, but the section is hidden by a timer, and a timer waits while a screen that
+// has just been asked for is still being built: measured up to 6.7 s for Skin on the test machine under load.
+const waitBody = (page) => page.waitForFunction(() => { const e = document.querySelector('#section'); return !window.__sections.state().open && (!e || e.hidden); }, null, { timeout: 20000 });
 const waitMix = (page, to) => page.waitForFunction((v) => window.__sections.state().mix === v, to, { timeout: 4000 });
 const frames = (page, n = 2) => page.evaluate((k) => new Promise((r) => { const step = () => (k-- > 0 ? requestAnimationFrame(step) : r()); step(); }), n);
 // Wait until every slide/fade has really finished (the section zooms in; a box measured mid-way is off).
