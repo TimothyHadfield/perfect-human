@@ -547,7 +547,7 @@ export function createScope({ stage, controls, side = 'original', split = false,
     const sh = { el, ok: false, set(n, v) { values[n] = v; }, texture() {}, draw() {} };
     undo.push(() => { el.remove(); live.canvases--; });
     if (!gl) { stage.dataset.nogl = '1'; return sh; }
-    live.gl++;
+    live.gl++; scope.gl = true;
     const two = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
     const compile = (type, src) => {
       const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
@@ -656,7 +656,7 @@ export function createScope({ stage, controls, side = 'original', split = false,
     pending--;
     if (!renderer || dead) { if (renderer) { renderer.dispose(); renderer.forceContextLoss(); } else if (!dead) stage.dataset.nogl = '1'; return null; }
     renderer.debug.checkShaderErrors = false;            // asking for the log makes the page wait for every shader
-    live.gl++; live.canvases++;
+    live.gl++; live.canvases++; scope.gl = true;
     const el = renderer.domElement;
     el.className = 'k-canvas';
     stage.appendChild(el);

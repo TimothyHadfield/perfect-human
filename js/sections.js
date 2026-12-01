@@ -35,6 +35,8 @@ export function createSections(opts) {
   const mods = new Map();            // part id -> Promise<demos[]>
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const st = { part: null, demos: null, i: -1, side: 0, scope: null, handle: null, split: false, open: false, ready: false, tip: false };
+  const safari = /AppleWebKit/.test(navigator.userAgent) && !/Chrom(e|ium)\//.test(navigator.userAgent);
+  let sizeTimer = 0;
   let root = null, el = null, sw = null, seq = 0, mountSeq = 0, timer = 0, routing = false, ro = null;
 
   const has = (id) => !!id && !!SECTIONS[id] && byId.has(id) && !broken.has(id);
@@ -112,6 +114,13 @@ export function createSections(opts) {
     if (wantsSplit(demo, w, h) !== st.split) { mount(st.i); return; }   // crossed between one view and two: start the demo again
     st.scope.fit(w, h);
     try { if (st.handle && st.handle.resize) st.handle.resize(w, h); } catch (e) { console.error(e); }
+    // Safari's engine shows a WebGL picture on and off after its canvas changes size (measured 2026-11-30): build it again
+    // once the turn has settled. Other browsers redraw fine, and keep their place in the story.
+    if (safari && st.scope.gl && (w !== st.w || h !== st.h)) {
+      const scope = st.scope;
+      clearTimeout(sizeTimer);
+      sizeTimer = setTimeout(() => { if (st.scope === scope && st.open) mount(st.i); }, 350);
+    }
   }
 
   /* ---------- one demo on the stage ---------- */
@@ -188,6 +197,7 @@ export function createSections(opts) {
     st.i = i;
     const demo = st.demos[i];
     const w = el.stage.clientWidth, h = el.stage.clientHeight;
+    st.w = w; st.h = h;
     st.split = wantsSplit(demo, w, h);
     if (demo.sides === false) st.side = 0;
     setTip(false);
