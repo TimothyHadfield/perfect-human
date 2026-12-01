@@ -77,7 +77,7 @@ export async function ant(ctx) {
   rg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ropes), 3));
   tent.add(new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0x6b5a45 })));
   for (const z of [L, -L]) { const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, H + 0.12, 8), new THREE.MeshStandardMaterial({ color: 0x5b4632, roughness: 0.8 })); pole.position.set(0, (H + 0.12) / 2, z); tent.add(pole); }
-  tent.rotation.y = 0.75; tent.position.set(-0.5, dune(-0.5, -0.6), -0.6);
+  tent.rotation.y = 1.35; tent.position.set(-0.87, dune(-0.87, 0.14), 0.14);        // the door opens onto HOME, and toward the opening shot
   scene.add(tent);
 
   // the two walks: out together, then one wrong way and one straight home
@@ -153,8 +153,8 @@ export async function ant(ctx) {
     path.where(d - 2.2, q4);
     const ax = p[0] + 0.6 * p[2] - q4[0], az = p[1] + 0.6 * p[3] - q4[1], al = Math.hypot(ax, az) || 1;
     const high = st.span(5.2, 6.6) - st.span(7.6, 9.2), open = 1 - smooth(0.3, 2.8, t), a = Math.atan2(az / al, ax / al) + orb.yaw + 0.42 - 0.25 * high + 1.5 * open;
-    const back = 3.6 + 2.1 * high + 2.0 * open, cx = p[0] - back * Math.cos(a), cz = p[1] - back * Math.sin(a), gy = dune(p[0], p[1]);
-    camera.position.set(cx, Math.max(dune(cx, cz) + 0.5, gy + 1.55 + 2.6 * high + orb.lift * 3), cz);
+    const back = 3.6 + 1.4 * high + 2.0 * open, cx = p[0] - back * Math.cos(a), cz = p[1] - back * Math.sin(a), gy = dune(p[0], p[1]);
+    camera.position.set(cx, Math.max(dune(cx, cz) + 0.5, gy + 1.55 + 2.0 * high + orb.lift * 3), cz);
     camera.fov = Math.atan(Math.tan(40 * Math.PI / 360) * Math.max(1, 1.05 / aspect)) * 360 / Math.PI;
     const far = 0.9 * (1 - open), tx = 0.45 * open * (tent.position.x - p[0]), tz = 0.45 * open * (tent.position.z - p[1]);   // opening shot: the tent and the walker leaving it
     camera.lookAt(p[0] + far * p[2] + tx, gy + 1.0 - 0.3 * high, p[1] + far * p[3] + tz);
