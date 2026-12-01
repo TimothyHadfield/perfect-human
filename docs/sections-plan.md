@@ -386,26 +386,26 @@ Animals: Pit viper, Birds, Sharks and platypus, Seals, Desert ant, Cat.
 | Head size at birth is a hard limit: wider pelvis, or babies born less developed. | trade-off (pelvis) | Same. | open, needs Tim |
 | Redesigned knees. | change | None. | open, needs Tim |
 
-### Arms and legs (open, id `limbs`)
+### Arms and legs (built, `sections/limbs.js`)
 
 Animals: Axolotl, Eel.
 
-| Line | Kind | Visual idea | Status |
+| Line | Kind | Visual | Status |
 |---|---|---|---|
-| Axolotl-style regeneration. | change | A lost fingertip with a time slider: scar tissue closing over, or a bud of cells that grows bone, muscle and skin back. | open |
-| Eel-style electrocytes. | change | A forearm cut open to stacks of flat cells charging like batteries in series; press to discharge. | open |
-| Regeneration vs. cancer risk. | trade-off | One slider for how freely cells divide: faster regrowth, and more cells that do not stop. `sides: false`. | open |
+| Axolotl-style regeneration. | change | Story on the real hand: the index fingertip is lost and clots; a scar closes it for good, or a bud of dividing cells grows bone, tendon, skin and nail back; the hand reaches for a pane of glass and touches it, or stops short. | built (`regen`) |
+| Eel-style electrocytes. | change | Story on the real arm: one nerve signal reaches the forearm; muscle twitches, or stacked flat cells switch together and add their voltage; the lamp at the fingertips lights. Experiment: "Fire". | built (`electro`) |
+| Regeneration vs. cancer risk. | trade-off | Story: the fingertip regrows from dividing cells; one of them does not stop, and its clump outgrows the finished finger. `sides: false`. | built (`risk`) |
 
-### Skin (open)
+### Skin (built, `sections/skin.js`)
 
 Animal: Octopus.
 
-| Line | Kind | Visual idea | Status |
+| Line | Kind | Visual | Status |
 |---|---|---|---|
-| Octopus-style color-changing skin. | change | A forearm over a background to drag; close up, pigment sacs open and close and the skin takes on the pattern. | open |
-| Better sweating. | change | Skin in cross-section with sweat glands at work and a heat picture of the body; effort slider. | open |
-| Lateral line flow sensing. | change | An arm in moving water with an object to drag past: the Perfect skin lights up where it feels the flow. | open |
-| Photosynthetic skin is ruled out: not enough surface area for the power needed. | trade-off | The body's skin laid flat in sunlight against the area that would be needed, drawn to scale without numbers. `sides: false`. | open |
+| Octopus-style color-changing skin. | change | Story: an arm crosses rock, sand and coral; pigment sacs close up; a shark passes it by, or strikes. | built (`color`) |
+| Better sweating. | change | Story: a runner; a block cut from their skin sheds sweat as wasted drops, or as a thin film that leaves as vapor; the runner stops, or runs on. | built (`sweat`) |
+| Lateral line flow sensing. | change | Story: a fish's wake reaches an arm in dark water; one sense organ close up; the hand stays, or turns to the fish. | built (`lateral`) |
+| Photosynthetic skin is ruled out: not enough surface area for the power needed. | trade-off | Story, to scale: the skin unrolled beside its body, the little it powers, and the leaf field that rest and hard work would take. `sides: false`. | built (`photosynthesis`) |
 
 ### Every cell (open, id `cells`)
 
