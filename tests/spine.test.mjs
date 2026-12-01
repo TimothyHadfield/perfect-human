@@ -53,4 +53,7 @@ test('joints: they sit wider step by step from L3 to the sacrum, the order Ward 
 test('speculation is labelled on the screen', () => {
   const src = readFileSync(path.join(dir, 'spine', 'stories.js'), 'utf8'), body = (n) => src.slice(src.indexOf('export async function ' + n), src.indexOf('export async function ', src.indexOf('export async function ' + n) + 10) + 1 || undefined);
   for (const [n, s] of [['load', 'Computer model'], ['feed', 'Untested in people'], ['joints', 'Untested in people'], ['whole', 'Exaggerated'], ['shape', 'Exaggerated']]) assert.ok(body(n).includes(`'${s}'`), n + ': ' + s);
+  // movement drawn larger than life is said on both sides of the three stories that draw it so
+  for (const n of ['load', 'feed', 'joints']) assert.match(body(n), /^    o\.notes\(i \? '[^']+' : '', smooth\(/m, n);
+  assert.ok(src.includes("if (is) this.note(ex > 0.5 ? is + ' · exaggerated' : is); else this.note('Exaggerated', ex);"));
 });

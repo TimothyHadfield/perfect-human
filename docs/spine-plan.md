@@ -7,7 +7,7 @@
 1. **The curve makes vertebrae slide.** Castillo & Lieberman 2015, Evol Med Public Health, PMC4315061 (FT): "Lumbar curvature (lordosis) is one factor that generates shearing between adjacent vertebrae and at intervertebral joints." Most often "between the last lumbar and the sacrum".
 2. **Bending squeezes discs.** Wilke 1999, Spine 24(8):755, PMID 10222525: "relaxed standing, 0.5 MPa; standing flexed forward, 1.1 MPa; … lifting a 20-kg weight with round flexed back, 2.3 MPa". One 70 kg man, one L4-L5 disc ("single-subject design").
 3. **Discs have no blood supply.** Urban 2004, Spine 29(23):2700, PMID 15564919: "The disc is avascular, and the disc cells depend on diffusion from blood vessels at the disc's margins"; "oxygen and glucose concentrations are lowest in the center of the nucleus"; "Loss of nutrient supply can lead to cell death".
-4. **Arching back can crack the lowest arch (spondylolysis).** Ward & Latimer 2005, Spine 30(16):1808, PMID 16103848: facets of L4 and S1 "impinging on adjacent sides of the pars interarticularis during hyperlordosis".
+4. **Arching back can crack the lowest arch (spondylolysis).** Ward & Latimer 2005, Spine 30(16):1808, PMID 16103848: facets of L4 and S1 "impinging on adjacent sides of the par interarticularis during hyperlordosis".
 
 ## Candidate changes
 | Change | Support (quote) | Cost | Verdict |
@@ -25,7 +25,8 @@
 ## What is speculation, and how the screen says so
 - Wider discs: the paper is a computer model → the perfect side says **Computer model**. Its pressure bar is our arithmetic (measured pressure x 1512/1885) and says **Estimate**.
 - More vessels, interlocking joints: proven in cows / armadillos only → **Untested in people**.
-- How far things slide, bulge, pinch or lean is drawn by us, larger than life, not from data. The bone crack is shown as the outcome of the worst case.
+- How far things slide, bulge, pinch or lean is drawn by us, larger than life, not from data → **Exaggerated** at those steps. The bone crack is shown as the outcome of the worst case.
+- Perfect not cracking in the joints story is **reasoned**: Ward & Latimer support only the wider joints ("less likely"), and nobody has tested the combination.
 - Slide and squeeze arrows: weight split along and across the model's own L5-S1 disc (angle measured from its vertices, no number printed).
 - Vessel and cell counts, and the fading of the center, are illustrative.
 

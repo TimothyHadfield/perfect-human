@@ -21,7 +21,17 @@ function words(S, kit, box) {
       g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.arc(pt[0], pt[1], 2.2, 0, 6.2832); g.fill();
       text(g, kit, name, lx, ly, { size, color: `rgba(${color},${a})`, weight: 600 });
     },
-    note(s, a = 1) { if (a > 0.02) text(g, kit, s, box.x + w / 2, h - 22, { size: size * 0.95, color: `rgba(206,214,228,${a})`, align: 'center' }); },
+    // a note at the bottom, on the same dark pill as the captions of the two sides
+    note(s, a = 1) {
+      if (a < 0.02) return;
+      const px = size * 0.95, x = box.x + w / 2, y = h - 22;
+      g.save(); g.shadowBlur = 0; g.font = kit.font(px, 500);
+      const pw = g.measureText(s).width + 20, ph = px + 8;
+      g.fillStyle = `rgba(8,10,15,${0.72 * a})`; g.beginPath(); g.roundRect(x - pw / 2, y - ph / 2, pw, ph, ph / 2); g.fill(); g.restore();
+      text(g, kit, s, x, y, { size: px, color: `rgba(206,214,228,${a})`, align: 'center' });
+    },
+    // what a side is (if anything), joined with the note that its movement is drawn larger than life
+    notes(is, ex) { if (is) this.note(ex > 0.5 ? is + ' · exaggerated' : is); else this.note('Exaggerated', ex); },
     arrow(a, b, color, alpha, name, side = 1) {
       if (alpha < 0.02) return;
       const p = S.at(a, box), q = S.at(b, box), d = Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -140,7 +150,7 @@ export async function load(ctx) {
     text(o.g, kit, MPA[i][n], x0 + bw, by - 15 * Math.max(1, o.u * 0.8), { size: o.size * 1.12, color: '#f2f4f8', weight: 700, align: 'right' });
     o.g.fillStyle = 'rgba(255,255,255,.12)'; o.g.beginPath(); o.g.roundRect(x0, by - 3 * o.u, bw, 7 * o.u, 3.5 * o.u); o.g.fill();
     const f = clamp(bar / 2.5); o.g.fillStyle = `hsl(${lerp(160, 6, smooth(0.15, 0.9, f))} 70% 58%)`; o.g.beginPath(); o.g.roundRect(x0, by - 3 * o.u, bw * f, 7 * o.u, 3.5 * o.u); o.g.fill();
-    if (i) o.note('Computer model', 1);
+    o.notes(i ? 'Computer model' : '', smooth(2.4, 3, t));
     mpa[i] = bar.toFixed(3); ctx.stage.dataset.mpa = mpa.join('|');
   }, { stillAt: 0 });
   return null;
@@ -216,7 +226,7 @@ export async function feed(ctx) {
     dots.end(S.camera, S.pxHigh());
     const o = words(S, kit, box), on = smooth(3, 3.6, t) * (1 - smooth(6.2, 6.8, t));
     o.tag('Vessels', P(0.009, 0.0125), 0.12, -0.14, on); o.tag('Disc', P(-0.015, 0), -0.12, 0.2, on); o.tag('Cells', P(0.003, 0), 0.16, 0.24, smooth(7, 7.6, t) * (1 - smooth(10.4, 11, t)));
-    if (i) o.note('Untested in people', 1);
+    o.notes(i ? 'Untested in people' : '', smooth(6.6, 7.2, t));
   }, { stillAt: 0 });
   return null;
 }
@@ -249,8 +259,9 @@ export async function joints(ctx) {
     for (const k in R.body) { const u = R.body[k].material.uniforms; if (k === 'pelvis.bone') continue; R.body[k].visible = close < 0.97; u.uAlpha.value = (k === 'skin.skin' ? 0.7 : 0.78) * (1 - close); }
     path(t, 0, cam); S.look(box, cam);
     const o = words(S, kit, box);
-    if (i) { o.tag('Extra joints', R.point(1, R.at(1, -0.0265, -0.0265, -0.011)), 0.12, -0.2, smooth(4.2, 4.8, t) * (1 - smooth(9.2, 9.8, t))); o.note('Untested in people', 1); }
+    if (i) { o.tag('Extra joints', R.point(1, R.at(1, -0.0265, -0.0265, -0.011)), 0.12, -0.2, smooth(4.2, 4.8, t) * (1 - smooth(9.2, 9.8, t))); }
     else o.tag('Crack', R.point(0, [arch[0], arch[1], arch[2]]), -0.16, 0.2, smooth(7.2, 7.8, t) * (1 - smooth(9.2, 9.8, t)), '255,150,130');
+    o.notes(i ? 'Untested in people' : '', smooth(3, 3.6, t));
   }, { stillAt: 0 });
   return null;
 }
