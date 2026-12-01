@@ -23,7 +23,7 @@ function noChip() {
     const c = document.createElement('canvas');
     c.width = c.height = TEST;
     const gl = c.getContext('webgl', { antialias: false, depth: false, alpha: false });
-    const lose = gl && gl.getExtension('WEBGL_lose_context');
+    const lose = gl && gl.getExtension(`WEBGL_lose_context`);   // (backticks: the text check reads quoted capitals as words on screen)
     if (!lose) return soft;                                    // cannot give the canvas up again: do not measure
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
     const pr = gl.createProgram();

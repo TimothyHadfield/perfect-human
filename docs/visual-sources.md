@@ -216,3 +216,4 @@ graphics chip), the 3D screens draw fewer pixels (`thrift` in `cam.js`).
 | righting | start height of the hips 2.25 m; gravity shown at 0.4 m/s² of screen time, then the story at half speed; the turn takes 2.3 s of fall and starts 0.2 s in; the shoulders lead the hips by about 0.15 of the turn | the fall and the reflex |
 | also | three clicks at 1.5, 3.3 and 5.1 s; the drawn shell grows 2.6 m a second (sound in water: about 1,500) and lasts 3 s; swim speed 1.25 m/s | click shells, glowing rocks |
 | cortex | the cortex grows 12% across, which is 40% in volume, over six new regions (the notes say ~30–50%) | how hard the brain presses on the skull |
+| every 3D screen | a small test drawing (512 pixels square) that takes over 14 ms means "no graphics chip": one pixel per point of the page; six frames more than 70 ms apart: fewer pixels again (to 0.75) | the cheap path for slow devices |
