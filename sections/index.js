@@ -27,7 +27,7 @@ export const SECTIONS = {
   //
   limbs: null,
   //
-  skin: null,
+  skin: 'skin.js',
   //
   cells: null,
 };

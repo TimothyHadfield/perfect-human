@@ -122,3 +122,51 @@ No photos: everything is drawn in code.
 | one-way | 60 particles per breath | drawing density |
 | one-way | about a fifth of each air sac's air leaves per breath (Original) | how slowly used air clears |
 | one-way | half of each breath goes to the rear air sac, half straight through the lung (Perfect) | the two-breath path |
+
+---
+
+## Skin (`sections/skin.js`, `sections/skin/*.js`)
+
+The body is the site's own anatomical model (its skin surface, given a skeleton). All else is drawn in code.
+
+### Photos
+
+Cropped to a square and recompressed (JPEG). No credit line is required; none is shown.
+
+| File | Used in | Source | Author | Licence |
+|---|---|---|---|---|
+| `assets/sections/skin/rock.jpg` | color | https://polyhaven.com/a/aerial_rocks_02 | Rob Tuytel (Poly Haven) | CC0 |
+| `assets/sections/skin/sand.jpg` | color | https://commons.wikimedia.org/wiki/File:Rippled_wavy_beach_sand_seamless_ground_texture.jpg | Sisters.seamless | CC0 |
+| `assets/sections/skin/coral.jpg` | color | https://commons.wikimedia.org/wiki/File:Galaxea_coral_Saipan_2022.png | NOAA Fisheries / Raymond Boland | Public domain (U.S. federal work) |
+
+### Science
+
+- **color** — Octopus and other cephalopods change color with elastic pigment sacs (yellow, red, brown to
+  black), each pulled open by a ring of tiny muscles, over layers that reflect light (Messenger 2001,
+  "Cephalopod chromatophores", *Biological Reviews* 76:473–528; Hanlon 2007, "Cephalopod dynamic
+  camouflage", *Current Biology* 17:R400–R404). Simplified: the skin copies the photo under it point by
+  point, while a real animal picks one of a few pattern types; how it would know the colors is left out.
+- **sweat** — Sweat cools only where it evaporates; what drips off is wasted, and a wetter, more evenly
+  covered skin loses more heat (Candas, Libert & Vogt 1979, "Human skin wettedness and evaporative
+  efficiency of sweating", *Journal of Applied Physiology* 46:522–528). The notes only say "better", so
+  the Perfect side is one reading: more, smaller glands and a thin even film. Block not to scale.
+- **lateral** — Fish feel water flow with organs on the skin: hair cells of two opposite directions
+  under a jelly cap that the flow bends (Bleckmann & Zelick 2009, "Lateral line system of fish",
+  *Integrative Zoology* 4:13–25; Coombs & van Netten 2005, in *Fish Physiology* vol. 23). The wake is a
+  flat field of spreading (Lamb–Oseen) vortices; its drift to the arm and its slow fade are staged.
+  Original shows no reaction; ordinary skin does feel strong water movement.
+- **photosynthesis** (trade-off) — Plants store at most about five percent of sunlight (Zhu, Long & Ort
+  2008, *Current Opinion in Biotechnology* 19:153–159, give a 4.6 percent limit for C3 and 6 percent for
+  C4 crops). Areas and the level in the body are computed from the values below. The field is counted as
+  fully lit; leaves have their own height only to look like leaves.
+
+### Values used but not shown
+
+| Demo | Value | Used for |
+|---|---|---|
+| color | sacs 1.4–2.2 mm apart, opening from 9 to 56 percent of that; skin follows the floor with half a second's delay | close-up, color change |
+| sweat | 3 large glands against 8 smaller ones across the cut | how much skin is wetted |
+| sweat | a stride rate of 1.32 a second; the Original runner slows and stops | the runner |
+| lateral | 13 swirls, one every 0.3 s; core 3 cm, growing 0.7 cm a second; 9 organs on the forearm and hand | wake, sense organs |
+| photosynthesis | skin 1.8 square meters (1.0 by 1.8), half of it lit; sunlight 200 W a square meter (day and night averaged); 5 percent kept: 9 W | sheet, level in the body |
+| photosynthesis | rest 100 W (10 square meters of lit leaf); hard work 1000 W (100 square meters) | leaf field |

@@ -199,7 +199,7 @@ float sHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32
 vec2 sHash2(vec2 p) { return vec2(sHash(p), sHash(p + 17.31)); }
 float sNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(sHash(i), sHash(i + vec2(1.0, 0.0)), f.x), mix(sHash(i + vec2(0.0, 1.0)), sHash(i + vec2(1.0, 1.0)), f.x), f.y); }
-float sFbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * sNoise(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
+float sFbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 3; i++) { s += a * 1.07 * sNoise(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
 // light bent by waves on the water: thin bright lines that wander
 float sCaustic(vec2 p, float t) { float c = 0.0; mat2 m = mat2(0.8, 0.6, -0.6, 0.8);
   for (int i = 0; i < 3; i++) { p = m * p * 1.35 + 3.1; vec2 q = p + 0.55 * vec2(sin(p.y * 1.7 + t), cos(p.x * 1.9 - t * 0.8)); c += pow(1.0 - abs(sin(q.x + sin(q.y))), 5.0); }

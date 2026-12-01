@@ -394,16 +394,16 @@ Animals: Axolotl, Eel.
 | Eel-style electrocytes. | change | A forearm cut open to stacks of flat cells charging like batteries in series; press to discharge. | open |
 | Regeneration vs. cancer risk. | trade-off | One slider for how freely cells divide: faster regrowth, and more cells that do not stop. `sides: false`. | open |
 
-### Skin (open)
+### Skin (built, `sections/skin.js`)
 
 Animal: Octopus.
 
-| Line | Kind | Visual idea | Status |
+| Line | Kind | Visual | Status |
 |---|---|---|---|
-| Octopus-style color-changing skin. | change | A forearm over a background to drag; close up, pigment sacs open and close and the skin takes on the pattern. | open |
-| Better sweating. | change | Skin in cross-section with sweat glands at work and a heat picture of the body; effort slider. | open |
-| Lateral line flow sensing. | change | An arm in moving water with an object to drag past: the Perfect skin lights up where it feels the flow. | open |
-| Photosynthetic skin is ruled out: not enough surface area for the power needed. | trade-off | The body's skin laid flat in sunlight against the area that would be needed, drawn to scale without numbers. `sides: false`. | open |
+| Octopus-style color-changing skin. | change | Story: an arm crosses rock, sand and coral; pigment sacs close up; a shark passes it by, or strikes. | built (`color`) |
+| Better sweating. | change | Story: a runner; a block cut from their skin sheds sweat as wasted drops, or as a thin film that leaves as vapor; the runner stops, or runs on. | built (`sweat`) |
+| Lateral line flow sensing. | change | Story: a fish's wake reaches an arm in dark water; one sense organ close up; the hand stays, or turns to the fish. | built (`lateral`) |
+| Photosynthetic skin is ruled out: not enough surface area for the power needed. | trade-off | Story, to scale: the skin unrolled beside its body, the little it powers, and the leaf field that rest and hard work would take. `sides: false`. | built (`photosynthesis`) |
 
 ### Every cell (open, id `cells`)
 

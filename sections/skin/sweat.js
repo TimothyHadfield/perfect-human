@@ -21,21 +21,42 @@ vec3 sTissue(vec3 p) {
   epi = mix(epi, vec3(0.98, 0.86, 0.74) * (0.85 + 0.15 * sin(p.y * 900.0)), smoothstep(-0.026, -0.02, p.y));
   vec3 fat = vec3(0.93, 0.74, 0.36) * (0.8 + 0.3 * sNoise(q * 30.0));
   vec3 c3 = mix(derm, epi, smoothstep(ridge - 0.004, ridge + 0.004, p.y));
-  return pow(mix(c3, fat, smoothstep(base + 0.008, base - 0.008, p.y)), vec3(1.75));
+  return mix(c3, fat, smoothstep(base + 0.008, base - 0.008, p.y));
 }
+`;
+const HEAT = `
 vec3 sHeat(vec3 c, float h) { float l = dot(c, vec3(0.3, 0.5, 0.2)); return mix(c, vec3(1.25, 0.16, 0.06) * (0.3 + 1.1 * l), h * 0.72); }
 `;
+
+// draws a still pattern once into a picture, so that it need not be worked out again for every pixel of every frame
+export function bake(THREE, renderer, w, h, frag) {
+  const rt = new THREE.WebGLRenderTarget(w, h, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false });
+  rt.texture.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, vertexShader: 'varying vec2 vQ; void main() { vQ = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: frag }));
+  const was = renderer.getRenderTarget(), s = new THREE.Scene(); m.frustumCulled = false; s.add(m);
+  renderer.setRenderTarget(rt); renderer.render(s, new THREE.Camera()); renderer.setRenderTarget(was);
+  m.geometry.dispose(); m.material.dispose();
+  return rt;
+}
+export const bakeTissue = (THREE, renderer) => bake(THREE, renderer, 2048, 1024, `${R.NOISE} ${LAYERS} varying vec2 vQ; void main() { gl_FragColor = vec4(sTissue(vec3(mix(-1.2, 1.2, vQ.x), mix(-0.86, 0.01, vQ.y), 0.0)), 1.0); }`);
+export const TISSUE = `uniform sampler2D uTis; vec3 sTis(vec3 p) { return pow(texture2D(uTis, vec2((p.x + p.z * 0.7 + 1.2) / 2.4, (p.y + 0.86) / 0.87)).rgb, vec3(1.75)); }`;
+const ROUGH = `float sRough(vec2 p) { vec2 c = sCells(p * 15.0), d = sCells(p.yx * 34.0 + 4.0); return smoothstep(0.0, 0.22, c.x) * 0.013 + smoothstep(0.0, 0.25, d.x) * 0.005; }`;
+const SKIN = `uniform sampler2D uTop; vec4 sTop(vec2 p) { return textureLod(uTop, vec2(p.x / 1.28 + 0.5, p.y / 0.84 + 0.5), 0.0); }`;
 
 export async function sweat(ctx) {
   const { clamp, lerp, smooth, ease, rng, TAU } = ctx.kit;
   const st = ctx.story([{ label: 'Run', s: 3 }, { label: 'Sweat', s: 3.4 }, { label: 'Cooling', s: 4.2, turn: true }, { label: 'Outcome', s: 4.4 }], { hold: 0.8, still: 9.4 });
   const s3 = await ctx.three({ fov: 32, near: 0.01, far: 60 });
   if (!s3) return null;
-  const { THREE, scene, camera } = s3;
+  const { THREE, scene, camera, renderer } = s3;
   const body = await ctx.body(s3, { show: { skin: { keep: () => false } } });
   if (!body || ctx.dead) return null;
   body.group.visible = false;
   const U = { uT: { value: 0 }, uHeat: { value: 0 }, uWet: { value: 0 }, uDim: { value: 0 }, uFilm: { value: 0 }, uDrop: { value: 0 }, uFlow: { value: 0 }, uWide: { value: 0 }, uFill: { value: 0 }, uVap: { value: 0 }, uGo: { value: 0 } };
+
+  const tis = bakeTissue(THREE, renderer);
+  const skinTop = bake(THREE, renderer, 1536, 1024, `${R.NOISE} ${ROUGH} varying vec2 vQ; void main() { vec2 p = (vQ - 0.5) * vec2(1.28, 0.84); float e = 0.0016, h = sRough(p); gl_FragColor = vec4(h / 0.018, (h - sRough(p + vec2(e, 0.0))) / e * 0.05 + 0.5, (h - sRough(p + vec2(0.0, e))) / e * 0.05 + 0.5, sFbm(p * 20.0)); }`);
+  U.uTis = { value: tis.texture }; U.uTop = { value: skinTop.texture };
 
   /* ---- the runner and the road ---- */
   const run = new THREE.Group(); scene.add(run);
@@ -94,9 +115,9 @@ vec3 sHeat(vec3 c, float h) { float l = dot(c, vec3(0.3, 0.5, 0.2)); return mix(
   const tissue = R.patch(new THREE.MeshPhysicalMaterial({ roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.4 }), U, {
     head: `varying vec3 vB;
 //FRAG
-varying vec3 vB; uniform float uHeat; ${R.NOISE} ${LAYERS}`,
+varying vec3 vB; uniform float uHeat; ${TISSUE} ${HEAT}`,
     vert: 'vB = position;',
-    color: 'diffuseColor.rgb = sHeat(sTissue(vB), uHeat * smoothstep(-0.9, -0.2, vB.y));',
+    color: 'diffuseColor.rgb = sHeat(sTis(vB), uHeat * smoothstep(-0.9, -0.2, vB.y));',
     out: 'outgoingLight += vec3(0.55, 0.06, 0.01) * uHeat * uHeat * 0.4 * smoothstep(-0.9, 0.0, vB.y);',
   });
   const bg = new THREE.BoxGeometry(W * 2, HH, D * 2); bg.translate(0, -HH / 2, 0);
@@ -167,20 +188,18 @@ varying vec2 vTu; varying float vLen; uniform float uFill, uFlow, uT, uHeat;`,
   const pores = [[], []];
   for (let i = 0; i < 12; i++) pores[0].push([-0.5 + (i % 4) * 0.32 + (r() - 0.5) * 0.1, -0.3 + Math.floor(i / 4) * 0.24 + (r() - 0.5) * 0.08]);
   const topMat = R.patch(new THREE.MeshPhysicalMaterial({ color: 0xa86c50, roughness: 0.6, clearcoat: 0.08 }), U, {
-    head: `varying vec3 vB; uniform float uFilm; ${R.NOISE}
-float sRough(vec2 p) { vec2 c = sCells(p * 15.0), d = sCells(p.yx * 34.0 + 4.0); return smoothstep(0.0, 0.22, c.x) * 0.013 + smoothstep(0.0, 0.25, d.x) * 0.005; }
-float sWetAt(vec2 p) { vec2 g = p / 0.15; vec2 n = floor(g); float m = 0.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 k = n + vec2(float(i), float(j)); float d = length(g - k - 0.25 - 0.5 * sHash2(k)); m = max(m, smoothstep(0.0, 0.3, uFilm * 1.35 - d)); } return m; }
+    head: `varying vec3 vB; uniform float uFilm; ${R.NOISE} ${SKIN}
+float sWetAt(vec2 p) { if (uFilm <= 0.0) return 0.0; vec2 g = p / 0.15; vec2 n = floor(g); float m = 0.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 k = n + vec2(float(i), float(j)); float d = length(g - k - 0.25 - 0.5 * sHash2(k)); m = max(m, smoothstep(0.0, 0.3, uFilm * 1.35 - d)); } return m; }
 //FRAG
-varying vec3 vB; uniform float uFilm, uHeat, uDrop, uT; ${R.NOISE} ${LAYERS}
-float sRough(vec2 p) { vec2 c = sCells(p * 15.0), d = sCells(p.yx * 34.0 + 4.0); return smoothstep(0.0, 0.22, c.x) * 0.013 + smoothstep(0.0, 0.25, d.x) * 0.005; }
-vec2 sWetF(vec2 p) { vec2 g = p / 0.15; vec2 n = floor(g); float m = 0.0, po = 9.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 k = n + vec2(float(i), float(j)); float d = length(g - k - 0.25 - 0.5 * sHash2(k)); po = min(po, d); m = max(m, smoothstep(0.0, 0.3, uFilm * 1.35 - d + 0.12 * (sNoise(p * 60.0) - 0.5))); } return vec2(m, po); }`,
-    vert: 'vB = position; { float w = sWetAt(position.xz); float edge = smoothstep(0.0, 0.02, 0.4 - abs(position.z)); transformed.y += mix(sRough(position.xz), 0.016, w * 0.75) * (0.4 + 0.6 * edge); }',
-    normal: 'vec2 wf = sWetF(vB.xz); { float e = 0.0016; float h0 = sRough(vB.xz), hx = sRough(vB.xz + vec2(e, 0.0)), hz = sRough(vB.xz + vec2(0.0, e)); vec3 bump = vec3(h0 - hx, 0.0, h0 - hz) / e * (1.0 - 0.8 * wf.x) * 0.9; normal = normalize(normal + (viewMatrix * vec4(mat3(1.0) * bump, 0.0)).xyz); }',
-    color: `float fr = sRough(vB.xz) / 0.018; diffuseColor.rgb *= mix(0.55, 1.08, fr) * (0.88 + 0.24 * sFbm(vB.xz * 20.0));
+varying vec3 vB; uniform float uFilm, uHeat, uDrop, uT; ${R.NOISE} ${SKIN} ${HEAT}
+vec2 sWetF(vec2 p) { vec2 g = p / 0.15; vec2 n = floor(g); float m = 0.0, po = 9.0, wob = 0.12 * (sNoise(p * 60.0) - 0.5); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 k = n + vec2(float(i), float(j)); float d = length(g - k - 0.25 - 0.5 * sHash2(k)); po = min(po, d); m = max(m, smoothstep(0.0, 0.3, uFilm * 1.35 - d + wob)); } return vec2(m, po); }`,
+    vert: 'vB = position; { float w = sWetAt(position.xz); float edge = smoothstep(0.0, 0.02, 0.4 - abs(position.z)); transformed.y += mix(sTop(position.xz).x * 0.018, 0.016, w * 0.75) * (0.4 + 0.6 * edge); }',
+    normal: 'vec2 wf = wq; { vec3 bump = vec3(tp.y - 0.5, 0.0, tp.z - 0.5) * 20.0 * (1.0 - 0.8 * wf.x) * 0.9; normal = normalize(normal + (viewMatrix * vec4(mat3(1.0) * bump, 0.0)).xyz); }',
+    color: `vec4 tp = texture2D(uTop, vec2(vB.x / 1.28 + 0.5, vB.z / 0.84 + 0.5)); float fr = tp.x; diffuseColor.rgb *= mix(0.55, 1.08, fr) * (0.88 + 0.24 * tp.w);
       vec2 wq = sWetF(vB.xz); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.1, 0.08), smoothstep(0.11, 0.05, wq.y) * 0.75);
       diffuseColor.rgb = sHeat(diffuseColor.rgb, uHeat * 0.95);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.82, 0.92), wq.x * 0.6);`,
-    rough: 'roughnessFactor = mix(roughnessFactor, 0.08, sWetF(vB.xz).x);',
+    rough: 'roughnessFactor = mix(roughnessFactor, 0.08, wq.x);',
     out: `float fre = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 3.0); outgoingLight += wf.x * vec3(0.4, 0.62, 0.78) * (0.015 + fre * 0.28);
       outgoingLight += vec3(0.55, 0.06, 0.01) * uHeat * uHeat * 0.35;
       { float gl = pow(clamp(dot(normal, normalize(normalize(vViewPosition) + normalize((viewMatrix * vec4(-0.5, 0.8, -0.35, 0.0)).xyz))), 0.0, 1.0), 120.0); outgoingLight += wf.x * gl * vec3(0.9); }`,
@@ -212,8 +231,8 @@ vec2 sWetF(vec2 p) { vec2 g = p / 0.15; vec2 n = floor(g); float m = 0.0, po = 9
       void main() { float k = fract(uT * (0.22 + 0.12 * aV.z) + aV.w); vec3 p = vec3((aV.x - 0.5) * 1.16, 0.02 + k * (0.42 + 0.25 * aV.z), (aV.y - 0.5) * 0.74);
         p.x += 0.07 * sin(k * 5.0 + aV.w * 40.0 + uT * 0.4) * k; p.z += 0.05 * cos(k * 4.0 + aV.x * 30.0) * k;
         vec4 mv = modelViewMatrix * vec4(p, 1.0); float s = (0.025 + 0.085 * k) ; mv.xy += position.xy * vec2(s * 0.8, s * 1.35) * length(modelMatrix[0].xyz);
-        vQ = position.xy; vK = k; vSeed = aV.x * 50.0; vA = smoothstep(0.0, 0.12, k) * smoothstep(1.0, 0.35, k) * step(aV.z, uVap) * min(1.0, uVap * 2.0); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `${R.NOISE} varying vec2 vQ; varying float vA, vK, vSeed; void main() { float d = length(vQ); float n = sFbm(vQ * 2.2 + vSeed + vec2(0.0, -vK * 3.0)); float a = smoothstep(1.0, 0.1, d + 0.5 * (n - 0.5)) * n; vec3 c = mix(vec3(1.0, 0.36, 0.12), vec3(0.72, 0.86, 0.95), smoothstep(0.0, 0.4, vK)); gl_FragColor = vec4(c, a * vA * 0.26); }` }));
+        vQ = position.xy; vK = k; vSeed = aV.x * 50.0; vA = smoothstep(0.0, 0.12, k) * smoothstep(1.0, 0.35, k) * step(aV.z, uVap) * min(1.0, uVap * 2.0); gl_Position = projectionMatrix * mv; if (vA < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
+    fragmentShader: `${R.NOISE} varying vec2 vQ; varying float vA, vK, vSeed; void main() { float d = length(vQ); if (d > 1.3) discard; float n = 0.5 * sNoise(vQ * 4.6 - vSeed + vec2(0.0, -vK * 5.0)) * 0.6 + 0.65 * sNoise(vQ * 2.2 + vSeed + vec2(0.0, -vK * 3.0)); float a = smoothstep(1.0, 0.1, d + 0.5 * (n - 0.5)) * n; vec3 c = mix(vec3(1.0, 0.36, 0.12), vec3(0.72, 0.86, 0.95), smoothstep(0.0, 0.4, vK)); gl_FragColor = vec4(c, a * vA * 0.26); }` }));
   vapor.frustumCulled = false; core.add(vapor);
   // the block is drawn over the body it is cut from, never through it
   const wipe = new THREE.Group(), wm = new THREE.Mesh(new THREE.PlaneGeometry(0.001, 0.001), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
@@ -240,6 +259,7 @@ vec2 sWetF(vec2 p) { vec2 g = p / 0.15; vec2 n = floor(g); float m = 0.0, po = 9
     { at: 11.4, pos: [2.2, 1.2, 1.65], look: [0, 0.88, 0.03], fov: 34 },
     { at: 15, pos: [2.05, 1.08, 1.6], look: [0, 0.86, 0.05], fov: 34 },
   ], { yaw: 0.6, pitch: 0.3 });
+  renderer.compile(scene, camera);
   ctx.loop((t) => {
     const s = st.t;
     U.uT.value = t + 5;
@@ -267,10 +287,11 @@ vec2 sWetF(vec2 p) { vec2 g = p / 0.15; vec2 n = floor(g); float m = 0.0, po = 9
       U.uFilm.value = i ? smooth(4.2, 7.4, s) * 0.95 * (1 - 0.12 * smooth(8, 10, s)) : 0;
       U.uVap.value = i ? smooth(5.4, 7.6, s) : 0.07 * smooth(6, 8, s);
       G[0].visible = !i; G[1].visible = !!i;
+      vapor.visible = U.uVap.value > 0.005;
       setDrops(s, !i);
       scene.updateMatrixWorld();
       cam.apply(s, aspect);
     });
   });
-  return null;
+  return { destroy() { tis.dispose(); skinTop.dispose(); } };
 }

@@ -4,7 +4,7 @@
 
 const Q = new URL(import.meta.url).search;
 const R = await import('./rig.js' + Q);
-const { LAYERS } = await import('./sweat.js' + Q);
+const { bakeTissue, bake, TISSUE } = await import('./sweat.js' + Q);
 
 const NV = 13, NO = 9;
 // the swirls, the same in both languages: when, where and which way each was shed is in uV / V
@@ -21,7 +21,7 @@ export async function lateral(ctx) {
   const st = ctx.story([{ label: 'Dark water', s: 3 }, { label: 'Wake', s: 2.8 }, { label: 'Sense organ', s: 4.8, turn: true }, { label: 'Found', s: 3.8 }], { hold: 0.8, still: 13.4 });
   const s3 = await ctx.three({ fov: 36, near: 0.01, far: 20 });
   if (!s3) return null;
-  const { THREE, scene, camera } = s3;
+  const { THREE, scene, camera, renderer } = s3;
   const body = await ctx.body(s3, { show: { skin: { keep: () => false } } });
   if (!body || ctx.dead) return null;
   body.group.visible = false;
@@ -98,25 +98,28 @@ varying vec3 vRest; uniform float uP, uT, uPulse, uDim; uniform vec3 uO[${NO}]; 
   streaks.frustumCulled = false; streaks.renderOrder = 3; scene.add(streaks);
 
   /* ---- one sense organ, in a block of skin ---- */
+  const tis = bakeTissue(THREE, renderer); U.uTis = { value: tis.texture };
+  const skinTop = bake(THREE, renderer, 1536, 1024, `${R.NOISE} float sRo(vec2 p) { return smoothstep(0.0, 0.25, sCells(p * 9.0).x) * 0.02 + smoothstep(0.0, 0.25, sCells(p.yx * 24.0 + 4.0).x) * 0.006; } varying vec2 vQ; void main() { vec2 p = (vQ - 0.5) * vec2(1.8, 0.9); float e = 0.002, h = sRo(p); gl_FragColor = vec4(h / 0.026, (h - sRo(p + vec2(e, 0.0))) / e * 0.05 + 0.5, (h - sRo(p + vec2(0.0, e))) / e * 0.05 + 0.5, sFbm(p * 14.0)); }`);
+  U.uTop = { value: skinTop.texture };
   const block = new THREE.Group(), core = new THREE.Group(); block.add(core); block.position.copy(spot); scene.add(block);
   const W = 0.85, D = 0.42, HH = 0.62, Z = D;
   const tissue = R.patch(new THREE.MeshPhysicalMaterial({ roughness: 0.45, clearcoat: 0.45, clearcoatRoughness: 0.35 }), U, {
     head: `varying vec3 vB;
 //FRAG
-varying vec3 vB; uniform float uP; ${R.NOISE} ${LAYERS}`,
+varying vec3 vB; uniform float uP; ${R.NOISE} ${TISSUE}`,
     vert: 'vB = position;',
-    color: `vec3 tc = sTissue(vec3(vB.x, vB.y * 0.82, vB.z) ); float pit = length(vec2(vB.x, (vB.y + 0.02) * 1.35)); tc = mix(tc, vec3(0.28, 0.1, 0.1) * (0.8 + 0.3 * sNoise(vB.xy * 30.0)), uP * smoothstep(0.31, 0.28, pit) * step(${(D - 0.01).toFixed(3)}, vB.z));
+    color: `vec3 tc = sTis(vec3(vB.x, vB.y * 0.82, vB.z) ); float pit = length(vec2(vB.x, (vB.y + 0.02) * 1.35)); tc = mix(tc, vec3(0.28, 0.1, 0.1) * (0.8 + 0.3 * sNoise(vB.xy * 30.0)), uP * smoothstep(0.31, 0.28, pit) * step(${(D - 0.01).toFixed(3)}, vB.z));
       diffuseColor.rgb = tc;`,
     out: 'outgoingLight *= vec3(0.62, 0.76, 0.82);',
   });
   const bg = new THREE.BoxGeometry(W * 2, HH, D * 2); bg.translate(0, -HH / 2, 0); core.add(new THREE.Mesh(bg, tissue));
   const topMat = R.patch(new THREE.MeshPhysicalMaterial({ color: 0x8a5844, roughness: 0.4, clearcoat: 0.5, clearcoatRoughness: 0.25 }), U, {
-    head: `varying vec3 vB; ${R.NOISE} float sRo(vec2 p) { return smoothstep(0.0, 0.25, sCells(p * 9.0).x) * 0.02 + smoothstep(0.0, 0.25, sCells(p.yx * 24.0 + 4.0).x) * 0.006; }
+    head: `varying vec3 vB; uniform sampler2D uTop;
 //FRAG
-varying vec3 vB; ${R.NOISE} float sRo(vec2 p) { return smoothstep(0.0, 0.25, sCells(p * 9.0).x) * 0.02 + smoothstep(0.0, 0.25, sCells(p.yx * 24.0 + 4.0).x) * 0.006; }`,
-    vert: 'vB = position; transformed.y += sRo(position.xz);',
-    normal: '{ float e = 0.002; float h0 = sRo(vB.xz); vec3 b = vec3(h0 - sRo(vB.xz + vec2(e, 0.0)), 0.0, h0 - sRo(vB.xz + vec2(0.0, e))) / e; normal = normalize(normal + (viewMatrix * vec4(b * 0.8, 0.0)).xyz); }',
-    color: 'diffuseColor.rgb *= 0.55 + 0.55 * sRo(vB.xz) / 0.026; diffuseColor.rgb *= 0.85 + 0.3 * sFbm(vB.xz * 14.0);',
+varying vec3 vB; uniform sampler2D uTop;`,
+    vert: 'vB = position; transformed.y += textureLod(uTop, position.xz / vec2(1.8, 0.9) + 0.5, 0.0).x * 0.026;',
+    normal: '{ vec3 b = vec3(tp.y - 0.5, 0.0, tp.z - 0.5) * 20.0; normal = normalize(normal + (viewMatrix * vec4(b * 0.8, 0.0)).xyz); }',
+    color: 'vec4 tp = texture2D(uTop, vB.xz / vec2(1.8, 0.9) + 0.5); diffuseColor.rgb *= (0.55 + 0.55 * tp.x) * (0.85 + 0.3 * tp.w);',
     out: 'outgoingLight *= vec3(0.6, 0.76, 0.84);',
   });
   const tg = new THREE.PlaneGeometry(W * 2, D * 2, 160, 90); tg.rotateX(-Math.PI / 2); core.add(new THREE.Mesh(tg, topMat));
@@ -202,6 +205,7 @@ varying vec3 vB; ${R.NOISE}`, vert: 'vB = position;', out: `float fr = pow(1.0 -
     { at: 11.5, pos: [0.1, 0.06, 1.1], look: [0.06, 0.01, 0], fov: 33 },
     { at: 14.4, pos: [0.1, 0.06, 1.02], look: [0.08, 0.02, 0], fov: 33 },
   ], { yaw: 0.45, pitch: 0.25 });
+  renderer.compile(scene, camera);
   ctx.loop((t) => {
     const s = st.t;
     U.uT.value = s; U.uTau.value = tau(s);
@@ -231,5 +235,5 @@ varying vec3 vB; ${R.NOISE}`, vert: 'vB = position;', out: `float fr = pow(1.0 -
       cam.apply(s, aspect);
     });
   });
-  return null;
+  return { destroy() { tis.dispose(); skinTop.dispose(); } };
 }
