@@ -5,19 +5,19 @@
 // the file name. Change only your own line and leave the "//" lines between entries alone: they keep
 // two builders' edits from colliding when their branches are merged.
 export const SECTIONS = {
-  brain: null,
+  brain: 'brain.js',
   //
   eyes: 'eyes.js',
   //
-  senses: null,
+  senses: 'senses.js',
   //
-  ears: null,
+  ears: 'ears.js',
   //
-  throat: null,
+  throat: 'throat.js',
   //
   lungs: 'lungs.js',
   //
-  gut: null,
+  gut: 'gut.js',
   //
   spine: null,
   //
