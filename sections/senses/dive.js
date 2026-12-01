@@ -12,7 +12,7 @@ const DEPTH = 1.3;                                               // how far abov
 const ground = (x, z) => 0.18 * Math.sin(x * 0.7 + 1.3) * Math.cos(z * 0.9) + 0.07 * Math.sin(x * 2.3 + z * 1.7) + 0.035 * Math.sin(z * 4.1 - x * 3.3);
 
 // A smooth path through points [x, z], read by distance along it.
-function track(pts, n = 260) {
+export function track(pts, n = 260) {
   const at = (i) => pts[clamp(i, 0, pts.length - 1)];
   const cr = (a, b, c, d, u) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);
   const P = [], L = [0];
@@ -43,7 +43,7 @@ function track(pts, n = 260) {
   return { len, where };
 }
 // Speeds [[time, m/s], ...] -> the distance covered by time t.
-function odo(keys) {
+export function odo(keys) {
   return (t) => {
     let d = 0;
     for (let i = 1; i < keys.length; i++) {
