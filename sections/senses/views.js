@@ -5,6 +5,7 @@
 
 const Q = new URL(import.meta.url).search;
 const { label, panel } = await import('./draw.js' + Q);
+const { reachArm, HAND } = await import('./arm.js' + Q);
 
 const SHAPES = `
 float ell(vec2 p, vec2 c, vec2 r) { vec2 q = (p - c) / r; return (length(q) - 1.0) * min(r.x, r.y); }
@@ -36,7 +37,6 @@ const INFRARED = SHAPES + `
 uniform vec2 uPrey0; uniform vec2 uPrey1;   // the animal's feet: x and y, 0..1 in the view
 uniform vec2 uStep;                         // phase of its scurry
 uniform vec3 uHand0; uniform vec3 uHand1;   // the palm: x, y (0..1 in the view) and its size
-uniform vec2 uGrip;
 uniform float uDark;                        // 0 = moonlight ... 1 = the moon is behind cloud
 uniform float uZoom; uniform vec2 uCam;
 const float HORIZON = 0.4;
@@ -70,17 +70,14 @@ vec3 heatColour(float t) {
   c = mix(c, vec3(1.0, 0.9, 0.32), smoothstep(0.72, 0.9, t));
   return mix(c, vec3(1.0, 1.0, 0.92), smoothstep(0.9, 1.0, t));
 }
-float rock(vec2 p, vec2 c, vec2 r) {
-  float d = ell(p, c, r) + (kFbm(p * 16.0 + c * 7.0) - 0.5) * 0.022;
-  return max(d, p.y - (c.y + r.y * 0.38));
-}
+float rock(vec2 p, vec2 c, vec2 r) { return ell(p, c, r) + (kFbm(p * 16.0 + c * 7.0) - 0.5) * 0.022; }
 void main() {
   vec2 sv = kUv(), view = kView();
   vec2 uv = uCam + (sv - 0.5) / uZoom;
   float asp = view.x / view.y, side = kSide(), px = 1.0 / (view.y * uZoom);
   vec2 p = vec2((uv.x - 0.5) * asp, uv.y);
   vec2 moonAt = vec2(0.27 * asp, 0.13), moonDir = normalize(vec2(0.55, -0.8));
-  float lightK = 1.0 - 0.78 * uDark;
+  float lightK = 1.0 - 0.86 * uDark;
 
   // the night sky; a bank of cloud drifts over the moon
   vec3 col = mix(vec3(0.012, 0.018, 0.042), vec3(0.04, 0.056, 0.095), pow(clamp(uv.y / HORIZON, 0.0, 1.0), 2.0));
@@ -107,7 +104,7 @@ void main() {
     vec3 gr = vec3(0.016, 0.027, 0.026) * (0.45 + 1.1 * tex);
     gr += vec3(0.018, 0.028, 0.032) * smoothstep(0.55, 0.95, blades) * smoothstep(0.0, 0.3, gy);
     gr += vec3(0.02, 0.026, 0.03) * exp(-pow((p.x - moonAt.x) * 2.6, 2.0)) * tex;        // a little moonlight on the grass
-    col = mix(gr * (0.35 + 0.65 * lightK), vec3(0.018, 0.028, 0.042), exp(-gy * 16.0));
+    col = mix(gr * (0.3 + 1.25 * lightK), vec3(0.018, 0.028, 0.042), exp(-gy * 16.0));
     heat = 0.17 + 0.1 * tex + 0.05 * smoothstep(0.55, 0.95, blades);
   }
   // two rocks, still a little warm from the day
@@ -116,9 +113,12 @@ void main() {
     vec2 r = i == 0 ? vec2(0.125, 0.075) : vec2(0.07, 0.042);
     float d = rock(p, c, r);
     float lit = clamp(dot(normalize(p - c), moonDir), 0.0, 1.0);
-    vec3 rc = vec3(0.022, 0.026, 0.032) + vec3(0.075, 0.085, 0.1) * lit * (0.5 + kFbm(p * 30.0)) * lightK;
-    col = mix(col, rc, smoothstep(px, -px, d));
-    heat = mix(heat, 0.44, smoothstep(0.03, -0.03, d));
+    vec3 rc = vec3(0.022, 0.026, 0.032) + vec3(0.11, 0.125, 0.15) * lit * (0.5 + kFbm(p * 30.0)) * lightK;
+    // it sits in the grass: its foot fades into the blades instead of ending on a line
+    float foot = 1.0 - smoothstep(c.y + r.y * 0.08, c.y + r.y * 0.55, p.y + 0.012 * (kNoise(vec2(p.x * 190.0, 3.0)) - 0.5));
+    col *= 1.0 - 0.35 * lightK * smoothstep(0.05, -0.01, ell(p, c + vec2(-0.03, r.y * 0.45), r * vec2(1.1, 0.35)));
+    col = mix(col, rc, smoothstep(px, -px, d) * foot);
+    heat = mix(heat, 0.44, smoothstep(0.03, -0.03, d) * foot);
   }
 
   // the animal (it runs to the left)
@@ -129,23 +129,17 @@ void main() {
   vec2 q = (p - feetAt) / s;
   q = vec2(-q.x, -q.y - 0.02 * abs(sin(stp)));
   float d = mouse(q, stp);
-  col *= 1.0 - 0.45 * lightK * smoothstep(0.5, 0.0, length(vec2(q.x * 0.55, (q.y + 0.02) * 3.0)));     // its faint moon shadow
+  col *= 1.0 - 0.6 * lightK * smoothstep(0.5, 0.0, length(vec2(q.x * 0.55, (q.y + 0.02) * 3.0)));      // its moon shadow
   float rim = clamp((mouse(q + vec2(-moonDir.x, -moonDir.y) * 0.05, stp) - d) / 0.05, 0.0, 1.0);
-  vec3 fur = vec3(0.034, 0.03, 0.028) * (0.3 + 0.7 * lightK) + vec3(0.15, 0.16, 0.18) * rim * rim * lightK;
+  vec3 fur = vec3(0.06, 0.052, 0.046) * (0.2 + 0.8 * lightK) + vec3(0.36, 0.38, 0.42) * rim * rim * lightK;
   fur += vec3(0.5, 0.52, 0.5) * lightK * smoothstep(0.02, 0.006, length(q - vec2(0.5, 0.235)));          // the eye catches the moon
   col = mix(col, fur, smoothstep(px / s, -px / s, d) * (0.12 + 0.88 * lightK));
   // The pit organ is a pinhole camera with few receptors: a soft, coarse picture.
   heat = mix(heat, warmth(q), smoothstep(0.15, -0.09, d));
 
-  // the reaching hand: warm too, and so it shows in the heat picture
+  // the reaching hand is the real arm, drawn over this picture (arm.js); here only its shadow on the ground
   vec3 H = mix(uHand0, uHand1, side);
-  vec2 hl = handFrame(p, vec2((H.x - 0.5) * asp, H.y), vec2(0.12 * asp, 1.9), H.z);
-  float hd = hand(hl, mix(uGrip.x, uGrip.y, side));
-  float inner = smoothstep(0.0, -0.1, hd);
-  float hrim = clamp((hand(hl + vec2(0.05, 0.04), 0.0) - hd) / 0.06, 0.0, 1.0);
-  vec3 skin = vec3(0.11, 0.085, 0.072) * (0.45 + 0.6 * inner) * (0.5 + 0.5 * lightK) + vec3(0.1, 0.11, 0.125) * hrim * hrim * (0.25 + 0.75 * lightK);
-  col = mix(col, skin, smoothstep(px / H.z, -px / H.z, hd));
-  heat = mix(heat, 0.66 + 0.14 * inner - 0.1 * smoothstep(0.25, 0.6, hl.y), smoothstep(0.1, -0.06, hd));
+  col *= 1.0 - 0.4 * lightK * smoothstep(0.75 * H.z, 0.0, length(p - vec2((H.x - 0.5) * asp + 0.02, H.y + 0.015)));
 
   col = 1.0 - exp(-col * vec3(3.3, 3.6, 4.1));                                                // eyes used to the dark: moonlight is enough to see by
   col += (kHash(sv * view + fract(uTime) * 61.0) - 0.5) * 0.02;                               // the grain of seeing in the dark
@@ -156,13 +150,14 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }`;
 
-export function infrared(ctx) {
+export async function infrared(ctx) {
   const { clamp, lerp, smooth, TAU, track, splinePoints, ease } = ctx.kit;
   const st = ctx.story([{ label: 'Night', s: 3 }, { label: 'Dark', s: 3.2 }, { label: 'Strike', s: 2.6, turn: true }, { label: 'Caught', s: 2.6 }], { hold: 1.4, still: 10.9 });
   const run = track(splinePoints([[1.08, 0.6], [0.88, 0.63], [0.72, 0.7], [0.6, 0.76], [0.5, 0.8], [0.42, 0.84]], false, 10));
   const flee = track(splinePoints([[0.42, 0.84], [0.34, 0.81], [0.26, 0.75], [0.2, 0.7], [0.17, 0.66]], false, 8));
-  const REST = [0.62, 1.3], SEEN = [0.72, 0.73], P = [[0, 0], [0, 0]], H = [[0, 0, 0.3], [0, 0, 0.3]], step = [0, 0], grip = [0, 0], cam = [0.5, 0.5];
-  const sh = ctx.shader({ frag: INFRARED, uniforms: { uPrey0: P[0], uPrey1: P[1], uStep: step, uHand0: H[0], uHand1: H[1], uGrip: grip, uDark: 0, uZoom: 1, uCam: cam } });
+  const REST = [0.62, 1.3], SEEN = [0.72, 0.73], P = [[0, 0], [0, 0]], H = [[0, 0, 0.3], [0, 0, 0.3]], step = [0, 0], cam = [0.5, 0.5], press = [0, 0];
+  let dark = 0, zoom = 1;
+  const sh = ctx.shader({ frag: INFRARED, uniforms: { uPrey0: P[0], uPrey1: P[1], uStep: step, uHand0: H[0], uHand1: H[1], uDark: 0, uZoom: 1, uCam: cam } });
   // everything below is a pure function of the story's time
   function frame() {
     const T = st.t;
@@ -176,12 +171,14 @@ export function infrared(ctx) {
     for (let i = 0; i < 2; i++) {
       const lift = i ? 0 : 0.5 * st.span(9.3, 10.6);            // the empty hand comes back
       H[i][0] = lerp(REST[0], goal[i][0], reach - lift * 0.4); H[i][1] = lerp(REST[1], goal[i][1], reach - lift * 0.4); H[i][2] = lerp(0.36, 0.2, reach);
-      grip[i] = st.span(8.15, 8.5) * (i ? 1 : 1 - st.span(9.3, 10.2));
+      press[i] = st.span(8.0, 8.5) * (i ? 1 : 1 - st.span(9.3, 10.2));
     }
     const push = st.span(5.6, 7.8) - st.span(9.1, 10.8);       // in for the strike, back out for what came of it
     cam[0] = lerp(0.5, 0.56, push); cam[1] = lerp(0.5, 0.7, push);
-    sh.set('uPrey0', P[0]); sh.set('uPrey1', P[1]); sh.set('uStep', step); sh.set('uHand0', H[0]); sh.set('uHand1', H[1]); sh.set('uGrip', grip);
-    sh.set('uDark', st.span(3.0, 4.6) - 0.8 * st.span(8.9, 10.4));      // the cloud passes: the moon shows who has it sh.set('uZoom', 1 + 0.5 * push); sh.set('uCam', cam);
+    dark = st.span(3.0, 4.6) - 0.8 * st.span(8.9, 10.4);        // the cloud passes: the moon shows who has it
+    zoom = 1 + 0.5 * push;
+    sh.set('uPrey0', P[0]); sh.set('uPrey1', P[1]); sh.set('uStep', step); sh.set('uHand0', H[0]); sh.set('uHand1', H[1]);
+    sh.set('uDark', dark); sh.set('uZoom', zoom); sh.set('uCam', cam);
   }
   ctx.loop((t) => { frame(); sh.draw(t); });
 
@@ -234,6 +231,13 @@ export function infrared(ctx) {
     label(g, ctx.kit, 'Heat', ix + 10, iy + 11, { size: fs, color: '#ffa25e', weight: 600 });
     label(g, ctx.kit, 'TRPA1 channel', ix + iw / 2, iy + ih - 10, { size: fs, color: '#cdb8ee', align: 'center', weight: 600 });
   });
+  // the hand that strikes: the body's own arm, cool in moonlight for the eye, glowing in the heat picture
+  const arm = await reachArm(ctx);
+  if (arm) ctx.loop(() => arm.frame((i, a) => {
+    const lit = 1 - 0.86 * dark, m = 0.05 + 0.5 * lit, f = 0.05 + 0.12 * lit;
+    return { x: (H[i][0] - 0.5) * a, y: H[i][1], fromX: 0.12 * a, fromY: 1.9, unit: HAND * H[i][2] * (1 - 0.06 * press[i]), dip: 0.3 + 0.25 * press[i],
+      cx: (cam[0] - 0.5) * a, cy: cam[1], zoom, heat: i ? 0.92 : 0, key: [0.8 * m, 0.88 * m, m], fill: [0.75 * f, 0.85 * f, f] };
+  }));
   return null;
 }
 
@@ -373,7 +377,12 @@ uniform float uZoom; uniform vec2 uCam;
 float web(vec2 p) { return 1.0 - abs(2.0 * kNoise(p) - 1.0); }
 float reach(float r) { return 1.0 / (1.0 + pow(r / 0.21, 3.0)); }          // how the field fades with distance (shown wider than life)
 vec2 turned(vec2 f, float a) { float cs = cos(a), sn = sin(a); return vec2(f.x * cs + f.y * sn, -f.x * sn + f.y * cs); }
-float flatfish(vec2 q) { return min(ell(q, vec2(0.0), vec2(0.118, 0.074)), max(ell(q, vec2(-0.15, 0.0), vec2(0.06, 0.05)), -ell(q, vec2(-0.215, 0.0), vec2(0.03, 0.045)))); }
+// A flatfish from above: one smooth leaf of a body, a fringe of fin down each side, a fan of a tail.
+float fishHalf(float x) { float u = clamp((x - 0.004) / 0.118, -1.0, 1.0); return 0.066 * pow(max(0.0, 1.0 - u * u), 0.62) * (1.0 - 0.12 * u); }
+float fishBody(vec2 q) { return max(abs(q.y) - fishHalf(q.x), abs(q.x - 0.004) - 0.1178); }
+float fishFins(vec2 q) { float m = smoothstep(-0.112, -0.065, q.x) * smoothstep(0.09, 0.035, q.x); return max(abs(q.y) - fishHalf(q.x) - 0.019 * m, abs(q.x - 0.004) - 0.1178); }
+float fishTail(vec2 q) { float t = mix(0.013, 0.05, smoothstep(-0.122, -0.2, q.x)); return max(max(abs(q.y) - t, length(vec2((q.x + 0.15) * 0.9, q.y)) - 0.062), q.x + 0.1); }
+float flatfish(vec2 q) { return min(fishFins(q), fishTail(q)); }
 void main() {
   vec2 uv = kUv(), view = kView();
   float asp = view.x / view.y, side = kSide(), px = 1.0 / (view.y * uZoom);
@@ -410,7 +419,17 @@ void main() {
   sand *= 1.0 - 0.3 * outK * smoothstep(0.03, -0.02, flatfish(q - vec2(0.012, 0.018)));
   vec3 fc = mix(vec3(0.6, 0.51, 0.37), vec3(0.8, 0.71, 0.53), kFbm(q * 34.0)) * (0.74 + 0.26 * smoothstep(0.0, -0.03, fishD));
   fc = mix(fc, vec3(0.44, 0.36, 0.25), 0.8 * smoothstep(0.7, 0.8, kNoise(q * 80.0)));
-  fc *= 0.9 + 0.2 * smoothstep(0.004, 0.0, abs(q.y)) * step(-0.1, q.x);
+  // its skin: ringed spots like pebbles, a side line that arches over the gill, and the gill cover's edge
+  vec2 sq = q * 30.0, si = floor(sq), sf = fract(sq) - 0.5;
+  float sr = length(sf - (vec2(kHash(si), kHash(si + 7.0)) - 0.5) * 0.5);
+  fc = mix(fc, vec3(0.3, 0.23, 0.15), step(0.6, kHash(si + 3.0)) * smoothstep(0.2, 0.15, sr) * (0.5 + 0.5 * smoothstep(0.04, 0.1, sr)));
+  fc *= 1.0 - 0.22 * smoothstep(0.0035, 0.0, abs(q.y + 0.004 - 0.018 * exp(-pow((q.x - 0.045) / 0.03, 2.0)))) * step(-0.1, q.x) * step(q.x, 0.085);
+  fc *= 1.0 - 0.28 * smoothstep(0.004, 0.0, abs(length(q - vec2(0.03, 0.0)) - 0.047)) * step(0.05, q.x);
+  // the fins and the tail: thinner, paler, with fine rays
+  float finK = max(smoothstep(-0.003, 0.004, fishBody(q)), smoothstep(-0.1, -0.115, q.x));
+  float rays = 0.5 + 0.5 * sin((q.x * 0.55 + abs(q.y) * (q.x < -0.1 ? 0.25 : 1.0)) * 560.0 + (q.x < -0.1 ? q.y * 900.0 / (0.3 + abs(q.x + 0.1) * 30.0) : 0.0));
+  fc = mix(fc, vec3(0.62, 0.54, 0.4) * (0.72 + 0.34 * rays), finK * 0.9);
+  fc *= 1.0 - 0.25 * smoothstep(0.004, 0.0, abs(fishBody(q))) * step(-0.1, q.x);
   sand = mix(sand, fc, outK * smoothstep(px, -px, fishD));
   for (int i = 0; i < 2; i++) {                                                                               // its two eyes poke out
     vec2 e = q - (i == 0 ? vec2(0.072, -0.017) : vec2(0.064, 0.021));
@@ -441,30 +460,21 @@ void main() {
   vec3 glow = vec3(0.36, 1.0, 0.9);
   col += side * glow * (fld * 0.95 + 0.3 * smoothstep(0.012, -0.03, fishD) * close * reach(r)) * (1.0 - 0.8 * clamp(cloud, 0.0, 1.0));
 
-  // the hand: its shadow on the sand, then the hand itself
+  // the hand's shadow on the sand, soft, and closer under it as it presses down
   vec2 from = vec2(-0.3 * asp, 1.6);
   float size = 0.2 * (1.0 - 0.07 * H.z);
-  vec2 hs = handFrame(p - vec2(0.022, 0.034) * (1.0 - 0.85 * H.z), H.xy, from, size);
-  col *= 1.0 - 0.42 * smoothstep(0.14, -0.08, hand(hs, 0.25 * H.z));
-  vec2 hl = handFrame(p, H.xy, from, size);
-  float hd = hand(hl, 0.25 * H.z);
-  float inner = smoothstep(0.0, -0.11, hd);
-  float edge = clamp((hand(hl + vec2(0.05, -0.04), 0.25 * H.z) - hd) / 0.07, 0.0, 1.0);
-  vec3 skin = vec3(0.93, 0.68, 0.55) * vec3(0.8, 0.9, 0.9) * (0.5 + 0.4 * inner + 0.24 * edge) * (0.85 + 0.5 * ca);
-  // on the perfect hand, pores that feel the field (as on a shark's snout)
-  float felt = reach(length(p - fishAt)) * (0.75 + 0.25 * beat);
-  float pore = smoothstep(0.17, 0.09, length(fract(hl * 8.0 + 0.5) - 0.5)) * step(-0.5, hl.y);
-  skin = mix(skin, mix(skin * 0.55, glow, felt), pore * side);
-  skin += side * glow * felt * 0.22;
-  col = mix(col, skin, smoothstep(px / size, -px / size, hd));
+  // (the hand itself is the real arm, drawn over this picture: arm.js)
+  vec2 hs = handFrame(p - vec2(0.03, 0.045) * (1.0 - 0.85 * H.z), H.xy, from, size);
+  col *= 1.0 - 0.4 * smoothstep(0.2, -0.12, hand(hs, 0.0));
   gl_FragColor = vec4(col, 1.0);
 }`;
 
-export function electric(ctx) {
+export async function electric(ctx) {
   const { lerp, track, splinePoints, ease } = ctx.kit;
   const st = ctx.story([{ label: 'Search', s: 5 }, { label: 'Found', s: 3.2, turn: true }, { label: 'Flushed out', s: 3.4 }], { hold: 1.5, still: 10.4 });
   const aspect = () => (ctx.split ? ctx.w / 2 : ctx.w) / Math.max(1, ctx.h);
   const H = [[0, 0, 0], [0, 0, 0]], lair = [0, 0], fishAt = [0, 0], cam = [0, 0];
+  let zoom = 1, felt = 0;
   const sh = ctx.shader({ frag: ELECTRIC, uniforms: { uHand0: H[0], uHand1: H[1], uLair: lair, uFish: fishAt, uTurn0: 0.55, uTurn: 0.55, uOut: 0, uPuff: 0, uShow: 0, uZoom: 1, uCam: cam } });
   let made = 0, sweep = null, away = null;
   ctx.loop((t) => {
@@ -489,8 +499,16 @@ export function electric(ctx) {
     sh.set('uHand0', H[0]); sh.set('uHand1', H[1]); sh.set('uLair', lair); sh.set('uFish', fishAt);
     sh.set('uTurn', go > 0 ? Math.atan2(e2[1] - e[1], e2[0] - e[0]) : 0.55);
     sh.set('uOut', st.span(8.1, 8.45)); sh.set('uPuff', st.span(8.0, 8.4) * (1 - st.span(8.7, 10.6)));
-    sh.set('uShow', st.span(5.4, 6.4) * (1 - st.span(8.6, 10))); sh.set('uZoom', 1 + 0.55 * push); sh.set('uCam', cam);
+    zoom = 1 + 0.55 * push;
+    felt = (0.75 + 0.25 * Math.sin(t * 4.6)) / (1 + (Math.hypot(H[1][0] - fishAt[0], H[1][1] - fishAt[1]) / 0.21) ** 3);     // how strongly the field reaches the hand
+    sh.set('uShow', st.span(5.4, 6.4) * (1 - st.span(8.6, 10))); sh.set('uZoom', zoom); sh.set('uCam', cam);
     sh.draw(t);
   });
+  // the hand: the body's own arm, in the green light of shallow water; the perfect one glows where it feels the field
+  const arm = await reachArm(ctx);
+  if (arm) ctx.loop(() => arm.frame((i, a) => ({
+    x: H[i][0], y: H[i][1], fromX: -0.3 * a, fromY: 1.6, unit: HAND * 0.2 * (1 - 0.07 * H[i][2]), dip: 0.12 + 0.3 * H[i][2],
+    cx: cam[0], cy: cam[1], zoom, key: [0.72, 0.86, 0.84], fill: [0.36, 0.5, 0.52], glow: i ? [0.2 * felt, 0.62 * felt, 0.55 * felt] : [0, 0, 0],
+  })));
   return null;
 }
