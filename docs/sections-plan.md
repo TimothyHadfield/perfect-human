@@ -407,14 +407,14 @@ Animal: Octopus.
 | Lateral line flow sensing. | change | Story: a fish's wake reaches an arm in dark water; one sense organ close up; the hand stays, or turns to the fish. | built (`lateral`) |
 | Photosynthetic skin is ruled out: not enough surface area for the power needed. | trade-off | Story, to scale: the skin unrolled beside its body, the little it powers, and the leaf field that rest and hard work would take. `sides: false`. | built (`photosynthesis`) |
 
-### Every cell (open, id `cells`)
+### Every cell (built, `sections/cells.js`)
 
 Animals: Elephant, Naked mole rat, Tardigrade, Bowhead whale, Greenland shark and bats.
 
 | Line | Kind | Visual idea | Status |
 |---|---|---|---|
-| Cancer resistance: elephant TP53 copies and naked mole rat hyaluronan. | change | Living tissue of dividing cells; damage one by tapping: it slips past the guards and grows into a clump, or is made to destroy itself. Stepper for the two mechanisms. | open |
-| Radiation: the tardigrade Dsup protein. | change | A strand of DNA under radiation tracks with a strength slider: breaks, or a protein coat that takes the hits. | open |
-| Longevity like the bowhead whale, Greenland shark and bats. | change | Damage building up in a cell over time against the repair crews; time slider. No ages printed unless the notes have them. | open |
-| Cancer suppression vs. aging. | trade-off | One slider for how strict the guards are: fewer tumors, and a tissue that renews less. `sides: false`. | open |
-| Regeneration vs. cancer risk. | trade-off | Caption (the screen belongs to Arms and legs). | open |
+| Cancer resistance: elephant TP53 copies and naked mole rat hyaluronan. | change | Story in a living tissue of soft, lit cells: one cell copies itself wrongly; it divides into a lump, or many guards gather and it takes itself apart; a second damaged cell stops in a gel of long strands. | built (`cancer`) |
+| Radiation: the tardigrade Dsup protein. | change | Story: tracks cross a tissue; the camera goes into one nucleus to its DNA; strands break and the helix is cut, or a coat of protein takes the hits; back outside the cell dies, or divides. | built (`radiation`) |
+| Longevity like the bowhead whale, Greenland shark and bats. | change | Story: years pass over one tissue (the light circles); faults pile up past one slow repair crew and the cells dull, swell and are lost, or several fast crews keep up. No ages printed. | built (`longevity`) |
+| Cancer suppression vs. aging. | trade-off | Story, two patches of one tissue with the same damage: lax guards let a lump grow; strict guards remove every damaged cell and the patch thins and dulls; the last view holds both. `sides: false`. | built (`guards`) |
+| Regeneration vs. cancer risk. | trade-off | Caption of `guards` (the screen of its own belongs to Arms and legs). | built (caption) |

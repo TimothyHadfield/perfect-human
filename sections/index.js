@@ -29,5 +29,5 @@ export const SECTIONS = {
   //
   skin: 'skin.js',
   //
-  cells: null,
+  cells: 'cells.js',
 };
