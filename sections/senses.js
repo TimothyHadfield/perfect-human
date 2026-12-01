@@ -4,146 +4,13 @@
 // Each story is the same event for both bodies on one clock, and every drawing is a pure function of that clock.
 
 const Q = new URL(import.meta.url).search;
-const { label, swimmer, fish, walker } = await import('./senses/draw.js' + Q);
+const { label, walker } = await import('./senses/draw.js' + Q);
 const { look } = await import('./senses/cam.js' + Q);
 const views = await import('./senses/views.js' + Q);
 const { righting } = await import('./senses/fall.js' + Q);
 const { cortex } = await import('./senses/mind.js' + Q);
+const { wake, also } = await import('./senses/dive.js' + Q);
 const straight = (x) => x;
-
-/* ================= 4. whiskers that track wakes ================= */
-// A fish passes and is lost in the murk. Its tail has left a street of swirls behind it; whiskers feel
-// them, so that swimmer follows the trail to the fish while the other searches the wrong water.
-function wake(ctx) {
-  const kit = ctx.kit, { clamp, lerp, TAU, rng, track, splinePoints, ease } = kit;
-  const st = ctx.story([{ label: 'Fish', s: 3.2 }, { label: 'Lost', s: 2.6, turn: true }, { label: 'Trail', s: 5 }, { label: 'Found', s: 2.4 }], { hold: 1.4, still: 8.6 });
-  const SIGHT = 0.17, FEEL = 0.1, LEN = 0.27, GAP = 0.03, SWIM = 9.5, POW = 2.2, MOTES = 300;       // world units: the pool is 1 high
-  let made = null;
-
-  // The paths, laid out for a pool A wide. x is given from the middle, in pool heights (narrower on a phone).
-  function make(A) {
-    const W = Math.min(A, 1.15), at = (pts) => pts.map(([x, y]) => [A / 2 + x * W, y]);
-    const fishPts = [[-0.62, 0.5], [-0.3, 0.47], [-0.05, 0.44], [0.22, 0.5], [0.34, 0.68], [0.16, 0.86], [-0.14, 0.84], [-0.3, 0.7], [-0.26, 0.6]];
-    const START = [-0.2, 0.26], MID = [-0.14, 0.34];
-    const fishTr = track(splinePoints(at(fishPts), false, 10));
-    // both swimmers go to where the fish was last seen; one then has a trail to follow
-    const ways = [
-      track(splinePoints(at([START, MID, fishPts[2], [0.2, 0.47], [0.37, 0.36], [0.31, 0.2], [0.08, 0.13], [-0.14, 0.2]]), false, 10)),
-      track(splinePoints(at([START, MID, ...fishPts.slice(2, 7), [-0.23, 0.77]]), false, 10)),
-    ];
-    const seen = at([fishPts[2]])[0];
-    const joins = ways.map((w) => { let best = 9, d = 0; for (let s = 0; s < w.len * 0.6; s += 0.004) { const p = w.at(s), q = Math.hypot(p[0] - seen[0], p[1] - seen[1]); if (q < best) { best = q; d = s; } } return d; });
-    const vort = [];
-    for (let d = GAP, i = 0; d < fishTr.len; d += GAP, i++) {
-      const p = fishTr.at(d).slice(), q = fishTr.at(d + 0.01), a = Math.atan2(q[1] - p[1], q[0] - p[0]), flip = i % 2 ? 1 : -1;
-      vort.push({ x: p[0] - Math.sin(a) * 0.011 * flip, y: p[1] + Math.cos(a) * 0.011 * flip, g: flip * 0.0019, born: SWIM * (1 - Math.pow(1 - d / fishTr.len, 1 / POW)) });
-    }
-    const r = rng(11), motes = [];
-    for (let i = 0; i < MOTES; i++) motes.push([r() * A, r(), r() * TAU]);
-    return { A, fishTr, ways, joins, vort, motes };
-  }
-  // the water's speed at a point: every swirl turns the water around it, more weakly as it ages and spreads
-  const out = [0, 0];
-  function flow(M, x, y, T) {
-    let vx = 0, vy = 0;
-    for (const v of M.vort) {
-      if (v.born > T) break;
-      const dx = x - v.x, dy = y - v.y;
-      if (dx > 0.17 || dx < -0.17 || dy > 0.17 || dy < -0.17) continue;
-      const age = T - v.born, rc = 0.012 + 0.0022 * age, k = v.g * Math.exp(-age / 14) / (dx * dx + dy * dy + rc * rc);
-      vx -= dy * k; vy += dx * k;
-    }
-    out[0] = vx; out[1] = vy;
-    return out;
-  }
-  ctx.legend([{ color: '#cfeee8', label: 'Wake' }, { color: 'rgba(150,215,210,.5)', label: 'Sight' }]);
-
-  ctx.canvas2d((g, v, t) => {
-    const T = st.t, s = v.h, A = v.w / v.h;
-    if (!made || Math.abs(made.A - A) > 0.002) made = make(A);
-    const M = made, way = M.ways[v.i], join = M.joins[v.i];
-    // where everything is at this moment
-    const fd = M.fishTr.len * (1 - Math.pow(1 - Math.min(1, T / SWIM), POW)), F = M.fishTr.at(fd).slice(), F2 = M.fishTr.at(Math.min(M.fishTr.len, fd + 0.01));
-    const fa = fd < M.fishTr.len - 0.011 ? Math.atan2(F2[1] - F[1], F2[0] - F[0]) : -1.2;
-    const sd = join * ease.inOut(clamp((T - 1.7) / 3.6)) + (way.len - join) * ease.inOut(clamp((T - 5.9) / 6.6));
-    const S = way.at(sd).slice(), S2 = way.at(Math.min(way.len, sd + 0.02)).slice(), S0 = way.at(Math.max(0, sd - 0.02));
-    const sa = Math.atan2(S2[1] - S0[1], S2[0] - S0[0]);
-    const hx = (S[0] + Math.cos(sa) * LEN * 0.3) * s, hy = (S[1] + Math.sin(sa) * LEN * 0.3) * s;      // the swimmer's face
-    const gap = Math.hypot(F[0] * s - hx, F[1] * s - hy) / s;
-
-    g.save();
-    const close = st.span(4.6, 5.8) - st.span(7.4, 9.2);      // in close as the face meets the trail
-    look(g, v, lerp(v.w / 2, hx, Math.min(1, close * 1.3)), lerp(v.h / 2, hy, Math.min(1, close * 1.3)), 1 + 0.8 * close);
-    const bg = ctx.layer('murk' + v.i, `${v.w}x${v.h}@${v.dpr}`, v.w, v.h, v.dpr, (lg) => {
-      const r = rng(5), gr = lg.createLinearGradient(0, 0, v.w * 0.4, v.h);
-      gr.addColorStop(0, '#1a5a5e'); gr.addColorStop(0.55, '#0e3940'); gr.addColorStop(1, '#08232c');
-      lg.fillStyle = gr; lg.fillRect(0, 0, v.w, v.h);
-      for (let i = 0; i < 34; i++) {
-        const x = r() * v.w, y = r() * v.h, rad = (0.08 + r() * 0.2) * v.h, bl = lg.createRadialGradient(x, y, 0, x, y, rad);
-        const dark = r() < 0.5;
-        bl.addColorStop(0, dark ? 'rgba(2,12,16,.2)' : 'rgba(120,190,180,.07)'); bl.addColorStop(1, 'rgba(0,0,0,0)');
-        lg.fillStyle = bl; lg.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-      }
-    });
-    g.drawImage(bg, 0, 0, v.w, v.h);
-    // as far as the swimmer can see
-    const sight = g.createRadialGradient(hx, hy, 0, hx, hy, SIGHT * s);
-    sight.addColorStop(0, 'rgba(150,215,210,.22)'); sight.addColorStop(0.8, 'rgba(150,215,210,.11)'); sight.addColorStop(1, 'rgba(150,215,210,0)');
-    g.fillStyle = sight; g.beginPath(); g.arc(hx, hy, SIGHT * s, 0, TAU); g.fill();
-    // the swirls of the wake: the water keeps them long after the fish has gone
-    g.lineCap = 'round';
-    for (const vt of M.vort) {
-      if (vt.born > T) break;
-      const age = T - vt.born, str = Math.exp(-age / 14) * clamp(age * 4), rc = (0.013 + 0.0022 * age) * s, sp = Math.sign(vt.g), a0 = sp * (age * 1.6 + vt.born * 3);
-      const felt = v.perfect ? clamp(1.6 - Math.hypot(vt.x * s - hx, vt.y * s - hy) / (FEEL * s)) : 0;
-      // each swirl: a patch of stirred, paler water, and two arms winding round its middle
-      const vx = vt.x * s, vy = vt.y * s, stir = g.createRadialGradient(vx, vy, 0, vx, vy, rc * 2.1);
-      stir.addColorStop(0, felt > 0 ? kit.rgba(ctx.accent, 0.1 + 0.3 * felt) : `rgba(170,228,218,${0.15 * str})`); stir.addColorStop(1, 'rgba(170,228,218,0)');
-      g.fillStyle = stir; g.beginPath(); g.arc(vx, vy, rc * 2.1, 0, TAU); g.fill();
-      for (const k of [0, Math.PI]) for (let j = 0; j < 3; j++) {
-        g.strokeStyle = felt > 0 ? kit.rgba(ctx.accent, (0.35 + 0.65 * felt) * (1 - j * 0.3)) : `rgba(215,242,236,${0.4 * str * (1 - j * 0.3)})`; g.lineWidth = (1.5 + felt) * (1 - j * 0.25);
-        g.beginPath(); g.arc(vx, vy, rc * (0.42 + 0.29 * j), a0 + k - sp * j * 0.75, a0 + k - sp * (j * 0.75 - 0.8), sp < 0); g.stroke();
-      }
-    }
-    // dust: still water shows as dots, moving water as streaks
-    g.strokeStyle = 'rgba(215,240,235,.55)'; g.lineWidth = 1.2; g.beginPath();
-    g.fillStyle = 'rgba(200,230,225,.26)';
-    for (const m of M.motes) {
-      const x = m[0] + 0.012 * Math.sin(0.3 * T + m[2]), y = (m[1] + 0.004 * T) % 1, f = flow(M, x, y, T), sp = Math.hypot(f[0], f[1]);
-      if (sp < 0.006) g.fillRect(x * s - 0.75, y * s - 0.75, 1.5, 1.5);
-      else { const k = Math.min(0.5, 0.03 / sp) * s; g.moveTo(x * s + f[0] * k * 0.5, y * s + f[1] * k * 0.5); g.lineTo(x * s - f[0] * k * 0.5, y * s - f[1] * k * 0.5); }
-    }
-    g.stroke();
-    // the fish: clear inside the swimmer's sight, a shadow outside it
-    g.save(); g.translate(F[0] * s, F[1] * s); g.rotate(fa); fish(g, 0.09 * s, T * (5 + 30 * (1 - Math.min(1, T / SWIM))), lerp(0.36, 1, clamp(1 - (gap - SIGHT) / 0.05))); g.restore();
-    // the swimmer
-    const L = LEN * s;
-    g.save(); g.translate(S[0] * s, S[1] * s); g.rotate(sa);
-    swimmer(g, L, sd * 46 + T * 1.6);
-    if (v.perfect) {
-      // whiskers: a fan each side of the face; the water bends them, and a bent whisker is a felt one
-      const ca = Math.cos(sa), sn = Math.sin(sa);
-      for (const side of [-1, 1]) for (let i = 0; i < 6; i++) {
-        const bx = 0.318 * L, by = side * (0.012 + 0.004 * i) * L, an = side * (0.22 + 0.21 * i), len = L * (0.2 - 0.012 * i);
-        const lx = bx + Math.cos(an) * len, ly = by + Math.sin(an) * len;
-        const f = flow(M, S[0] + (lx * ca - ly * sn) / s, S[1] + (lx * sn + ly * ca) / s, T);
-        const along = f[0] * ca + f[1] * sn, across = -f[0] * sn + f[1] * ca;                 // the flow in the swimmer's own frame
-        const push = clamp((-along * Math.sin(an) + across * Math.cos(an)) * 9, -0.55, 0.55), felt = clamp(Math.hypot(f[0], f[1]) * 22);
-        const ex = bx + Math.cos(an + push) * len, ey = by + Math.sin(an + push) * len;
-        g.strokeStyle = felt > 0.15 ? kit.rgba(ctx.accent, 0.55 + 0.45 * felt) : 'rgba(236,244,240,.8)'; g.lineWidth = felt > 0.15 ? 1.5 : 1;
-        g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(bx + Math.cos(an) * len * 0.55, by + Math.sin(an) * len * 0.55, ex, ey); g.stroke();
-        if (felt > 0.15) { g.fillStyle = kit.rgba(ctx.accent, felt); g.beginPath(); g.arc(ex, ey, 1.6 + 1.6 * felt, 0, TAU); g.fill(); }
-      }
-    }
-    g.restore();
-    // the murk: everything beyond the swimmer's sight is dim
-    const fog = g.createRadialGradient(hx, hy, SIGHT * 0.7 * s, hx, hy, SIGHT * 1.7 * s);
-    fog.addColorStop(0, 'rgba(3,14,18,0)'); fog.addColorStop(1, 'rgba(3,14,18,.42)');
-    g.fillStyle = fog; g.fillRect(0, 0, v.w, v.h);
-    g.restore();
-  });
-  return null;
-}
 
 /* ================= 5. desert ant navigation ================= */
 // A long wandering walk from the tent, then the way back: one keeps a running sum of every step and turn
@@ -282,104 +149,6 @@ function ant(ctx) {
   return null;
 }
 
-/* ================= 7. also echolocation and flow sensing ================= */
-// One dark pool, seen from above. A click comes back off the rocks and paints them; then a fish goes by,
-// and the skin feels the water it pushes. The other swimmer is simply in the dark.
-function also(ctx) {
-  const kit = ctx.kit, { clamp, lerp, TAU, rng, spline, splinePoints, track } = kit;
-  const st = ctx.story([{ label: 'Dark', s: 1.4 }, { label: 'Echolocation', s: 5.2, turn: true }, { label: 'Flow sensing', s: 5.2 }], { hold: 1.4, still: 4.9 });
-  const SOUND = 0.5, FADE = 3.2, CLICKS = [1.5, 3.8], HY = 0.7, LEN = 0.46;      // how fast a click spreads (pool heights a second), how long an echo stays in mind
-  const r0 = rng(21);
-  const rocks = [[0.2, 0.26, 0.13], [0.72, 0.17, 0.11], [0.86, 0.5, 0.1], [0.12, 0.6, 0.085], [0.5, 0.36, 0.06]].map(([x, y, rad]) => {
-    const n = 9, ctrl = [];
-    for (let i = 0; i < n; i++) { const a = i / n * TAU, k = rad * (0.72 + 0.5 * r0()); ctrl.push([Math.cos(a) * k, Math.sin(a) * k * (0.8 + 0.3 * r0())]); }
-    return { x, y, rad, ctrl, pts: splinePoints(ctrl, true, 5) };
-  });
-  const lastClick = (T, d) => { let best = -99; for (const tc of CLICKS) { const pass = tc + d / SOUND; if (pass <= T && pass > best) best = pass; } return best; };   // when the newest click got this far
-  const r1 = rng(31), motes = [];
-  for (let i = 0; i < 150; i++) motes.push([r1(), r1(), r1() * TAU]);
-  const SPOTS = [];
-  for (const side of [-1, 1]) {                                // where the skin's sensors sit, in the swimmer's own frame (x forward, in body lengths)
-    for (let i = 0; i < 9; i++) SPOTS.push([0.2 - i * 0.045, side * (0.108 - Math.abs(i - 2.5) * 0.006 + (i > 5 ? 0.012 : 0))]);
-    for (let i = 0; i < 6; i++) SPOTS.push([-0.24 - i * 0.06, side * (0.088 - i * 0.006)]);
-    SPOTS.push([0.3, side * 0.05]);
-  }
-  let made = null;
-
-  ctx.canvas2d((g, v, t) => {
-    const T = st.t, A = v.w / v.h, s = v.h, hx = 0.5 * A, L = LEN * s;
-    if (!made || Math.abs(made.A - A) > 0.002) made = { A, pass: track(splinePoints([[hx + 0.42, HY - 0.74], [hx + 0.24, HY - 0.4], [hx + 0.125, HY - 0.1], [hx + 0.12, HY + 0.12], [hx + 0.3, HY + 0.42]], false, 10)) };
-    const fd = made.pass.len * st.span(6.9, 11.5, straight), F = made.pass.at(fd).slice(), F2 = made.pass.at(Math.min(made.pass.len, fd + 0.01));
-    g.save();
-    const close = st.span(6.5, 8.2);                           // in close on the body for the fish going by
-    look(g, v, (hx + 0.05 * close) * s, lerp(v.h / 2, (HY - 0.02) * s, close), 1 + 0.4 * close);
-    const bg = ctx.layer('cave' + v.i, `${v.w}x${v.h}@${v.dpr}`, v.w, v.h, v.dpr, (lg) => {
-      const gr = lg.createRadialGradient(hx * s, HY * s, 0, hx * s, HY * s, 0.9 * s);
-      gr.addColorStop(0, '#1d4a58'); gr.addColorStop(0.3, '#123440'); gr.addColorStop(0.62, '#0a1f28'); gr.addColorStop(1, '#050f14');
-      lg.fillStyle = gr; lg.fillRect(0, 0, v.w, v.h);
-    });
-    g.drawImage(bg, 0, 0, v.w, v.h);
-    g.fillStyle = 'rgba(190,225,225,.3)';
-    for (const m of motes) g.fillRect((m[0] * A + 0.01 * Math.sin(0.4 * T + m[2])) * s, ((m[1] + 0.012 * T) % 1) * s, 1.4, 1.4);
-    // the rocks: masses in the murk that the eye cannot tell from the dark
-    for (const rk of rocks) { g.save(); g.translate(rk.x * A * s, rk.y * s); g.scale(s, s); g.fillStyle = 'rgba(3,9,13,.5)'; g.fill(spline(rk.ctrl, true)); g.restore(); }
-    if (v.perfect) {
-      g.lineJoin = 'round'; g.lineCap = 'round';
-      for (const rk of rocks) {
-        const cx = rk.x * A, cy = rk.y, d0 = Math.hypot(cx - hx, cy - HY) - rk.rad * 0.8, seen = lastClick(T, d0);
-        const b = seen < 0 ? 0 : Math.exp(-(T - seen) / FADE);
-        // the echo paints the side that faces the clicker; the far side stays unknown
-        const toMe = Math.atan2(HY - cy, hx - cx);
-        g.save(); g.translate(cx * s, cy * s); g.scale(s, s);
-        const face = g.createLinearGradient(Math.cos(toMe) * rk.rad, Math.sin(toMe) * rk.rad, -Math.cos(toMe) * rk.rad, -Math.sin(toMe) * rk.rad);
-        face.addColorStop(0, kit.rgba('#bff3e6', 0.8 * b)); face.addColorStop(0.55, kit.rgba(ctx.accent, 0.34 * b)); face.addColorStop(1, kit.rgba(ctx.accent, 0));
-        g.fillStyle = face; g.fill(spline(rk.ctrl, true));
-        g.restore();
-        for (let i = 0; i < rk.pts.length; i++) {
-          const p = rk.pts[i], q = rk.pts[(i + 1) % rk.pts.length], px = cx + p[0], py = cy + p[1];
-          const facing = clamp((p[0] * (hx - px) + p[1] * (HY - py)) / (Math.hypot(p[0], p[1]) * Math.hypot(hx - px, HY - py) + 1e-6) * 1.6 + 0.25);
-          const pass = lastClick(T, Math.hypot(px - hx, py - HY)), lit = pass < 0 ? 0 : Math.exp(-(T - pass) / FADE) * facing;
-          if (lit < 0.02) continue;
-          g.strokeStyle = kit.rgba('#d9fff5', lit); g.lineWidth = 1 + 1.6 * lit;
-          g.beginPath(); g.moveTo(px * s, py * s); g.lineTo((cx + q[0]) * s, (cy + q[1]) * s); g.stroke();
-        }
-        // the echo on its way back
-        const since = T - seen;
-        if (seen > 0 && since * SOUND < d0 + 0.05) {
-          const fx = cx + Math.cos(toMe) * rk.rad * 0.8, fy = cy + Math.sin(toMe) * rk.rad * 0.8;
-          g.strokeStyle = kit.rgba(ctx.accent, 0.55 * (1 - since * SOUND / (d0 + 0.05))); g.lineWidth = 1.5;
-          g.beginPath(); g.arc(fx * s, fy * s, since * SOUND * s, toMe - 0.5, toMe + 0.5); g.stroke();
-        }
-      }
-      for (const tc of CLICKS) {                                // the clicks going out
-        const rad = (T - tc) * SOUND;
-        if (rad <= 0 || rad > 1.6) continue;
-        const a = clamp(1 - rad / 1.5);
-        g.strokeStyle = `rgba(160,235,225,${0.16 * a})`; g.lineWidth = 0.035 * s; g.beginPath(); g.arc(hx * s, (HY - 0.3 * LEN) * s, rad * s, 0, TAU); g.stroke();
-        g.strokeStyle = `rgba(232,246,255,${0.7 * a})`; g.lineWidth = 2; g.beginPath(); g.arc(hx * s, (HY - 0.3 * LEN) * s, rad * s, 0, TAU); g.stroke();
-      }
-    }
-    // the fish going by, a shadow in the dark
-    g.save(); g.translate(F[0] * s, F[1] * s); g.rotate(Math.atan2(F2[1] - F[1], F2[0] - F[0])); fish(g, 0.14 * s, T * 9, v.perfect ? 0.5 + 0.5 * st.span(7, 8.2) * (1 - st.span(10.6, 11.6)) : 0.38); g.restore();
-    // the swimmer, and on the perfect one the skin's sensors answering the water the fish pushes
-    g.save(); g.translate(hx * s, HY * s); g.rotate(-Math.PI / 2);
-    g.save(); g.globalAlpha = 0.92; swimmer(g, L, T * 2.2); g.restore();
-    if (v.perfect) {
-      const shown = st.span(6.2, 7.2);
-      for (const [lx, ly] of SPOTS) {
-        const wx = hx + ly * LEN, wy = HY - lx * LEN, d = Math.hypot(wx - F[0], wy - F[1]);
-        const felt = shown / (1 + Math.pow(d / 0.1, 3)) * (0.85 + 0.15 * Math.sin(T * 9));
-        if (felt > 0.08) { const rad = (0.02 + 0.05 * felt) * L, gl = g.createRadialGradient(lx * L, ly * L, 0, lx * L, ly * L, rad); gl.addColorStop(0, kit.rgba(ctx.accent, 0.8 * felt)); gl.addColorStop(1, kit.rgba(ctx.accent, 0)); g.fillStyle = gl; g.beginPath(); g.arc(lx * L, ly * L, rad, 0, TAU); g.fill(); }
-        g.fillStyle = felt > 0.08 ? kit.rgba('#d9fff5', 0.5 + 0.5 * felt) : `rgba(150,190,185,${0.55 * shown})`;
-        g.beginPath(); g.arc(lx * L, ly * L, Math.max(1.2, 0.0075 * L), 0, TAU); g.fill();
-      }
-    }
-    g.restore();
-    g.restore();
-  });
-  return null;
-}
-
 /* ================= the list ================= */
 export const demos = [
   {
@@ -403,7 +172,8 @@ export const demos = [
   {
     id: 'whiskers', title: 'Whiskers that track wakes.',
     borrowed: ['Seals'],
-    labels: ['Fish', 'Lost', 'Trail', 'Found', 'Wake', 'Sight'],
+    help: 'Drag to look from another side.',
+    labels: ['Fish', 'Lost', 'Trail', 'Found'],
     mount: wake,
   },
   {
@@ -421,6 +191,7 @@ export const demos = [
   },
   {
     id: 'also', title: 'Also echolocation (Ears) and flow sensing (Skin).',
+    help: 'Drag to look from another side.',
     labels: ['Dark', 'Echolocation', 'Flow sensing'],
     mount: also,
   },
