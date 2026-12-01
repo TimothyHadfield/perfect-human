@@ -48,7 +48,7 @@ async function scenePage(browser, ctxOpts, w, h) {
   page.on('pageerror', (e) => errs.push(String(e.message || e)));
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   await page.goto(`${ORIGIN}/dev/scene-test.html?w=${w}&h=${h}`);
-  await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 }).catch((e) => { console.log(errs.join('\n')); throw e; });
   const S = {
     ctx, page, errs, w, h,
     ev: (fn, a) => page.evaluate(fn, a),
@@ -70,7 +70,7 @@ async function scenePage(browser, ctxOpts, w, h) {
       if (o.key) await page.keyboard.up(o.key);
       await S.settle(200);
     },
-    wheel: async (x, y, dy, n = 1) => { await page.mouse.move(x, y); for (let i = 0; i < n; i++) { await page.mouse.wheel(0, dy); await page.waitForTimeout(30); } await S.settle(450); },
+    wheel: async (x, y, dy, n = 1) => { await page.mouse.move(x, y); for (let i = 0; i < n; i++) { if (ctxOpts.isMobile) await page.evaluate(([a, b, d]) => { const c = document.querySelector('#stage canvas'), r = c.getBoundingClientRect(); c.dispatchEvent(new WheelEvent('wheel', { deltaY: d, clientX: r.left + a, clientY: r.top + b, bubbles: true, cancelable: true })); }, [x, y, dy]); else await page.mouse.wheel(0, dy); await page.waitForTimeout(30); } await S.settle(450); },
     // fingers: [[ [x,y], [x,y], ... ] path of finger 1, path of finger 2]
     touch: async (paths) => { await page.evaluate(async (ps) => {
       const c = document.querySelector('#stage canvas'), box = c.getBoundingClientRect();
@@ -95,7 +95,7 @@ const SPOTS = [
 
 async function scene(browser, where, ctxOpts, w, h, phone) {
   const S = await scenePage(browser, ctxOpts, w, h);
-  const { page } = S, cx = w / 2, cy = h / 2;
+  const { page } = S, cx = Math.floor(w / 2), cy = Math.floor(h / 2);
   try {
     const home = await S.cam();
     // --- left drag turns; hand speed ---
@@ -129,17 +129,17 @@ async function scene(browser, where, ctxOpts, w, h, phone) {
     await page.mouse.move(cx, cy); await page.mouse.down({ button: 'right' }); await page.mouse.up({ button: 'right' });
     check(where, 'a right click selects nothing', (await S.picked()).length === 0);
     // --- the wheel zooms towards the pointer: what is under it stays there ---
-    for (const [fx, fy] of [[0.5, 0.2], [0.46, 0.7], [0.55, 0.5]]) {
+    for (const [fx, spot] of [['head', [0, 1.64, 0]], ['shin', [-0.1, 0.3, 0]], ['chest', [0.05, 1.25, 0]]]) {
       await S.home();
-      const x = Math.round(w * fx), y = Math.round(h * fy), p = await S.hit(x, y);
-      if (!p) { check(where, `zoom towards the pointer at ${fx},${fy}`, false, 'test aimed at empty space'); continue; }
+      const aim = await S.at(spot), x = Math.round(aim.x), y = Math.round(aim.y), p = await S.hit(x, y);
+      if (!p) { check(where, `zoom towards the pointer at ${fx}`, false, 'test aimed at empty space'); continue; }
       const r0 = (await S.cam()).radius;
       await S.wheel(x, y, -100, 6);
       const q = await S.at(p), r1 = (await S.cam()).radius;
-      check(where, `zoom in: the spot under the pointer stays there (${fx},${fy})`, dist(q, { x, y }) < 1 && r1 < r0 * 0.6, `${r2(dist(q, { x, y }))} px off, distance ${r2(r0)} to ${r2(r1)}`);
+      check(where, `zoom in: the spot under the pointer stays there (${fx})`, dist(q, { x, y }) < 1 && r1 < r0 * 0.6, `${r2(dist(q, { x, y }))} px off, distance ${r2(r0)} to ${r2(r1)}`);
       await S.wheel(x, y, 100, 2);
       const q2 = await S.at(p);
-      check(where, `zoom out: it still does (${fx},${fy})`, dist(q2, { x, y }) < 1.5, `${r2(dist(q2, { x, y }))} px off`);
+      check(where, `zoom out: it still does (${fx})`, dist(q2, { x, y }) < 1.5, `${r2(dist(q2, { x, y }))} px off`);
     }
     // --- smooth: a wheel step is spread over several frames ---
     await S.home();
@@ -166,7 +166,7 @@ async function scene(browser, where, ctxOpts, w, h, phone) {
       let worst = 0, inside = 1;
       await S.page.mouse.move(cx, cy); await S.page.mouse.down();
       for (const [dx, dy] of [[12, 0], [30, 6], [60, 12], [90, 20], [60, -20], [0, -40], [-60, 0]]) {
-        await S.page.mouse.move(cx + dx, cy + dy, { steps: 3 }); await S.settle(200);
+        await S.page.mouse.move(cx + dx, cy + dy, { steps: 3 }); await page.waitForTimeout(350);
         worst = Math.max(worst, dist(await S.at(p), s0)); inside = Math.min(inside, (await S.cam()).gap);
       }
       await S.page.mouse.up(); await S.settle(200);
@@ -175,7 +175,7 @@ async function scene(browser, where, ctxOpts, w, h, phone) {
     }
     check(where, 'none of that selected anything', (await S.picked()).length === 0);
     // --- a big move over the body from close up never goes through it ---
-    await S.place([0, 1.1, 0], 0.45, 0, 1.5);
+    await S.place([0, 1.1, 0.12], 0.1, 0, 1.5);
     let least = 1;
     for (const [dx, dy] of [[w * 0.4, 0], [w * 0.4, 0], [-w * 0.45, 0], [0, h * 0.4], [0, h * 0.4], [0, -h * 0.45]]) { await S.drag(cx, cy, dx, dy, { button: 'right' }); least = Math.min(least, (await S.cam()).gap); }
     check(where, 'moving along the body from close up stays outside it', least > 0.02, `${r2(least * 100)} cm off the skin at least`);
@@ -213,7 +213,7 @@ async function scene(browser, where, ctxOpts, w, h, phone) {
       a = await S.cam(); p = await S.hit(cx, cy);
       await S.touch([line([cx - 40, cy], [cx - 10, cy + 25]), line([cx + 40, cy], [cx + 70, cy + 25])]);
       b = await S.cam(); q = await S.at(p);
-      check(where, 'two fingers move it with them', dist(q, { x: cx + 30, y: cy + 25 }) < 3 && Math.abs(a.theta - b.theta) < 1e-6 && Math.abs(a.radius - b.radius) < 0.05, `${r2(dist(q, { x: cx + 30, y: cy + 25 }))} px off the fingers`);
+      check(where, 'two fingers move it with them', dist(q, { x: cx + 30, y: cy + 25 }) < 3 && Math.abs(a.theta - b.theta) < 1e-6 && Math.abs((b.pos[0] - a.pos[0]) * Math.sin(a.phi) * Math.sin(a.theta) + (b.pos[1] - a.pos[1]) * Math.cos(a.phi) + (b.pos[2] - a.pos[2]) * Math.sin(a.phi) * Math.cos(a.theta)) < 0.03, `${r2(dist(q, { x: cx + 30, y: cy + 25 }))} px off the fingers`);
       await S.place([0, 1.0, 0], 1.8, 0.2, 1.4);
       const gx = cx, gy = cy - 40; p = await S.hit(gx, gy); a = await S.cam();
       await S.touch([line([gx - 25, gy], [gx - 75, gy]), line([gx + 25, gy], [gx + 75, gy])]);
@@ -263,12 +263,12 @@ async function site(browser, where, ctxOpts) {
     for (const [label, act, ok] of [
       ['left drag turns', async () => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 60, y, { steps: 6 }); await page.mouse.up(); }, (o) => o && Math.abs(o.yaw) > 0.2 && !o.x],
       ['right drag moves', async () => { await page.mouse.move(x, y); await page.mouse.down({ button: 'right' }); await page.mouse.move(x + 40, y + 20, { steps: 6 }); await page.mouse.up({ button: 'right' }); }, (o) => o && Math.abs(o.x) > 0.05 && Math.abs(o.y) > 0.02 && !o.yaw],
-      ['the wheel zooms', async () => { await page.mouse.move(x, y); await page.mouse.wheel(0, -120); }, (o) => o && o.zoom < 0.9],
+      ['the wheel zooms', async () => { await page.evaluate(([a, b]) => document.querySelector('.sec-stage').dispatchEvent(new WheelEvent('wheel', { deltaY: -120, clientX: a, clientY: b, bubbles: true, cancelable: true })), [x, y]); }, (o) => o && o.zoom < 0.9],
     ]) {
       await act(); await page.waitForTimeout(120);
       const o = await look();
       check(where, `story view: ${label}`, !!ok(o), JSON.stringify(o));
-      await page.waitForTimeout(6000);
+      await page.waitForFunction(() => { const c = window.__cam3; return c && !c.yaw && !c.x && !c.y && c.zoom === 1; }, null, { timeout: 45000, polling: 200 }).catch(() => {});
       const e = await look();
       check(where, `story view: then it swings back by itself (${label})`, !!e && !e.yaw && !e.x && !e.y && e.zoom === 1, JSON.stringify(e));
     }

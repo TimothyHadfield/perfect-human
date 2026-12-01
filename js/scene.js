@@ -1243,7 +1243,6 @@ export function createScene(container, opts = {}) {
     _project(p) { camera.updateMatrixWorld(); return project(new THREE.Vector3(...p)); },
     _cam() { return { pos: camera.position.toArray(), target: cam.target.toArray(), radius: cam.radius, theta: cam.theta, phi: cam.phi, gap: bodyGap(camera.position), pivot: lastPivot ? lastPivot.toArray() : null, near: camera.near, fit, fieldMs: field ? field.ms : 0 }; },
     _place(target, radius, theta, phi) { ease = null; stopMotion(); buildField(); placeCamera({ target: new THREE.Vector3(...target), radius, theta, phi }); invalidate(); },
-    },
     rest(on) {
       if (disposed || resting === !!on) return;
       resting = !!on;
