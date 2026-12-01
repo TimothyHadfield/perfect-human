@@ -251,6 +251,8 @@ uniform vec3 uTop, uBelly; uniform float uDark, uRim; varying vec3 vP; varying f
 // On a slow machine the picture is drawn with fewer pixels, so that the story still plays. Only while it
 // plays: a still or a paused moment never changes.
 export function pace(renderer, st, { slow = 42, least = 0.4 } = {}) {
+  // not in Safari: there a canvas that changes size while it plays can go black (seen in headless WebKit)
+  if (/applewebkit/i.test(navigator.userAgent) && !/chrome|chromium/i.test(navigator.userAgent)) return () => {};
   let last = 0, t0 = -1, n = 0;
   return () => {
     const now = performance.now(), gap = now - last, t = st.t;
