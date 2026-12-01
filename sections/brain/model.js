@@ -6,6 +6,7 @@
 // z -0.11..0.07. Yaw 0 looks at the head from its left side (face to the left of the picture).
 
 const HERE = new URL(import.meta.url);
+const { BEND } = await import('./tube.js' + HERE.search);
 const cache = new Map();            // part key -> { pos, idx, ao }
 
 // A .glb is a header, one JSON chunk and one binary chunk. Rewriting the JSON so its scene lists only the
@@ -94,14 +95,16 @@ const VS = `
 uniform float uGrow, uFold; uniform vec3 uPivot;
 attribute float shade;
 varying vec3 vN, vV, vP; varying float vAo, vW;
+${BEND}
 void main() {
   vP = position; vAo = shade;
   float face = smoothstep(0.03, 0.075, position.z) * (1.0 - smoothstep(1.63, 1.69, position.y));
   float w = smoothstep(1.565, 1.66, position.y) * (1.0 - face);
-  vec3 p = position - normal * (1.0 - shade) * uFold;
+  vec3 p = position - normal * (1.0 - shade) * uFold, nb = normal;
   p = mix(p, uPivot + (p - uPivot) * uGrow, w); vW = w;
+  if (uBend != 0.0) { float a = bendW(p); nb = bendV(nb, a); p = uElbow + bendV(p - uElbow, a); }   // the arm at the elbow
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
-  vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
+  vN = normalize(normalMatrix * nb); vV = normalize(-mv.xyz);
   gl_Position = projectionMatrix * mv;
 }`;
 const FS = `
@@ -165,6 +168,7 @@ export function lit(THREE, { color = 0xdcaaa2, rim = 0x8fb4e8, alpha = 1, glass 
       uBase: { value: hex(THREE, color) }, uRim: { value: hex(THREE, rim) }, uAlpha: { value: alpha }, uGlass: { value: glass },
       uHot: { value: 0 }, uFail: { value: 0 }, uSpark: { value: 0 }, uTime: { value: 0 }, uDeep: { value: 0 }, uCut: { value: 1e3 }, uFade: { value: -1e3 }, uPow: { value: 2.4 }, uPress: { value: 0 },
       uGrow: { value: 1 }, uFold: { value: 0 }, uPivot: { value: new THREE.Vector3(0, 1.6, -0.02) }, uSrc: { value: four(0.01) }, uGlow: { value: four(0) },
+      uBend: { value: 0 }, uElbow: { value: new THREE.Vector3(0, 0, 0) },
     },
   });
 }
