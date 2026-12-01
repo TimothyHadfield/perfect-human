@@ -37,8 +37,9 @@ function noChip() {
     draw();                                                     // the first one pays for making the program
     const t0 = performance.now();
     draw(); draw();
-    soft = (performance.now() - t0) / 2 > SLOW_MS;
-    lose.loseContext();
+    const live = !gl.isContextLost();                           // a canvas the device took away already measures nothing
+    soft = live && (performance.now() - t0) / 2 > SLOW_MS;
+    if (live) lose.loseContext();
   } catch { /* no test, no cheap path */ }
   return soft;
 }
