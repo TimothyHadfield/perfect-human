@@ -25,8 +25,7 @@ export async function redesigned(ctx) {
     for (const d of N.discs) { const u = d.material.uniforms; u.uReach.value = i ? 1.05 : 0.25; u.uTear.value = i ? 0 : smooth(10.4, 11.4, t); }
     for (const [s, L] of [[acl, K.ACL], [pcl, K.PCL], [mcl, K.MCL]]) s.set(N.at(N.shin, L.shin), N.at(N.femur, L.femur));
     const c = N.at(N.shin, [K.C[0], 0.452, -0.012]), close = smooth(7.4, 9.2, t);
-    const wide = box.h > box.w ? 1 : 0.9;
-    S.look(box, { target: [lerp(0.085, c[0] - 0.004, close), lerp(0.46, c[1] + 0.004, close), lerp(0.02, c[2], close)], size: [lerp(0.62, 0.12, close), lerp(0.94 * wide, 0.125, close)], yaw: lerp(2.5, 2.05, close), pitch: lerp(0.04, 0.1, close) });
+    S.look(box, { target: [lerp(0.085, c[0] - 0.004, close), lerp(0.4, c[1] + 0.004, close), lerp(0.0, c[2], close)], size: [lerp(0.5, 0.12, close), lerp(0.64, 0.125, close)], yaw: lerp(2.5, 2.05, close), pitch: lerp(0.04, 0.1, close) });
     const g = S.over.g, z = clamp(15 * Math.min(box.w, box.h) / 367, 15, 21), q = S.at(c, box), u = box.h / 100, la = (1 - smooth(7.2, 7.8, t)) * smooth(0.4, 1, t);
     if (la > 0.01) {
       const len = u * (3 + 8 * load * lerp(0.75, 1, down)), x = q[0];
