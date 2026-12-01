@@ -115,11 +115,12 @@ export function tissue(T, { color = 0xc99f88, rim = 0x9dbcf0, alpha = 1, glass =
    only the part facing that way is there. uA to uB along it (uMix); uFiber: strands along it;
    uGrain: a rough, clotted surface; uLift: its own light. */
 const LVS = `
-uniform float uLen, uR0, uR1, uCap, uBase, uFlat;
+uniform float uLen, uR0, uR1, uCap, uBase, uFlat, uCells, uNeck, uWaist;
 attribute vec2 sa;
 varying vec3 vN, vV, vRad, vL; varying float vS;
 float prof(float s) {
-  float r = mix(uR0, uR1, s);
+  float r = mix(uR0, uR1, s) * (1.0 - uWaist * sin(3.14159 * s));
+  if (uCells > 0.5) { float f = fract(s * uCells), e = min(f, 1.0 - f); r *= mix(uNeck, 1.0, sqrt(clamp(e / 0.17, 0.0, 1.0))); }   // a stack of flat cells
   float c = min(uCap * uR1, uLen), e = (1.0 - s) * uLen;
   if (c > 0.0 && e < c) { float k = 1.0 - e / c; r *= sqrt(max(0.0, 1.0 - k * k)); }
   float cb = min(uBase * uR0, uLen), b = s * uLen;
@@ -127,7 +128,7 @@ float prof(float s) {
   return r;
 }
 void main() {
-  float u = sa.x, s = mix(u, 0.5 - 0.5 * cos(u * 3.14159), 0.75), a = sa.y * 6.2832, ds = 0.006;
+  float u = sa.x, s = uCells > 0.5 ? u : mix(u, 0.5 - 0.5 * cos(u * 3.14159), 0.75), a = sa.y * 6.2832, ds = uCells > 0.5 ? 0.0012 : 0.006;
   float s0 = max(0.0, s - ds), s1 = min(1.0, s + ds);
   float slope = (prof(s1) - prof(s0)) / ((s1 - s0) * max(uLen, 1e-6));
   vec3 rad = vec3(0.0, cos(a), sin(a));
@@ -141,7 +142,8 @@ void main() {
 const LFS = `
 precision highp float;
 uniform vec3 uA, uB, uInner, uRim, uCutDir, uArcDir; uniform vec2 uMix;
-uniform float uAlpha, uGlass, uPow, uCutCos, uArcCos, uFiber, uGrain, uLift, uLen;
+uniform float uAlpha, uGlass, uPow, uCutCos, uArcCos, uFiber, uGrain, uLift, uLen, uCells, uOn, uSum;
+uniform vec3 uFace, uHot;
 varying vec3 vN, vV, vRad, vL; varying float vS;
 ${LIGHT}
 void main() {
@@ -157,21 +159,30 @@ void main() {
     base *= 1.0 - uFiber * 0.45 * f;
   }
   if (uGrain > 0.0) base *= 1.0 - uGrain * 0.5 * kNoise(vL * 1500.0);
+  float charge = 0.0;
+  if (uCells > 0.5) {                                              // each cell: the face its nerve ends on, and its share of the sum
+    float f = fract(vS * uCells), id = floor(vS * uCells) / uCells;
+    base = mix(base, mix(base * 0.62, uFace, uOn), smoothstep(0.52, 0.68, f));
+    charge = uOn * smoothstep(id - 0.01, id + 0.03, uSum) * (0.15 + 0.85 * id);
+    base = mix(base, uHot, 0.55 * charge);
+  }
   if (back) base = mix(base, uInner, 0.8);
   vec3 col = kLit(base, n, v, 1.0);
   if (back) col *= 0.66;
-  col += base * uLift;
+  col += base * uLift + uHot * charge * 0.6;
   col = mix(col, uRim, uGlass);
   float alpha = mix(uAlpha, uAlpha * (pow(1.0 - abs(dot(n, v)), uPow) * 0.85 + 0.05), uGlass);
   gl_FragColor = vec4(col, alpha);
 }`;
-let grid = null;
+const grids = new Map();
 export function lathe(T, o = {}) {
+  const n = o.rows ?? 44, m = o.sides ?? 30;
+  let grid = grids.get(n + '.' + m);
   if (!grid) {
-    const n = 44, m = 30, sa = new Float32Array((n + 1) * (m + 1) * 2), idx = new Uint16Array(n * m * 6);
+    const sa = new Float32Array((n + 1) * (m + 1) * 2), idx = new Uint16Array(n * m * 6);
     for (let k = 0; k <= n; k++) for (let j = 0; j <= m; j++) { sa[(k * (m + 1) + j) * 2] = k / n; sa[(k * (m + 1) + j) * 2 + 1] = j / m; }
     for (let k = 0, q = 0; k < n; k++) for (let j = 0; j < m; j++) { const a = k * (m + 1) + j, c = a + m + 1; idx[q++] = a; idx[q++] = a + 1; idx[q++] = c; idx[q++] = a + 1; idx[q++] = c + 1; idx[q++] = c; }
-    grid = { sa, idx, count: (n + 1) * (m + 1) };
+    grids.set(n + '.' + m, grid = { sa, idx, count: (n + 1) * (m + 1) });
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.BufferAttribute(new Float32Array(grid.count * 3), 3));
@@ -185,6 +196,7 @@ export function lathe(T, o = {}) {
       uA: { value: rgb(T, o.color ?? 0xcccccc) }, uB: { value: rgb(T, o.to ?? o.color ?? 0xcccccc) }, uMix: { value: new T.Vector2(0, 1) }, uInner: { value: rgb(T, o.inner ?? 0x40181c) }, uRim: { value: rgb(T, o.rim ?? 0x9dbcf0) },
       uAlpha: { value: o.alpha ?? 1 }, uGlass: { value: o.glass ?? 0 }, uPow: { value: o.pow ?? 2.4 }, uCutDir: { value: new T.Vector3(0, 0, -1) }, uCutCos: { value: o.cut ?? 2 },
       uArcDir: { value: new T.Vector3(0, -1, 0) }, uArcCos: { value: o.arc ?? -2 }, uFiber: { value: o.fiber ?? 0 }, uGrain: { value: o.grain ?? 0 }, uLift: { value: o.lift ?? 0 },
+      uWaist: { value: o.waist ?? 0 }, uCells: { value: o.cells ?? 0 }, uNeck: { value: o.neck ?? 0.2 }, uOn: { value: 0 }, uSum: { value: 0 }, uFace: { value: rgb(T, o.face ?? 0xffd060) }, uHot: { value: rgb(T, o.hot ?? 0x9ff5e0) },
     },
   });
   const mesh = new T.Mesh(geo, mat);
@@ -232,7 +244,7 @@ export function shots(kit, keys) {
 }
 
 // The real arm: skin (see-through, so the bones show) and the bones of the arm and hand.
-export async function arm(ctx, M, { fov = 30, glass = 0.62 } = {}) {
+export async function arm(ctx, M, { fov = 30, glass = 0.55 } = {}) {
   const S = await M.stage(ctx, ['skin.skin', 'limbs.arm', 'limbs.hand'], { fov, cut: { 'skin.skin': onArm, 'limbs.arm': LEFT, 'limbs.hand': LEFT } });
   if (!S) return null;
   const T = S.THREE;
