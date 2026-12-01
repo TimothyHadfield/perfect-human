@@ -201,6 +201,7 @@ export function createSections(opts) {
     scope.part = byId.get(st.part);
     scope.onContextRestored = () => { if (st.scope === scope) mount(st.i); };
     st.scope = scope;
+    root.classList.add('loading');
     el.stage.classList.remove('swap');
     void el.stage.offsetWidth;
     el.stage.classList.add('swap');           // the new picture fades in; the box itself never moves
@@ -211,6 +212,7 @@ export function createSections(opts) {
     } catch (e) {
       console.error('section visual failed', e);
       if (my !== mountSeq) return;
+      root.classList.remove('loading');
     }
     // "Ready" = mounted, every photo loaded, and a frame drawn since. The tests wait for this.
     let zeroAt = -1;
@@ -218,7 +220,7 @@ export function createSections(opts) {
       if (my !== mountSeq) return;
       if (scope.pending === 0) {
         if (zeroAt < 0) { zeroAt = scope.frames; scope.invalidate(); }
-        else if (scope.frames > zeroAt || el.stage.dataset.nogl) { st.ready = true; scope.settled = true; scope.invalidate(); el.stage.dataset.ready = '1'; return; }
+        else if (scope.frames > zeroAt || el.stage.dataset.nogl) { st.ready = true; scope.settled = true; scope.invalidate(); el.stage.dataset.ready = '1'; root.classList.remove('loading'); return; }
       }
       requestAnimationFrame(check);
     };
@@ -259,6 +261,7 @@ export function createSections(opts) {
     root.classList.add('in');
     opts.app.inert = true;
     st.open = true;
+    if (opts.rest) opts.rest(true);                           // the body behind it stops drawing
     el.back.focus({ preventScroll: true });
     if (st.scope) { st.scope.resume(); fitStage(); }
   }
@@ -284,6 +287,7 @@ export function createSections(opts) {
     if (my !== seq) return;
     reveal();
     const demos = await loaded;
+    await kit.breathe();                                      // the section is on screen before its picture is built
     if (my !== seq) return;
     if (!demos) {                                             // the module is missing or broken: this part goes back to the text panel
       broken.add(part);
@@ -294,7 +298,6 @@ export function createSections(opts) {
       return;
     }
     st.demos = demos;
-    root.classList.remove('loading');
     root.classList.toggle('few', demos.length < 3);          // one or two changes: no column for a list that would be mostly empty
     root.classList.toggle('single', demos.length === 1);     // one change: nothing to move between
     paintNav();
@@ -311,6 +314,7 @@ export function createSections(opts) {
     const wasOpen = st.open;
     st.open = false; st.part = null;
     opts.app.inert = false;
+    if (opts.rest) opts.rest(false);
     root.classList.remove('in');
     if (st.scope) st.scope.pause();
     const end = () => { timer = 0; root.hidden = true; unmount(); st.demos = null; st.i = -1; };

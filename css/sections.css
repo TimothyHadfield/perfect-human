@@ -52,10 +52,10 @@
   position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; color: var(--muted); font-size: 14px;
 }
 .sec.loading .sec-stage-wrap::after {
-  content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%;
-  background: var(--accent); animation: sec-pulse 1s ease-in-out infinite;
+  content: ""; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none;
+  border: 2px solid rgba(154, 163, 181, .2); border-top-color: var(--muted); border-radius: 50%;
+  animation: spin .9s linear infinite, sec-fade .3s .3s both;
 }
-@keyframes sec-pulse { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.25); } }
 
 /* both sides at once (a wide stage): a name over each half */
 .sec-halves { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; pointer-events: none; }

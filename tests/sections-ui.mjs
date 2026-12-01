@@ -25,6 +25,8 @@ import path from 'node:path';
 import os from 'node:os';
 import zlib from 'node:zlib';
 
+// Chromium draws on the real graphics chip, as a visitor's browser does (drawing in software is many times slower).  SOFT=1: in software.
+const gpu = (e) => (e === 'chromium' && process.platform === 'win32' && !process.env.SOFT ? { channel: 'chromium', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] } : {});
 const require = createRequire(import.meta.url);
 const pw = require(process.env.PLAYWRIGHT_DIR || path.join(os.homedir(), '.claude/tools/node_modules/playwright'));
 const root = process.env.SITE_ROOT ? path.resolve(process.env.SITE_ROOT) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -645,7 +647,7 @@ try {
   for (const engine of ['webkit', 'chromium']) {
     if (onlyEngine && onlyEngine !== engine) continue;
     const size = SIZES[engine];
-    const browser = await pw[engine].launch({ headless: true });
+    const browser = await pw[engine].launch({ headless: true, ...gpu(engine) });
     try {
       if (GROUPS.includes('ways')) await report(`${engine} ${size.name} ways in/out`, ways(browser, size));
       if (GROUPS.includes('links')) await report(`${engine} ${size.name} links`, links(browser, size));

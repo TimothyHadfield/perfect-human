@@ -17,6 +17,8 @@ import path from 'node:path';
 import os from 'node:os';
 import { PARTS, TIERS, INTRO } from '../data/parts.js';
 
+// Chromium draws on the real graphics chip, as a visitor's browser does (drawing in software is many times slower).  SOFT=1: in software.
+const gpu = (e) => (e === 'chromium' && process.platform === 'win32' && !process.env.SOFT ? { channel: 'chromium', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] } : {});
 const require = createRequire(import.meta.url);
 const pw = require(process.env.PLAYWRIGHT_DIR || path.join(os.homedir(), '.claude/tools/node_modules/playwright'));
 // SITE_ROOT=<folder> serves another copy of the site (used to watch the checks fail on a broken copy).
@@ -359,7 +361,7 @@ const report = async (label, run) => {
 try {
   for (const engine of ['webkit', 'chromium']) {
     if (only && only !== engine) continue;
-    const browser = await pw[engine].launch({ headless: true });
+    const browser = await pw[engine].launch({ headless: true, ...gpu(engine) });
     try {
       for (const size of SIZES) {
         await report(`${engine} ${size.name} flow`, flow(browser, size));
