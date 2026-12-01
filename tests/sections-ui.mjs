@@ -88,10 +88,11 @@ const PROBE = () => {
   const getContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (type, ...a) {
     const c = getContext.call(this, type, ...a);
-    if (c && /^(webgl|experimental-webgl)/.test(type) && !p.gl.includes(c)) p.gl.push(c);
+    // held weakly: a strong list kept every lost context from being collected, and WebKit's limit of 16 counts those too
+    if (c && /^(webgl|experimental-webgl)/.test(type) && !p.gl.some((r) => r.deref() === c)) p.gl.push(new WeakRef(c));
     return c;
   };
-  p.liveGl = () => p.gl.filter((c) => !c.isContextLost()).length;
+  p.liveGl = () => p.gl.filter((r) => { const c = r.deref(); return c && !c.isContextLost(); }).length;
   const si = window.setInterval.bind(window), ci = window.clearInterval.bind(window);
   window.setInterval = (...a) => { const id = si(...a); p.timers.add(id); return id; };
   window.clearInterval = (id) => { p.timers.delete(id); return ci(id); };
@@ -590,6 +591,8 @@ async function stills(browser, size) {
           await page.evaluate((h) => { location.hash = h; }, '#/' + at);
           await waitDemo(page, b.id, d.id);
           await page.waitForTimeout(120);
+          // a still is drawn twice, and on a busy machine the second draw comes late; one that never rests still fails below
+          await page.waitForFunction(() => !window.__sections.state().running, null, { timeout: 3000 }).catch(() => {});
           const s = await state(page);
           const moving = await rafIn(page, 400);
           ok(moving === 0, `${at}: still animating with "reduce motion" on (${moving} frames in 0.4 s)`);

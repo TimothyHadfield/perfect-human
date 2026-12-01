@@ -54,9 +54,12 @@ const launch = engine === 'chromium' ? { channel: 'chromium', args: ['--use-angl
 const browser = await pw[engine].launch({ headless: true, ...launch });
 const o = phone ? { ...pw.devices['iPhone 15'], viewport: { width: 393, height: 659 } } : { viewport: { width: 1440, height: 900 } };
 if (!phone) delete o.defaultBrowserType;
+const reduce = mode.includes('reduce'), byHash = mode.includes('hash');
+if (reduce) o.reducedMotion = 'reduce';
 const ctx = await browser.newContext(o);
 await ctx.addInitScript(PROBE);
-if (mode === 'stub') await ctx.route('**/js/scene.js*', (route) => route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: STUB }));
+if (mode.includes('hold')) await ctx.addInitScript(() => { window.__keep = []; const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (...a) { const c = g.apply(this, a); if (c && /webgl/.test(a[0])) window.__keep.push(c); return c; }; });   // worst case: nothing is ever collected
+if (mode.includes('stub')) await ctx.route('**/js/scene.js*', (route) => route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: STUB }));
 const page = await ctx.newPage();
 page.setDefaultTimeout(60000);
 let many = 0; const errs = [];
@@ -64,7 +67,7 @@ page.on('console', (m) => { const t = m.text(); if (/too many active WebGL/.test
 page.on('pageerror', (e) => errs.push('exception: ' + String(e.message || e).slice(0, 160)));
 await page.goto(base);
 await page.waitForFunction(() => '__scene' in window && !!window.__sections, null, { timeout: 30000 });
-if (mode === 'real') await page.evaluate(() => (window.__scene && window.__scene.ready) || null).catch(() => {});
+if (mode.includes('real')) await page.evaluate(() => (window.__scene && window.__scene.ready) || null).catch(() => {});
 await page.waitForTimeout(1500);
 const count = () => page.evaluate(() => window.__ctx.count());
 const line = (what, c) => console.log(`${what.padEnd(22)} made ${String(c.made).padStart(3)}  held by the page ${String(c.held).padStart(3)}  not lost ${String(c.live).padStart(2)}  collected ${String(c.collected).padStart(3)}  body ${c.body}  "too many" ${many}`);
@@ -78,7 +81,7 @@ for (const b of BUILT) {
   screens++;
   for (let i = 1; i < b.demos.length; i++) {
     await page.waitForTimeout(250);
-    await page.click('[data-sec="next"]');
+    if (byHash) await page.evaluate((h) => { location.hash = h; }, '#/' + b.id + '/' + b.demos[i]); else await page.click('[data-sec="next"]');
     await waitDemo(b.id, b.demos[i]);
     screens++;
   }
