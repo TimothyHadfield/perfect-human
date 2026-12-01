@@ -105,7 +105,7 @@ async function fuelScene(ctx, plan) {
 
   const cams = [0, 1].map((i) => ctx.cam3(camera, plan.cams(i, st.total)));
   const over = ctx.canvas();
-  const levelY = (x) => 0.8 + 0.85 * clamp(x);
+  const levelY = (x) => 0.55 + 1.1 * clamp(x);            // empty = below the picture's lower edge
   const pt = [0, 0];
 
   function draw(i, aspect) {
@@ -565,7 +565,7 @@ async function power(ctx) {
         gl_PointSize = uPx * (0.02 + 0.05 * life) / -mv.z; gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `varying float vLife; varying float vOn;${IRON}
-      void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = (1.0 - smoothstep(0.0, 1.0, d)) * sin(3.1416 * vLife) * 0.7 * vOn; gl_FragColor = vec4(iron(0.82 - 0.34 * vLife) * a, a); }`,
+      void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = (1.0 - smoothstep(0.0, 1.0, d)) * sin(3.1416 * vLife) * smoothstep(0.0, 0.35, vLife) * 0.6 * vOn; gl_FragColor = vec4(iron(0.82 - 0.34 * vLife) * a, a); }`,
   });
   const cloud = new THREE.Points(hazeGeo, haze); cloud.frustumCulled = false; body.group.add(cloud);
 
