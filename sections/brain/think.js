@@ -70,7 +70,7 @@ export async function power(ctx) {
   }
   const bell = (x) => Math.exp(-x * x), GOLD = [1, 0.76, 0.34];
 
-  S.run((mix, i, box) => {
+  await S.run((mix, i, box) => {
     const T = st.t, R = RATE[i], prog = Math.max(0, (T - T0) * R), done = T0 + NP / R, over = T >= done;
     const band = Math.round(box.h * (box.h > box.w ? 0.4 : 0.42)), g = S.over.g;
 

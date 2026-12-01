@@ -91,7 +91,7 @@ export async function density(ctx) {
   };
   for (const i of [0, 1]) for (let z = 0; z < 3; z++) tile(i, z, S.over.dpr);
 
-  S.run((mix, i, box) => {
+  await S.run((mix, i, box) => {
     const T = st.t, zoom = st.span(1.3, 5.6), big = i ? 1.04 : 1, F = fields[i];
     M.each(H, (u) => { u.uGrow.value = big; u.uTime.value = T; });
     const cu = H.cortex.material.uniforms;

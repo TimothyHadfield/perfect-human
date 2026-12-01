@@ -38,7 +38,7 @@ export async function cooling(ctx) {
   };
   const p = [0, 0, 0], pt = [0, 0], AIR = [0.6, 0.82, 1];
 
-  S.run((mix, i, box) => {
+  await S.run((mix, i, box) => {
     const T = st.t, run = st.span(2.4, 5.6), e2 = st.span(4.2, 11.6);
     const body = 37 + 3.6 * run, off = i ? 2.7 * smooth(0.05, 0.85, run) : 0;
     const brain = 37.2 + 3.6 * e2 - (i ? 2.7 * smooth(0.05, 0.85, e2) : 0), fail = 0.8 * smooth(40, 40.5, brain);
@@ -112,7 +112,7 @@ export async function organs(ctx) {
   const r = kit.rng(4), seeds = Array.from({ length: 700 }, () => [r(), r(), r(), r()]);
   const p = [0, 0, 0];
 
-  S.run((mix, i, box) => {
+  await S.run((mix, i, box) => {
     const T = st.t, on = lerp(0.55, 1, smooth(1.7, 2.9, T)), load = smooth(3.2, 7.6, T);
     M.each(H, (u) => { u.uTime.value = T; });
     H.skin.material.uniforms.uGlass.value = 1; H.skin.material.uniforms.uAlpha.value = 0.9;

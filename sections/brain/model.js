@@ -124,23 +124,32 @@ void main() {
   float ao = pow(vAo, 1.0 + uDeep);
   vec3 hot = mix(vec3(1.0, 0.34, 0.16), vec3(1.0, 0.58, 0.24), smoothstep(0.7, 1.0, uHot));
   vec3 base = mix(uBase, hot, smoothstep(0.0, 0.8, uHot) * 0.7);
-  float quiet = smoothstep(0.6, 0.86, (noise(vP * 104.0) * 0.6 + noise(vP * 37.0) * 0.4) * 0.62 + uFail * 0.8);   // cells stop in patches, then everywhere
+  float quiet = 0.0;                                                             // cells stop in patches, then everywhere
+  if (uFail > 0.001) quiet = smoothstep(0.6, 0.86, (noise(vP * 104.0) * 0.6 + noise(vP * 37.0) * 0.4) * 0.62 + uFail * 0.8);
   base = mix(base, vec3(0.33, 0.3, 0.37), quiet * 0.82);
   vec3 col = base * (0.2 + 0.26 * fill + 0.8 * key) * ao;
   col += vec3(0.5, 0.66, 1.0) * fres * 0.2 * ao;
   col += pow(max(dot(reflect(-L, n), v), 0.0), 28.0) * 0.2 * ao;
   col += hot * (smoothstep(0.3, 1.0, uHot) * 0.16 * (1.0 - quiet));
   if (!gl_FrontFacing) col *= 0.42;
-  float pn = noise(vP * 240.0 + vec3(0.0, uTime * 0.5, 0.0));
-  vec3 cp = vP * 640.0, ci = floor(cp);                                          // single cells: round, each on its own clock
-  float tw = step(0.62, hash(ci + floor(uTime * 5.0 + hash(ci) * 5.0))) * smoothstep(0.5, 0.12, length(fract(cp) - 0.5));
-  vec3 act = vec3(0.0);
-  for (int i = 0; i < 8; i++) {
-    float d = distance(vP, uSrc[i].xyz);
-    act += uGlow[i].rgb * (uGlow[i].a * smoothstep(uSrc[i].w, uSrc[i].w * 0.15, d));
+  // The busy cells cost the most to draw, so a piece with none (skin, bone, a resting brain) skips them.
+  float live = 0.0;
+  for (int i = 0; i < 8; i++) live += uGlow[i].a;
+  if (live > 0.004 || uSpark > 0.004) {
+    vec3 cp = vP * 640.0, ci = floor(cp);                                        // single cells: round, each on its own clock
+    float tw = step(0.62, hash(ci + floor(uTime * 5.0 + hash(ci) * 5.0))) * smoothstep(0.5, 0.12, length(fract(cp) - 0.5));
+    if (live > 0.004) {
+      float pn = noise(vP * 240.0 + vec3(0.0, uTime * 0.5, 0.0));
+      vec3 act = vec3(0.0);
+      for (int i = 0; i < 8; i++) {
+        if (uGlow[i].a < 0.002) continue;
+        float d = distance(vP, uSrc[i].xyz);
+        act += uGlow[i].rgb * (uGlow[i].a * smoothstep(uSrc[i].w, uSrc[i].w * 0.15, d));
+      }
+      col += act * (0.3 + 0.95 * pn) * (0.45 + 0.55 * ao) + act * tw * 0.9;
+    }
+    col += vec3(1.0, 0.86, 0.6) * (tw * uSpark * step(0.45, ao) * (1.0 - quiet));
   }
-  col += act * (0.3 + 0.95 * pn) * (0.45 + 0.55 * ao) + act * tw * 0.9;
-  col += vec3(1.0, 0.86, 0.6) * (tw * uSpark * step(0.45, ao) * (1.0 - quiet));
   col = mix(col, uRim, uGlass);
   col = mix(col, vec3(1.0, 0.3, 0.2), uPress * vW);                              // bone under strain: the braincase only
   float alpha = mix(uAlpha, uAlpha * (pow(1.0 - abs(dot(n, v)), uPow) * 0.85 + 0.03), uGlass) * smoothstep(uFade, uFade + 0.07, vP.y);
@@ -148,13 +157,13 @@ void main() {
 }`;
 const hex = (THREE, c) => new THREE.Vector3((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255);   // screen colours as they are
 export function lit(THREE, { color = 0xdcaaa2, rim = 0x8fb4e8, alpha = 1, glass = 0, see = false, double = false } = {}) {
-  const four = () => Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0.01));
+  const four = (w) => Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, w));
   return new THREE.ShaderMaterial({
     vertexShader: VS, fragmentShader: FS, transparent: see || alpha < 1 || glass > 0, side: double ? THREE.DoubleSide : THREE.FrontSide,
     uniforms: {
       uBase: { value: hex(THREE, color) }, uRim: { value: hex(THREE, rim) }, uAlpha: { value: alpha }, uGlass: { value: glass },
       uHot: { value: 0 }, uFail: { value: 0 }, uSpark: { value: 0 }, uTime: { value: 0 }, uDeep: { value: 0 }, uCut: { value: 1e3 }, uFade: { value: -1e3 }, uPow: { value: 2.4 }, uPress: { value: 0 },
-      uGrow: { value: 1 }, uFold: { value: 0 }, uPivot: { value: new THREE.Vector3(0, 1.6, -0.02) }, uSrc: { value: four() }, uGlow: { value: four() },
+      uGrow: { value: 1 }, uFold: { value: 0 }, uPivot: { value: new THREE.Vector3(0, 1.6, -0.02) }, uSrc: { value: four(0.01) }, uGlow: { value: four(0) },
     },
   });
 }
@@ -217,7 +226,11 @@ export function points(THREE, max = 400, { depth = true, solid = false } = {}) {
 //   S.run((mix, i, box) => { ...set uniforms; S.look(box, { yaw, pitch, target, size, shift }); ...draw on S.over.g inside box... });
 // The kit's ctx.body gives the same model with its own materials; this section needs one material that
 // can grow, open, glow and heat, so it reads the model's pieces itself.
+let coarse = 1;      // how much of full sharpness the 3D pictures are drawn at on this machine (see run)
 export async function stage(ctx, want, { fov = 24 } = {}) {
+  // Setting a 3D stage up keeps the page busy for a moment: let the screen that is coming in show first.
+  await new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 300); });
+  if (ctx.dead) return null;
   const s3 = await ctx.three({ fov, near: 0.02, far: 20 });
   if (!s3) return null;
   const { THREE, renderer, scene, camera } = s3;
@@ -256,7 +269,34 @@ export async function stage(ctx, want, { fov = 24 } = {}) {
     // draw(mix, i, box) and a render for every visible side: side by side on a wide stage, and a wipe
     // from one to the other while the switch is flipped (as the kit's s3.sides does, plus the 2D canvas).
     run(draw, opts) {
+      // Three savings, all for machines that draw slowly (a browser without a graphics chip takes about
+      // half a second for one full-size frame, measured 2026-11-30 in headless Chromium):
+      // - a still picture that is already on screen is not drawn again (the kit asks for a still twice,
+      //   and again when the screen is ready; the first two draws are kept for Safari, see kit.js);
+      // - while it plays, the frame after a slow one is given back to the page, so taps are answered;
+      // - four slow frames in a row make the picture coarser (never finer again until the page reloads).
+      // run() resolves once two frames are on screen (or after five seconds), so a mount that awaits it
+      // is "ready" with its picture showing, not with a slow frame still on the way.
+      let sized = 0, shown = '', times = 0, slow = 0, cost = 0, began = 0, rest = false, drawn = 0, done = null;
+      const first = new Promise((r) => { const timer = setTimeout(r, 5000); done = () => { clearTimeout(timer); r(); }; });
+      const setSize = renderer.setSize.bind(renderer);
+      renderer.setSize = (...a) => { sized++; setSize(...a); };
       ctx.loop((t, dt) => {
+        const now = performance.now(), took = began ? now - began : 0;      // the last drawn frame, from its start to this call
+        began = 0;
+        if (dt > 0 && took > 100 && took < 2500) {
+          slow++; cost += took;
+          if (slow >= 4 && coarse > 0.36) { coarse = Math.max(0.35, coarse * ctx.kit.clamp(Math.sqrt(90 / (cost / slow)), 0.45, 0.8)); slow = 0; cost = 0; }
+          if (!rest) { rest = true; return; }
+        } else if (took) { slow = 0; cost = 0; }
+        rest = false;
+        const ratio = Math.min(2, window.devicePixelRatio || 1) * coarse;
+        if (Math.abs(renderer.getPixelRatio() - ratio) > 1e-3) renderer.setPixelRatio(ratio);
+        const key = dt > 0 ? '' : [t, ctx.storyState ? ctx.storyState.t : 0, ctx.mix, ctx.w, ctx.h, ctx.split, turn.yaw, turn.pitch, sized].join('|');
+        times = key && key === shown ? times + 1 : 1;
+        shown = key;
+        if (key && times > 2) return;
+        if (dt > 0) began = now;
         if (!turn.held && dt > 0) { const k = Math.exp(-dt * 2.2); turn.yaw *= k; turn.pitch *= k; }
         paint();
         const g = over.g, w = ctx.w, h = ctx.h, m = ctx.mix;
@@ -273,7 +313,9 @@ export async function stage(ctx, want, { fov = 24 } = {}) {
         else if (m <= 0.001 || m >= 0.999) one(m > 0.5 ? 1 : 0, 0, w, 0, w);
         else { one(0, 0, w, w * m, w * (1 - m)); one(1, 0, w, 0, w * m); }
         renderer.setScissorTest(false);
+        if (++drawn === 2) requestAnimationFrame(done);
       }, opts);
+      return first;
     },
   };
   return S;

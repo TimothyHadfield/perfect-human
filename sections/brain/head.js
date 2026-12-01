@@ -22,7 +22,7 @@ export async function skull(ctx) {
   ghost.material.uniforms.uFade.value = 1.42; ghost.material.uniforms.uPow.value = 5;
   const WAVE = [['plan', 0], ['move', 0.2], ['touch', 0.36], ['space', 0.52], ['vision', 0.7], ['hearing', 0.86]];
 
-  S.run((mix, i, box) => {
+  await S.run((mix, i, box) => {
     const T = st.t, big = lerp(1, BIG, mix);
     const glass = st.span(3, 4.4) - st.span(10, 11.6), open = st.span(4.3, 6.4) - st.span(9.6, 10.9), near = st.span(6.4, 8.2) - st.span(9.4, 11);
     M.each(H, (u, k) => { u.uGrow.value = big; u.uTime.value = T; });
@@ -65,7 +65,7 @@ export async function grow(ctx) {
   ghost.material.uniforms.uFade.value = 1.42; ghost.material.uniforms.uPow.value = 3.4;
   const pt = [0, 0], p3 = [0, 0, 0];
 
-  S.run((mix, i, box) => {
+  await S.run((mix, i, box) => {
     const T = st.t;
     // each new sense swells the cortex a step; the skull holds until the turning point, then gives
     let swell = 0;
@@ -110,7 +110,7 @@ export async function heat(ctx) {
   const r = kit.rng(5), seeds = Array.from({ length: 260 }, () => [r(), r(), r()]);
   const p = [0, 0, 0], COOL = [0.2, 0.56, 1];
 
-  S.run((mix, i, box) => {
+  await S.run((mix, i, box) => {
     const T = st.t;
     const more = st.span(2.6, 4.4), cooling = smooth(9.4, 12.6, T);
     const temp = 37.3 + 3.3 * smooth(3, 8.4, T) - 3 * cooling, fail = 0.56 * smooth(40, 40.5, temp) * (1 - smooth(9.6, 11, T));
