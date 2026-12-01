@@ -8,6 +8,7 @@ const { label, swimmer, fish, walker } = await import('./senses/draw.js' + Q);
 const { look } = await import('./senses/cam.js' + Q);
 const views = await import('./senses/views.js' + Q);
 const { righting } = await import('./senses/fall.js' + Q);
+const { cortex } = await import('./senses/mind.js' + Q);
 const straight = (x) => x;
 
 /* ================= 4. whiskers that track wakes ================= */
@@ -379,119 +380,6 @@ function also(ctx) {
   return null;
 }
 
-/* ================= trade-off: more senses, more cortex ================= */
-// The brain from the left side. Each new sense takes its own stretch of cortex, the cortex grows to make
-// room, and in the end it no longer fits the skull. Units: a box about 1 wide; x to the right (the face is to the left), y down.
-function cortex(ctx) {
-  const kit = ctx.kit, { TAU, rng, spline, splinePoints, inPolygon, smooth, lerp } = kit;
-  const st = ctx.story([{ label: 'Today', s: 2.2 }, { label: 'New senses', s: 6 }, { label: 'No room', s: 3, turn: true }], { hold: 1.6, still: 9.8 });
-  const GROW = 0.4;                                             // extra cortex with every new sense switched on (the notes say ~30-50%)
-  const RIM = [[0.06, 0.47], [0.1, 0.29], [0.24, 0.14], [0.43, 0.065], [0.62, 0.08], [0.79, 0.165], [0.9, 0.3], [0.95, 0.46], [0.9, 0.58], [0.76, 0.635], [0.61, 0.66], [0.47, 0.75], [0.33, 0.775], [0.225, 0.7], [0.245, 0.6], [0.14, 0.585]];
-  const SYLVIAN = [[0.245, 0.6], [0.4, 0.535], [0.56, 0.46], [0.69, 0.4]], CENTRAL = [[0.51, 0.075], [0.485, 0.2], [0.45, 0.33], [0.425, 0.45]];
-  const HULL = [[0.035, 0.47], [0.075, 0.27], [0.225, 0.115], [0.43, 0.035], [0.63, 0.05], [0.81, 0.14], [0.925, 0.285], [0.975, 0.46], [0.94, 0.63], [0.9, 0.78], [0.79, 0.865], [0.66, 0.87]];
-  const PIVOT = [0.58, 0.69];                                   // the brain grows away from where the stem holds it
-  const TODAY = [[0.87, 0.44, 0.13, 0.15, 0], [0.5, 0.57, 0.11, 0.045, -0.4], [0.535, 0.27, 0.05, 0.2, 0.16], [0.21, 0.56, 0.05, 0.035, 0]];   // sight, hearing, touch, smell
-  const NEW = [[0.72, 0.21, 0.1], [0.3, 0.27, 0.105], [0.37, 0.67, 0.085], [0.19, 0.42, 0.085], [0.66, 0.53, 0.08]];
-  ctx.legend([{ color: '#7f9bd6', label: 'Today' }, { color: ctx.accent, label: 'New senses' }]);
-  const rim = splinePoints(RIM, true, 8);
-
-  ctx.canvas2d((g, v, t) => {
-    const added = st.span(2.4, 8, straight), tight = st.at(2), T = st.t;
-    g.fillStyle = '#0b0f17'; g.fillRect(0, 0, v.w, v.h);
-    const u = Math.min(v.w / 1.16, v.h / 1.1), ox = (v.w - 1.0 * u) / 2 + 0.01 * u, oy = (v.h - 0.94 * u) / 2 + 0.04 * u;
-    const k = Math.sqrt(1 + GROW * added);                      // as wide and as tall as that much more area needs
-    const paint = (lg) => {
-      const r = rng(4), shape = spline(RIM, true);
-      lg.save(); lg.scale(u, u); lg.translate(0.1, 0.1);
-      const base = lg.createRadialGradient(0.36, 0.26, 0.05, 0.5, 0.42, 0.62);
-      base.addColorStop(0, '#edc2b6'); base.addColorStop(0.6, '#d49f97'); base.addColorStop(1, '#a8706e');
-      lg.fillStyle = base; lg.fill(shape);
-      lg.save(); lg.clip(shape);
-      // folds: short winding grooves that follow the lie of each lobe
-      const syl = (x) => 0.6 - (x - 0.245) * 0.45, cen = (y) => 0.51 - (y - 0.075) * 0.23;
-      lg.lineCap = 'round'; lg.lineJoin = 'round';
-      for (let i = 0; i < 150; i++) {
-        let x = 0.04 + r() * 0.92, y = 0.05 + r() * 0.74;
-        if (!inPolygon(x, y, rim)) continue;
-        let dir;
-        if (y > syl(x) + 0.02 && x < 0.74) dir = -0.42;                                    // temporal lobe: along the big fissure
-        else if (Math.abs(x - cen(y)) < 0.085 && y < 0.5) dir = 1.8;                       // either side of the central groove
-        else if (x < cen(y)) dir = Math.atan2(y - 0.62, x - 0.42) + Math.PI / 2;           // frontal lobe: front to back, arching
-        else dir = Math.atan2(y - 0.52, x - 0.66) + Math.PI / 2;                           // parietal and occipital
-        const pts = [[x, y]], n = 4 + Math.floor(r() * 5), wob = r() * TAU;
-        for (let j = 0; j < n; j++) { const a = dir + Math.sin(j * 1.5 + wob) * 0.75; x += Math.cos(a) * 0.026; y += Math.sin(a) * 0.026; pts.push([x, y]); }
-        const path = spline(pts, false);
-        lg.save(); lg.translate(-0.004, -0.005); lg.strokeStyle = 'rgba(255,232,224,.3)'; lg.lineWidth = 0.011; lg.stroke(path); lg.restore();
-        lg.strokeStyle = 'rgba(92,44,50,.55)'; lg.lineWidth = 0.008; lg.stroke(path);
-      }
-      for (const [line, wd] of [[SYLVIAN, 0.014], [CENTRAL, 0.011]]) { lg.strokeStyle = 'rgba(70,30,38,.8)'; lg.lineWidth = wd; lg.stroke(spline(line, false)); }
-      // what today's senses already use
-      for (const [x, y, rx, ry, rot] of TODAY) {
-        lg.save(); lg.translate(x, y); lg.rotate(rot); lg.scale(rx, ry);
-        const tg = lg.createRadialGradient(0, 0, 0, 0, 0, 1);
-        tg.addColorStop(0, 'rgba(96,130,214,.78)'); tg.addColorStop(0.7, 'rgba(96,130,214,.5)'); tg.addColorStop(1, 'rgba(96,130,214,0)');
-        lg.fillStyle = tg; lg.beginPath(); lg.arc(0, 0, 1, 0, TAU); lg.fill(); lg.restore();
-      }
-      const shadeG = lg.createLinearGradient(0, 0.1, 0, 0.8);
-      shadeG.addColorStop(0, 'rgba(255,255,255,.07)'); shadeG.addColorStop(0.55, 'rgba(0,0,0,0)'); shadeG.addColorStop(1, 'rgba(30,8,14,.42)');
-      lg.fillStyle = shadeG; lg.fillRect(0, 0, 1, 1);
-      lg.restore();
-      lg.strokeStyle = 'rgba(70,30,38,.9)'; lg.lineWidth = 0.006; lg.stroke(shape);
-      lg.restore();
-    };
-    const stamp = `${Math.round(u)}@${v.dpr}`;
-    const brain = ctx.layer('brain', stamp, 1.2 * u, 1.0 * u, v.dpr, paint);
-    const under = ctx.layer('under', stamp, 1.2 * u, 1.25 * u, v.dpr, (lg) => {
-      lg.save(); lg.scale(u, u); lg.translate(0.1, 0.1);
-      // the stem
-      const stem = lg.createLinearGradient(0.52, 0, 0.66, 0);
-      stem.addColorStop(0, '#a9807a'); stem.addColorStop(0.5, '#dbb8ae'); stem.addColorStop(1, '#94696a');
-      lg.fillStyle = stem; lg.beginPath(); lg.moveTo(0.5, 0.6); lg.bezierCurveTo(0.53, 0.78, 0.55, 0.9, 0.585, 1.02); lg.lineTo(0.655, 1.0); lg.bezierCurveTo(0.63, 0.88, 0.63, 0.76, 0.66, 0.62); lg.fill();
-      // the cerebellum: fine leaves
-      const cb = new Path2D(); cb.ellipse(0.75, 0.735, 0.155, 0.105, -0.12, 0, TAU);
-      const cg = lg.createRadialGradient(0.71, 0.69, 0.02, 0.75, 0.74, 0.17);
-      cg.addColorStop(0, '#e1b3a6'); cg.addColorStop(1, '#9d6a66');
-      lg.fillStyle = cg; lg.fill(cb);
-      lg.save(); lg.clip(cb); lg.strokeStyle = 'rgba(84,40,46,.6)'; lg.lineWidth = 0.004;
-      for (let i = 0; i < 16; i++) { lg.beginPath(); lg.ellipse(0.66, 0.62 + i * 0.002, 0.03 + i * 0.016, 0.02 + i * 0.012, 0.3, 0.2, 2.6); lg.stroke(); }
-      lg.restore();
-      lg.strokeStyle = 'rgba(70,30,38,.85)'; lg.lineWidth = 0.005; lg.stroke(cb);
-      lg.restore();
-    });
-    g.save();
-    look(g, v, ox + 0.42 * u, oy + lerp(0.47, 0.3, tight) * u, 1 + 0.3 * tight);       // in on the crown, where it runs out of room
-    const breathe = 1 + 0.004 * Math.sin(T * 1.9);
-    const place = (x, y) => [ox + (PIVOT[0] + (x - PIVOT[0]) * k * breathe) * u, oy + (PIVOT[1] + (y - PIVOT[1]) * k * breathe) * u];
-    g.drawImage(under, ox - 0.1 * u, oy - 0.1 * u, 1.2 * u, 1.25 * u);
-    const tl = place(-0.1, -0.1);
-    g.drawImage(brain, tl[0], tl[1], 1.2 * u * k * breathe, 1.0 * u * k * breathe);
-    // the new senses: each takes its own stretch of cortex
-    g.save();
-    g.translate(ox + PIVOT[0] * u, oy + PIVOT[1] * u); g.scale(u * k * breathe, u * k * breathe); g.translate(-PIVOT[0], -PIVOT[1]);
-    g.clip(spline(RIM, true));
-    NEW.forEach(([x, y, rad], i) => {
-      const on = smooth(i / NEW.length, (i + 0.8) / NEW.length, added);
-      if (on <= 0) return;
-      const flash = 1 + 0.5 * on * (1 - on) * 4, ng = g.createRadialGradient(x, y, 0, x, y, rad * (0.5 + 0.5 * on) * flash);
-      ng.addColorStop(0, kit.rgba(ctx.accent, 0.92 * on)); ng.addColorStop(0.7, kit.rgba(ctx.accent, 0.62 * on)); ng.addColorStop(1, kit.rgba(ctx.accent, 0));
-      g.fillStyle = ng; g.beginPath(); g.arc(x, y, rad * flash, 0, TAU); g.fill();
-    });
-    g.restore();
-    // the skull as it is today: the grown brain no longer fits inside it
-    const press = tight * (0.6 + 0.4 * Math.sin(T * 5));
-    g.save(); g.translate(ox, oy); g.scale(u, u);
-    g.lineCap = 'round';
-    if (tight > 0) { g.strokeStyle = `rgba(255,122,92,${0.3 * press})`; g.lineWidth = 12 / u; g.stroke(spline(HULL.slice(1, 7), false)); }
-    g.strokeStyle = `rgba(${Math.round(lerp(232, 255, tight))},${Math.round(lerp(235, 150, tight))},${Math.round(lerp(242, 120, tight))},.9)`;
-    g.lineWidth = (2.2 + tight) / u; g.setLineDash([7 / u, 6 / u]);
-    g.stroke(spline(HULL, false));
-    g.restore();
-    label(g, kit, 'Skull today', ox + 0.93 * u, oy + 0.9 * u, { size: v.w > 700 ? 14 : 12, color: '#e8ebf2', align: 'center', weight: 600 });
-    g.restore();
-  });
-  return null;
-}
-
 /* ================= the list ================= */
 export const demos = [
   {
@@ -539,7 +427,8 @@ export const demos = [
   {
     id: 'cortex', title: 'Adding major senses means ~30–50% more cortex.',
     caption: 'Bottleneck: brain processing.', sides: false,
-    labels: ['Today', 'New senses', 'No room', 'Skull today'],
+    help: 'Drag to look from another side.',
+    labels: ['Today', 'New senses', 'No room'],
     mount: cortex,
   },
 ];
