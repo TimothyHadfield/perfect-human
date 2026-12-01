@@ -308,23 +308,23 @@ Rebuilt as stories on 2026-11-30 (scripts in [story-plan.md](story-plan.md)); Lu
 | One-way bird lungs. | change | A chest breathing: air in and out the same way with used air left behind, or one-way through a rigid lung driven by air sacs. Particles coloured fresh/used; breathing slider. | built (`one-way`) |
 | Oxygen and blood delivery must scale too. | trade-off | Caption of `one-way`. | built |
 
-### Brain (open)
+### Brain (built 2026-11-30: `sections/brain.js`, `sections/brain/*.js`; every screen is a story)
 
-"Today" lines to place as captions: "~1,350 cc, with 86 billion neurons." · "Neanderthals had ~1,500 cc." · "~1/3 of the cortex already does vision." · "Neurons fail around 40°C." Animals: Parrots and crows, Shrimp, Octopus, Dolphins and whales, Gazelle.
+"Today" lines as captions: "~1,350 cc, with 86 billion neurons." (`skull`) · "Neanderthals had ~1,500 cc." (`grow`) · "~1/3 of the cortex already does vision." (`organs`) · "Neurons fail around 40°C." (`cooling`). Animals: Parrots and crows (`density`), Shrimp (`myelin`), Octopus (`organs`), Dolphins and whales (`skull`), Gazelle (`cooling`). The head, skull and brain are the real model in 3D (`sections/brain/model.js`).
 
 | Line | Kind | Visual idea | Status |
 |---|---|---|---|
-| Slightly larger skull, while still looking human. | change | A head in 3D to turn, the skull showing through; Original and Perfect outlines overlaid so the small difference can be found. | open |
-| Crow-density neurons: ~2x our 86 billion in the same space. | change | The same block of cortex; zoom in until single neurons show, packed twice as densely on the Perfect side. | open |
-| Shrimp-style myelin: fast signals through thin fibers. | change | A race of signals along two nerve fibers with a cross-section of each: thick and slow, or thin, tightly wrapped and fast. Tap to fire. | open |
-| Processing in the sense organs. | change | Signals streaming from an eye or an arm to the brain: everything raw, or sorted at the source so little has to travel (octopus arms). | open |
-| A brain cooling system. | change | A heat picture of a working head with an effort slider; the Perfect side runs blood through a cooling net (gazelle) and stays cool. | open |
-| Roughly 2–3x processing power. | change | The same task run by both brains at once (a pattern being recognized, a maze being solved), the Perfect one visibly ahead. | open |
-| Adding major senses means ~30–50% more cortex: about 1,800–2,000 cc. | trade-off | A cortex map; switch senses on and their areas appear and the skull has to grow. `sides: false`. | open |
-| Wiring grows faster than neurons, so big brains get slower and less connected. | trade-off | A network that grows with a slider: the wires multiply faster than the dots, signals take longer to cross. `sides: false`. | open |
-| Hard limit: ion channel noise below ~0.1 µm fiber diameter. | trade-off | A fiber made thinner with a slider until random channel openings fire false signals on the trace. `sides: false`. | open |
-| Hard limit: heat density. A compact brain needs dedicated cooling. | trade-off | Caption of the cooling screen, or the same power glowing hotter in a smaller volume. | open |
-| Hard limit: head size at birth (wider pelvis, or babies born less developed). | trade-off | Caption (do not draw a redesigned pelvis: rule 5). | open |
+| Slightly larger skull, while still looking human. | change | `skull`: the real head turns, its skin goes to glass, the skull opens on the brain (deeper folds on the Perfect side), then the head closes again with the other body's outline laid over it. | built |
+| Crow-density neurons: ~2x our 86 billion in the same space. | change | `density`: the camera flies from the real brain into one cube of cortex; a plane sweeps it and counts the cells (twice the dots on the Perfect side); then they fire. | built |
+| Shrimp-style myelin: fast signals through thin fibers. | change | `myelin`: the same thin fiber inside the real arm, from the shoulder to the palm; into the fiber to see how it is built (layers and gaps, or one sleeve with windows round a thin axon in gel), then a flame under the hand sends one signal on the same clock, the camera rides beside it, and the arm pulls away when it arrives. "Fire" sends it again. | built |
+| Processing in the sense organs. | change | `organs`: a sight, a sound and a smell reach the real head; raw streams flood the nerves and the cortex, or nerve cells at each organ sort them and a few pulses go up. | built |
+| A brain cooling system. | change | `cooling`: a hard run heats the blood, drawn as vessels with the flow inside; the camera goes under the brain where the Perfect artery fans into a net of fine arteries lying on the cold vein from the nose; back out, the Original brain passes 40°C and its cells stop. | built |
+| Roughly 2–3x processing power. | change | `power`: the same jigsaw in front of both brains; activity runs over the real cortex for every piece; the Perfect one finishes while the Original is still at it. | built |
+| Adding major senses means ~30–50% more cortex: about 1,800–2,000 cc. | trade-off | `grow`: today's senses light their areas, each new sense lights one more and the cortex swells against the skull until the skull gives; the old outline stays. `sides: false`. | built |
+| Wiring grows faster than neurons, so big brains get slower and less connected. | trade-off | `wiring`: a message crosses a small network; neurons are added (wiring bar outruns the neuron bar, the two-step neighbourhood shrinks); the same message now arrives late. `sides: false`. | built |
+| Hard limit: ion channel noise below ~0.1 µm fiber diameter. | trade-off | `noise`: a fiber as a cut-open tube with its channels thins through the story, the camera going in, until one channel opening by chance starts a spike nobody sent; it shows on the "Arrives" trace only. `sides: false`. | built |
+| Hard limit: heat density. A compact brain needs dedicated cooling. | trade-off | `heat`: the real brain with twice the cells firing heats past 40°C and its cells go quiet, until cool blood runs over it. `sides: false`. | built |
+| Hard limit: head size at birth (wider pelvis, or babies born less developed). | trade-off | Caption of `skull` on the Perfect side (do not draw a redesigned pelvis: rule 5). | built |
 
 ### Extra senses (built, id `senses`)
 
