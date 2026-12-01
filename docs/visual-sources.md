@@ -542,3 +542,68 @@ code as lit round bodies placed on the model's measured bones.
 | electro | cells switch at 3.6 s; the sum runs up the stacks from 4 to 6.6 s; discharges at 7.8, 9.3 and 10.6 s | story clock |
 | electro | the Original voltage bar reaches one thirtieth of full | voltage bar |
 | risk | the cell turns at 4.7 s; its line doubles every 0.52 s up to 150 cells; clump up to 7.5 mm in radius | the clump |
+
+---
+
+## Every cell (`sections/cells.js`, `sections/cells/soft.js`, `sheet.js`, `cancer.js`, `radiation.js`, `longevity.js`, `guards.js`)
+
+Everything is drawn in code; no photos and no model files. A cell is a ball pressed flat where it meets
+its neighbors, lit through, with a nucleus hanging inside (`soft.js`); a tissue is a sheet of them that
+is simulated once per screen and played back, so a seek always gives the same picture. Guards, repair
+crews, damage and waste are points of light inside the cells.
+
+### Science
+
+- **cancer** — Elephants carry 20 copies of TP53 where people carry one, and their cells answer DNA
+  damage by killing themselves far more readily (Abegglen et al. 2015, "Potential mechanisms for cancer
+  resistance in elephants and comparative cellular response to DNA damage in humans", *JAMA*
+  314:1850–1860; Sulak et al. 2016, "TP53 copy number expansion is associated with the evolution of
+  increased body size and an enhanced DNA damage response in elephants", *eLife* 5:e11994). Naked mole
+  rat cells make very long hyaluronan that fills the space between them, and stop dividing at a much
+  lower density than mouse or human cells (Tian et al. 2013, "High-molecular-mass hyaluronan mediates the
+  cancer resistance of the naked mole rat", *Nature* 499:346–349; Seluanov et al. 2009,
+  "Hypersensitivity to contact inhibition provides a clue to cancer resistance of naked mole-rat", *PNAS*
+  106:19352–19357). Simplified: a guard is one point of light, where p53 is a protein present in
+  thousands of copies whose amount rises after damage; months of growth pass in seconds; the lump is a
+  few dozen cells; the gel is drawn as separate strands.
+- **radiation** — Most of the harm radiation does to DNA comes through reactive particles (hydroxyl
+  radicals) it makes from the water around the DNA; two strand breaks close together cut the helix, the
+  break a cell most often fails to mend. Dsup, a protein found in the tardigrade *Ramazzottius
+  varieornatus*, binds along chromatin and shields the DNA; human cells made to produce it took about
+  half the X-ray damage and kept dividing (Hashimoto et al. 2016, "Extremotolerant tardigrade genome and
+  improved radiotolerance of human cultured cells by tardigrade-unique protein", *Nature Communications*
+  7:12808; Chavez et al. 2019, "The tardigrade damage suppressor protein binds to nucleosomes and
+  protects DNA from hydroxyl radicals", *eLife* 8:e47682). Simplified: bare DNA is shown, without the
+  spools it is wound on; the helix has the right turn and grooves but each piece is one ball or rod; a
+  bead is one stretch of protein; the coat stops every particle in view; one cut helix stands for the
+  whole dose a cell takes before it kills itself. No dose is named.
+- **longevity** — The long-lived animals in the notes share better upkeep rather than one trick: the
+  bowhead whale has changes in genes for DNA repair and the cell cycle (Keane et al. 2015, "Insights
+  into the evolution of longevity from the bowhead whale genome", *Cell Reports* 10:112–122); the
+  Greenland shark is the longest-lived vertebrate known (Nielsen et al. 2016, "Eye lens radiocarbon
+  reveals centuries of longevity in the Greenland shark", *Science* 353:702–704); long-lived bats keep
+  their chromosome ends and repair genes working into old age (Foley et al. 2018, "Growing old, yet
+  staying young: the role of telomeres in bats' exceptional longevity", *Science Advances* 4:eaao0926).
+  Simplified: "damage" is a break in the DNA and "waste" a clump of spoiled protein, each one point of
+  light; a "repair crew" stands for every repair and clean-up system at once; how much better the
+  Perfect's upkeep is (six fast crews for one slow one) is a staging choice, not a measured figure. No
+  ages or lifespans are shown.
+- **guards** (trade-off) — Mice with an over-active p53 get far fewer tumors and age early: thin skin,
+  lost muscle and bone, slow healing, a shorter life (Tyner et al. 2002, "p53 mutant mice that display
+  early ageing-associated phenotypes", *Nature* 415:45–53; Campisi 2003, "Cancer and ageing: rival
+  demons?", *Nature Reviews Cancer* 3:339–349). Later work found that extra p53 under its normal control
+  need not age an animal, so the screen shows the trade-off the notes name, not a law. Simplified: the
+  two patches are one tissue with the guards set to two extremes; "strict" removes every damaged cell
+  and replaces none; aging is drawn as cells that dull, shrink and sink.
+
+### Values used but not shown
+
+| Demo | Value | Used for |
+|---|---|---|
+| cancer | 1 guard in a nucleus, or 20 | Original, Perfect |
+| cancer | first error at 1.5 s, guards gather at 3.6 s, the cell is gone by 7.6 s; second error at 8.1 s; lumps of 34 and 20 cells, or the second line stops at 4 | story clock |
+| radiation | 56 steps of helix, 34.3 degrees a step; hits at 6.6, 7.0, 7.4, 8.3, 8.9 and 9.5 s; the cut opens from 7.4 s between steps 22 and 23 | the DNA |
+| radiation | four nuclei struck outside, at 0.6, 1.25, 1.9 and 2.7 s; the camera is inside from 4.7 to 11.0 s; the cell dies from 11.7 s, or divides at 12.2 s | story clock |
+| longevity | 9 to 14 faults a cell between 2.5 and 13.1 s, half in the DNA; 1 crew taking 3.4 s a repair, or 6 taking 0.8 s; about a quarter of the Original cells are lost from 9.8 s | faults and repair |
+| longevity | the light goes round twice between 2.6 and 13.8 s | the years |
+| guards | 1 guard in a cell, or 12; lax damage at 0.9 and 1.6 s, lumps of 22 and 9 cells; strict damage at eight cells from 7.9 to 12.0 s, each gone 2.7 s later | story clock |
