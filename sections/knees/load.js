@@ -9,7 +9,7 @@ export async function redesigned(ctx) {
   const N = await K.knee(ctx, { foot: true });
   if (!N) return null;
   const { S, kit } = N, { smooth, lerp, clamp } = kit, TAU = Math.PI * 2;
-  const acl = N.strap({ r: 0.0042 }), pcl = N.strap({ r: 0.0048, color: 0xd9c9ac }), mcl = N.strap({ r: 0.005, flat: 0.4, color: 0xe2d3b4 });
+  const acl = N.strap({ r: 0.0042, base: 0.7 }), pcl = N.strap({ r: 0.0048, color: 0xd9c9ac }), mcl = N.strap({ r: 0.005, flat: 0.4, base: 0.6, color: 0xe2d3b4 });
   await S.run((mix, i, box) => {
     const t = st.t, down = smooth(3.8, 4.6, t), rest = smooth(7.6, 8.8, t), years = smooth(8.8, 11.6, t), bend = smooth(12.4, 13.2, t);
     const ph = t * 0.82 * TAU, sw = Math.max(0, Math.cos(ph - 0.35)), st0 = Math.pow(Math.max(0, -Math.cos(ph)), 0.7);
@@ -21,7 +21,7 @@ export async function redesigned(ctx) {
     N.stride(a, b);
     const load = st0 * (1 - rest), worn = i ? 0.12 * smooth(8.8, 9.8, t) * (1 - smooth(10, 11.6, t)) : 0.75 * years;
     N.wear(worn); N.hot(Math.max(0.8 * load, i ? 0 : 0.9 * bend * (0.5 + 0.5 * Math.sin(t * 5)))); N.bud(i ? smooth(9, 9.6, t) * (1 - smooth(11.6, 12.4, t)) : 0, t);
-    N.showCap(1 - 0.0 * rest);
+    N.showCap(1 - smooth(7.6, 8.8, t));
     for (const d of N.discs) { const u = d.material.uniforms; u.uReach.value = i ? 1.05 : 0.25; u.uTear.value = i ? 0 : smooth(10.4, 11.4, t); }
     for (const [s, L] of [[acl, K.ACL], [pcl, K.PCL], [mcl, K.MCL]]) s.set(N.at(N.shin, L.shin), N.at(N.femur, L.femur));
     const c = N.at(N.shin, [K.C[0], 0.452, -0.012]), close = smooth(7.4, 9.2, t);
@@ -51,7 +51,7 @@ export async function redesigned(ctx) {
 
 export async function cartilage(ctx) {
   const st = ctx.story([{ label: 'Worn', s: 3.4 }, { label: 'Wake', s: 3.2, turn: true }, { label: 'Regrow', s: 4 }, { label: 'Axolotl', s: 4 }], { hold: 1.2, still: 10.2 });
-  const N = await K.knee(ctx);
+  const N = await K.knee(ctx, { short: true });
   if (!N) return null;
   const { S, kit, T } = N, { smooth, lerp, clamp } = kit;
   // the axolotl's joint: the space between the bones filled with tissue
@@ -82,7 +82,7 @@ export async function cartilage(ctx) {
       R.pointer(S, kit, box, spot, 'New cells', p(4, 6), -0.12, -0.16); R.pointer(S, kit, box, spot, 'New cartilage', p(7.4, 10), -0.12, -0.16);
       R.pointer(S, kit, box, [0.06, 0.45, 0.01], 'Filled, not open', p(12), -0.1, 0.2);
     } else R.pointer(S, kit, box, [0.096, 0.451, 0.006], 'Open, it slides', p(12), 0.06, 0.2);
-    if (i && t < 10.8) R.guess(S, kit, box);
+    if (i) R.guess(S, kit, box);
   }, { stillAt: 0 });
   return null;
 }

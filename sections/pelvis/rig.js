@@ -208,9 +208,12 @@ export function pointer(S, kit, box, p, s, a, dx, dy, color = '#dfe6f2') {
   if (a <= 0.01) return;
   const g = S.over.g, q = S.at(p, box), size = kit.clamp(12 * Math.min(box.w, box.h) / 367, 12, 15);
   const wide = s.length * size * 0.58, right = dx >= 0, x = right ? Math.min(q[0] + dx * box.w, box.x + box.w - 10 - wide) : Math.max(q[0] + dx * box.w, box.x + 10 + wide), y = kit.clamp(q[1] + dy * box.h, 46, box.h - 26);
-  g.save(); g.globalAlpha = a; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1;
-  g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(x + (right ? -5 : 5), y); g.stroke();
-  g.fillStyle = '#fff'; g.beginPath(); g.arc(q[0], q[1], 2.2, 0, 6.2832); g.fill(); g.restore();
+  g.save(); g.globalAlpha = a;      // a dark line under the light one, so it also shows on pale bone
+  for (const [c, w] of [['rgba(6,8,12,.6)', 3], ['rgba(255,255,255,.75)', 1]]) {
+    g.strokeStyle = g.fillStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(x + (right ? -5 : 5), y); g.stroke();
+    g.beginPath(); g.arc(q[0], q[1], 1.7 + w * 0.6, 0, 6.2832); g.fill();
+  }
+  g.restore();
   word(g, kit, s, x, y, { size, color, align: right ? 'left' : 'right', a });
 }
 // A measured line between two points of the scene, with its length written on it.

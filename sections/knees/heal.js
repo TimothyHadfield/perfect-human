@@ -11,11 +11,11 @@ export async function meniscus(ctx) {
   const { S, kit } = N, { smooth, lerp } = kit;
   const path = R.shots(kit, [
     { at: 0, target: [0.0735, 0.48, -0.015], size: [0.2, 0.22], yaw: 1.5, pitch: 0.1 },
-    { at: 1.9, target: [0.0735, 0.447, -0.016], size: [0.098, 0.098], yaw: 1.5, pitch: 0.95 },
+    { at: 1.9, target: [0.0735, 0.447, -0.016], size: [0.088, 0.088], yaw: 1.5, pitch: 0.95 },
     { at: 3.6, target: [0.066, 0.447, -0.016], size: [0.086, 0.086], yaw: 1.45, pitch: 0.95 },
     { at: 6, target: [0.056, 0.447, -0.016], size: [0.058, 0.058], yaw: 1.35, pitch: 0.85 },
     { at: 11, target: [0.058, 0.447, -0.016], size: [0.06, 0.06], yaw: 1.25, pitch: 0.9 },
-    { at: 13, target: [0.0735, 0.447, -0.016], size: [0.092, 0.092], yaw: 1.4, pitch: 0.85 },
+    { at: 13, target: [0.0735, 0.447, -0.016], size: [0.08, 0.08], yaw: 1.4, pitch: 0.95 },
   ]);
   await S.run((mix, i, box) => {
     const t = st.t, up = smooth(0.4, 1.7, t), tear = smooth(4.3, 4.9, t), heal = i ? smooth(7, 10.4, t) : 0;
@@ -33,9 +33,9 @@ export async function meniscus(ctx) {
     const p = (o, e = 99) => smooth(o, o + 0.5, t) * (1 - smooth(e, e + 0.5, t));
     R.pointer(S, kit, box, [0.041, 0.4505, 0.0005], 'Outer 10–25%', i ? 0 : p(2.2, 4), -0.04, 0.22);
     if (i) R.pointer(S, kit, box, [0.0455, 0.447, 0.0], 'All the way', p(3, 4.1), -0.04, 0.22);
-    R.pointer(S, kit, box, [0.0455, 0.447, -0.0165], i ? 'Torn' : 'Torn', p(4.9, i ? 7.2 : 7.2), 0.2, -0.2);
-    R.pointer(S, kit, box, [0.0455, 0.447, -0.0165], i ? 'Healed' : 'Still torn', p(i ? 9.9 : 8.4, 11), 0.2, -0.2, i ? '#7fe0cc' : '#ff9c8a');
-    if (i) R.pointer(S, kit, box, [0.047, 0.447, -0.004], 'Maybe pain', p(12.2), 0.16, 0.24, '#ffd27a');
+    R.pointer(S, kit, box, [0.0425, 0.448, -0.0165], 'Torn', p(4.9, 7.2), 0.2, -0.2);
+    R.pointer(S, kit, box, [0.0425, 0.448, -0.0165], i ? 'Healed' : 'Still torn', p(i ? 9.9 : 8.4, 11), 0.2, -0.2, i ? '#7fe0cc' : '#ff9c8a');
+    if (i) R.pointer(S, kit, box, [0.0405, 0.4485, -0.011], 'Maybe pain', p(12.2), 0.16, 0.24, '#ffd27a');
     if (i) R.guess(S, kit, box);
   }, { stillAt: 0 });
   return null;
@@ -43,11 +43,11 @@ export async function meniscus(ctx) {
 
 export async function ligament(ctx) {
   const st = ctx.story([{ label: 'Twist', s: 3 }, { label: 'Tear', s: 2.4, turn: true }, { label: 'Heal', s: 5 }, { label: 'Move', s: 4 }], { hold: 1.2, still: 10 });
-  const N = await K.knee(ctx);
+  const N = await K.knee(ctx, { short: true });
   if (!N) return null;
   const { S, kit, T } = N, { smooth, lerp, clamp } = kit;
-  const half = [N.strap({ r: 0.0047, cap: 0.9 }), N.strap({ r: 0.0047, cap: 0.9 })], pcl = N.strap({ r: 0.0052, color: 0xd6c6aa });
-  const side = [N.strap({ r: 0.0062, flat: 0.42, cap: 0.5, color: 0xe2d3b4 }), N.strap({ r: 0.0062, flat: 0.42, cap: 0.5, color: 0xe2d3b4 })];
+  const half = [N.strap({ r: 0.0047, cap: 0.9, base: 0.7 }), N.strap({ r: 0.0047, cap: 0.9 })], pcl = N.strap({ r: 0.0052, color: 0xd6c6aa });
+  const side = [N.strap({ r: 0.0062, flat: 0.42, cap: 0.5, base: 0.6, color: 0xe2d3b4 }), N.strap({ r: 0.0062, flat: 0.42, cap: 0.5, color: 0xe2d3b4 })];
   const clot = [N.strap({ r: 0.0048, cap: 0.8, base: 0.8, color: 0x7c1a20, grain: 1, fiber: 0 }), N.strap({ r: 0.0062, flat: 0.5, cap: 0.6, base: 0.6, color: 0x7c1a20, grain: 1, fiber: 0 })];
   const dots = M.points(T, 240, { depth: true, solid: true }); S.scene.add(dots.mesh); dots.mesh.renderOrder = 8;
   const rnd = kit.rng(5), drops = Array.from({ length: 120 }, () => ({ b: rnd() * 2.6, x: rnd() - 0.5, y: rnd() - 0.4, z: rnd(), l: 0.9 + rnd() }));

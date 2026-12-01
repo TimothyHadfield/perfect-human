@@ -31,9 +31,9 @@ ${LIT}
 void main() { if (vM.x < 0.12) discard; vec3 n = normalize(vN), v = normalize(vV); if (!gl_FrontFacing) n = -n;
   float raw = 1.0 - smoothstep(0.1, 0.45, vH / max(0.05, smoothstep(0.0, 0.5, vM.x)));
   vec3 bone = mix(vec3(0.86, 0.72, 0.56), vec3(0.78, 0.32, 0.24), smoothstep(0.35, 0.75, nz(vP * 900.0)) * 0.75);
-  vec3 c = mix(vec3(0.78, 0.87, 0.92), bone, raw);
+  vec3 c = mix(vec3(0.72, 0.76, 0.77), bone, raw);
   c = mix(c, vec3(1.0, 0.3, 0.16), uHot * vM.y * 0.7 * (0.4 + 0.6 * raw));
-  c = lit(c, n, v, 1.0, mix(0.4, 0.04, raw));
+  c = lit(c, n, v, 1.0, mix(0.26, 0.04, raw));
   float edge = smoothstep(0.02, 0.3, raw) * smoothstep(1.0, 0.55, raw) + raw * 0.5;
   vec3 q = vP * 1500.0; float cell = smoothstep(0.42, 0.15, length(fract(q) - 0.5 + 0.2 * (vec3(h3(floor(q))) - 0.5))) * step(0.45, h3(floor(q) + floor(uTime * 2.0 + h3(floor(q)) * 4.0)));
   c += vec3(0.35, 1.0, 0.75) * uBud * (cell * (0.35 + edge) + edge * 0.18) * smoothstep(0.05, 0.4, vM.y);
@@ -109,7 +109,7 @@ function meniscus(T, { c, rx, rz, face, open, high, inner, y }) {
 /* ---------- the leg ---------- */
 const soft = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 export const MEDIAL = [0.0535, -0.0165], LATERAL = [0.0935, -0.0145];
-export async function knee(ctx, { foot = false, skin = true } = {}) {
+export async function knee(ctx, { foot = false, short = false } = {}) {
   const want = ['knees.bone', 'limbs.leg', ...(foot ? ['limbs.foot'] : [])];
   const S = await M.stage(ctx, want, { fov: 26 });
   if (!S) return null;
@@ -119,9 +119,14 @@ export async function knee(ctx, { foot = false, skin = true } = {}) {
   // the bones of the left leg, in the group each one moves with
   const part = {}, list = bones(S.body['knees.bone'], { fine: 2 }).filter(LEFT);
   for (const o of list) part[o.hi[1] > 0.53 ? 'femur' : o.lo[0] > 0.09 ? 'fibula' : o.lo[0] > 0.05 ? 'cap' : 'tibia'] = o;
+  // the model's own shading is dark inside the joint, which here opens
+  for (const o of list) o.ao = Float32Array.from(o.ao, (a) => 0.6 + 0.4 * a);
   const put = (g, o) => { const m = solid(T, o, ivory(T), C); m.position.set(0, 0, 0); m.userData.at = C; g.add(m); return m; };
   const mesh = { femur: put(femur, part.femur), tibia: put(shin, part.tibia), fibula: put(shin, part.fibula), cap: put(cap, part.cap) };
-  for (const o of bones(S.body['limbs.leg'], { fine: true }).filter(LEFT)) put(o.hi[1] > 0.8 ? femur : shin, o);
+  for (const o of bones(S.body['limbs.leg'], { fine: true }).filter(LEFT)) {
+    const up = o.hi[1] > 0.8, m = put(up ? femur : shin, o);
+    if (up && short) R.cut(m, [0, 0.64 - C[1], 0], [0, 1, 0]);      // the rest of the thigh bone would hang in the background of a bent knee
+  }
   if (foot) for (const o of bones(S.body['limbs.foot']).filter(LEFT)) put(shin, o);
   // cartilage: the ends of the thigh bone, and the two faces of the shin
   const contact = (x, y, z, sx = 0.012, sz = 0.014) => (p) => Math.exp(-(((p[0] - x) / sx) ** 2 + ((p[2] - z) / sz) ** 2 + ((p[1] - y) / 0.02) ** 2));
@@ -148,7 +153,7 @@ export async function knee(ctx, { foot = false, skin = true } = {}) {
     // flex: the knee's bend; rise: how far the thigh bone is lifted off; tip: the whole shin's lean
     bend(flex, rise = 0) {
       femur.rotation.x = -flex; femur.position.y = C[1] + LIFT + rise;
-      cap.rotation.x = -0.32 * flex; cap.position.set(C[0], C[1] - 0.012 * Math.min(1, flex), C[2] + 0.006 - 0.008 * Math.min(1, flex));
+      cap.rotation.x = -0.32 * flex; cap.position.set(C[0], C[1] - 0.012 * Math.min(1, flex), C[2] + 0.003 - 0.006 * Math.min(1, flex));
     },
     // the whole leg from a fixed hip: thigh swung forward by `a`, knee bent by `b`
     stride(a, b) {
@@ -178,4 +183,4 @@ export async function knee(ctx, { foot = false, skin = true } = {}) {
 // Where the ligaments hold on (standing model): the front cruciate, and the one on the inner side.
 export const ACL = { shin: [0.0735, 0.4485, -0.0015], femur: [0.0825, 0.468, -0.0355] };
 export const PCL = { shin: [0.0715, 0.436, -0.044], femur: [0.0655, 0.4625, -0.0165] };
-export const MCL = { shin: [0.0425, 0.4, -0.0155], femur: [0.0335, 0.476, -0.025] };
+export const MCL = { shin: [0.0365, 0.425, -0.0195], femur: [0.0335, 0.476, -0.025] };
