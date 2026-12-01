@@ -820,10 +820,12 @@ export function createScope({ stage, controls, side = 'original', split = false,
   // It swings back by itself. All cameras of a screen share one set of hands.
   //   const cam = ctx.cam3(s3.camera, [...]);  cam.apply(st.t, aspect);
   let shared = null;
-  const hands = () => {
+  const lim = { yaw: 0, pitch: 0 };                        // the widest any camera of the screen allows
+  const hands = (yaw, pitch) => {
+    lim.yaw = Math.max(lim.yaw, yaw); lim.pitch = Math.max(lim.pitch, pitch);
     if (shared) return shared;
     const o = shared = { yaw: 0, pitch: 0, x: 0, y: 0, zoom: 1, held: false, rest: 9 };
-    const YAW = 1.1, PITCH = 0.5, pts = new Map();       // the wheel counts as a hand for a moment
+    const pts = new Map();
     let mode = null, last = null;
     const spot = (e) => { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height || 1 }; };
     const grip = () => { const p = [...pts.values()]; return p.length < 2 ? p[0] : { ...p[0], x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, d: Math.max(12, Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y)) }; };
@@ -848,7 +850,7 @@ export function createScope({ stage, controls, side = 'original', split = false,
       if (!pts.has(e.pointerId)) return;
       pts.set(e.pointerId, spot(e));
       const p = grip();
-      if (mode === 'turn') { o.yaw = clamp(o.yaw - (p.x - last.x) * 0.008, -YAW, YAW); o.pitch = clamp(o.pitch + (p.y - last.y) * 0.006, -PITCH, PITCH); }
+      if (mode === 'turn') { o.yaw = clamp(o.yaw - (p.x - last.x) * 0.008, -lim.yaw, lim.yaw); o.pitch = clamp(o.pitch + (p.y - last.y) * 0.006, -lim.pitch, lim.pitch); }
       else { moveBy(p.x - last.x, p.y - last.y, p); if (mode === 'pinch' && pts.size === 2) zoomBy(last.d / p.d, p); }
       last = p;
       scope.invalidate();
@@ -896,7 +898,7 @@ export function createScope({ stage, controls, side = 'original', split = false,
   scope.cam3 = (camera, keys, { turn = true, yaw = 1.1, pitch = 0.5 } = {}) => {
     const f = keyed(keys.map((k) => ({ at: k.at, v: [...k.pos, ...k.look, Math.log(k.fov ?? camera.fov)] }))), v = [];
     // x, y: how far the view is moved, in half heights of the picture; zoom: how far off (1 = as the story says).
-    const o = turn ? hands() : linked();
+    const o = turn ? hands(yaw, pitch) : linked();
     const swing = (a, lim) => clamp(a, -lim, lim);
     return {
       turn: o,

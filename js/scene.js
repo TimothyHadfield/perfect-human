@@ -744,10 +744,18 @@ export function createScene(container, opts = {}) {
   // --- how far a spot is from the body -------------------------------------------------------------
   // A coarse grid of distances to the skin (2 cm cells, negative inside), worked out once when the page is
   // idle, so that turning, moving and zooming can never take the camera into or through the body.
-  let field = null, fieldTimer = 0;
-  function buildField() {
-    if (field || !fig) return;
-    const t0 = performance.now(), h = 0.02, pad = 0.12;
+  let field = null, fieldTimer = 0, fieldWork = null;
+  // In slices of a few milliseconds, so the page never stalls for it. all = finish it now (tests).
+  function buildField(all) {
+    if (field || !fig || disposed) return;
+    if (!fieldWork) fieldWork = fieldSteps();
+    const t0 = performance.now();
+    let ms = 0;
+    while (!field && (all || ms < 6)) { fieldWork.next(); ms = performance.now() - t0; }
+    if (!field) { clearTimeout(fieldTimer); fieldTimer = setTimeout(buildField, 4); } else fieldWork = null;
+  }
+  function* fieldSteps() {
+    const h = 0.02, pad = 0.12;
     const geo = fig.recs.find((r) => r.unit === 'skin').mesh.geometry, pos = geo.attributes.position.array, idx = geo.index.array;
     const bx = fig.recs.find((r) => r.unit === 'skin').box, o = bx.min.clone().subScalar(pad);
     const nx = Math.ceil((bx.max.x - o.x + pad) / h), ny = Math.ceil((bx.max.y - o.y + pad) / h), nz = Math.ceil((bx.max.z - o.z + pad) / h), n = nx * ny * nz;
@@ -755,6 +763,7 @@ export function createScene(container, opts = {}) {
     // 1. seed: points spread over every triangle, kept by the cell they fall in
     const put = (i, x, y, z, cx, cy, cz) => { const d = (cx - x) ** 2 + (cy - y) ** 2 + (cz - z) ** 2; if (d < d2[i]) { d2[i] = d; near[i * 3] = x; near[i * 3 + 1] = y; near[i * 3 + 2] = z; } };
     for (let t = 0; t < idx.length; t += 3) {
+      if (t % 1500 === 0) yield;
       const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
       const e = Math.max(Math.hypot(pos[a] - pos[b], pos[a + 1] - pos[b + 1], pos[a + 2] - pos[b + 2]), Math.hypot(pos[a] - pos[c], pos[a + 1] - pos[c + 1], pos[a + 2] - pos[c + 2]), Math.hypot(pos[b] - pos[c], pos[b + 1] - pos[c + 1], pos[b + 2] - pos[c + 2]));
       const m = Math.max(1, Math.ceil(e / (h * 0.5)));
@@ -774,7 +783,8 @@ export function createScene(container, opts = {}) {
       const k = (Z * ny + Y) * nx + X;
       if (d2[k] < 1e8) put((z * ny + y) * nx + x, near[k * 3], near[k * 3 + 1], near[k * 3 + 2], o.x + (x + 0.5) * h, o.y + (y + 0.5) * h, o.z + (z + 0.5) * h);
     };
-    for (const s of [1, -1, 1, -1]) for (let k = 0; k < n; k++) {
+    for (const s of [1, -1]) for (let k = 0; k < n; k++) {
+      if (k % 2000 === 0) yield;
       const i = s > 0 ? k : n - 1 - k, x = i % nx, y = Math.floor(i / nx) % ny, z = Math.floor(i / (nx * ny));
       relax(x, y, z, -s, 0, 0); relax(x, y, z, 0, -s, 0); relax(x, y, z, 0, 0, -s);
       relax(x, y, z, -s, -s, 0); relax(x, y, z, -s, 0, -s); relax(x, y, z, 0, -s, -s); relax(x, y, z, -s, -s, -s);
@@ -783,14 +793,16 @@ export function createScene(container, opts = {}) {
     // 3. inside or outside: whatever the open air cannot reach is inside
     const out = new Uint8Array(n), stack = [0];
     out[0] = 1;
+    let steps = 0;
     while (stack.length) {
+      if (++steps % 10000 === 0) yield;
       const i = stack.pop(), x = i % nx, y = Math.floor(i / nx) % ny, z = Math.floor(i / (nx * ny));
       const go = (ok, k) => { if (ok && !out[k] && !wall[k]) { out[k] = 1; stack.push(k); } };
       go(x > 0, i - 1); go(x < nx - 1, i + 1); go(y > 0, i - nx); go(y < ny - 1, i + nx); go(z > 0, i - nx * ny); go(z < nz - 1, i + nx * ny);
     }
     const dist = new Float32Array(n);
     for (let i = 0; i < n; i++) dist[i] = out[i] || wall[i] ? Math.sqrt(d2[i]) : -Math.sqrt(d2[i]);
-    field = { h, o, nx, ny, nz, dist, ms: performance.now() - t0 };
+    field = { h, o, nx, ny, nz, dist };
   }
   // Metres from p to the nearest skin (or to the cell bubble); negative inside.
   function bodyGap(p) {
@@ -964,7 +976,7 @@ export function createScene(container, opts = {}) {
   }
   function onDown(e) {
     if (!fig || !W) return;
-    if (!field) buildField();
+    if (!field) buildField();                    // the first touch comes early: get on with it
     if (e.isPrimary) { pts.clear(); down = null; if (hold) letGo(); }   // a fresh gesture: forget any pointer whose "up" got lost
     const p = spotOf(e);
     pts.set(e.pointerId, p);
@@ -1047,7 +1059,7 @@ export function createScene(container, opts = {}) {
   function onWheel(e) {
     e.preventDefault();
     if (!fig || !W || !e.deltaY) return;
-    if (!field) buildField();
+    if (!field) buildField();                    // the first touch comes early: get on with it
     const p = spotOf(e), px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
     // A trackpad pinch arrives as Ctrl + wheel in small steps; a wheel notch is about 100.
     const by = THREE.MathUtils.clamp(px * (e.ctrlKey && Math.abs(px) < 50 ? 0.01 : 0.0018), -0.6, 0.6);
@@ -1130,7 +1142,7 @@ export function createScene(container, opts = {}) {
     paint();
     canvas.style.opacity = '1';
     invalidate();
-    fieldTimer = setTimeout(buildField, 900);    // or at the first touch, whichever comes first
+    fieldTimer = setTimeout(buildField, 600);    // or from the first touch, whichever comes first
     return true;
   }).catch((err) => {
     // No model, no figure: behave exactly like a device without WebGL.
@@ -1241,8 +1253,8 @@ export function createScene(container, opts = {}) {
     // screen, where the camera is, and a direct placement of it.
     _hit(x, y) { const p = surfaceAt(x, y); return p ? p.toArray() : null; },
     _project(p) { camera.updateMatrixWorld(); return project(new THREE.Vector3(...p)); },
-    _cam() { return { pos: camera.position.toArray(), target: cam.target.toArray(), radius: cam.radius, theta: cam.theta, phi: cam.phi, gap: bodyGap(camera.position), pivot: lastPivot ? lastPivot.toArray() : null, near: camera.near, fit, fieldMs: field ? field.ms : 0 }; },
-    _place(target, radius, theta, phi) { ease = null; stopMotion(); buildField(); placeCamera({ target: new THREE.Vector3(...target), radius, theta, phi }); invalidate(); },
+    _cam() { return { pos: camera.position.toArray(), target: cam.target.toArray(), radius: cam.radius, theta: cam.theta, phi: cam.phi, gap: bodyGap(camera.position), pivot: lastPivot ? lastPivot.toArray() : null, near: camera.near, fit }; },
+    _place(target, radius, theta, phi) { ease = null; stopMotion(); buildField(true); placeCamera({ target: new THREE.Vector3(...target), radius, theta, phi }); invalidate(); },
     rest(on) {
       if (disposed || resting === !!on) return;
       resting = !!on;

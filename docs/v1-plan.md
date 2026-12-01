@@ -49,7 +49,8 @@ scene.ok;                // false when WebGL is unavailable (then the module dra
 - `PART_IDS` is exported as an array in the table's order.
 - `createScene` fills the container with its canvas (100% × 100% of the container; the container's size is set by the page's CSS).
 - `scene.select(id)` does **not** call `onSelect` (no loops). A tap on a part calls `onSelect(id)` and also highlights it.
-- A tap on empty space does nothing (selection stays). A drag never selects.
+- A tap on empty space does nothing (selection stays); two in a row return to the whole figure. A drag never selects.
+- Since 2026-12-01: left drag / one finger turns about the point grabbed, right drag / two fingers move, wheel / pinch zooms towards the pointer, any angle, never inside the skin (`tests/controls-ui.mjs`).
 - The page sets `window.__scene = scene` so headless tests can reach it.
 
 ## Data contract (`data/parts.js`)
