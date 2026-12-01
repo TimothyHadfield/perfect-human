@@ -20,6 +20,7 @@ Turn the site from "pick a part, read text" into **a section per body part full 
 | **Ears (2), Throat (2), Gut (5) stories** | **live 2026-11-30, version .6** | |
 | **Brain story, turn fix** | **live, version .7 (ff08cc6)** | |
 | **Limbs (3), Skin (4), Every cell (4) stories** | **live, version 2026-12-01.2** | see Authorized next steps |
+| **Spine (5) stories** | **live, version 2026-12-01.7** | designed from published sources (ours, awaiting Tim's OK): quotes, rejected ideas, what is speculation: [docs/spine-plan.md](docs/spine-plan.md), whose "Cleared for the screen" list the data test enforces. Drawn values: `node tests/spine.test.mjs` |
 | **Pelvis (5) stories** | **live, version 2026-12-01.6** | designed from published sources, speculation marked; quotes, whose line is whose, weakest claims: [docs/pelvis-knees-plan.md](docs/pelvis-knees-plan.md) (the data test allows its numbers and animals on these two parts only) |
 | Prior-art notes (`docs/research.md`) | written | nothing equivalent exists; closest: Meet Graham, Alice Roberts' Perfect Body |
 
