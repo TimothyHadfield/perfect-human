@@ -250,14 +250,14 @@ vec2 sWetF(vec2 p) { vec2 g = p / 0.15; vec2 n = floor(g); float m = 0.0, po = 9
   const phase = (t, i) => { const f = clamp(t, 0, 15.9) * 25, k = Math.floor(f); return lerp(tab[i][k], tab[i][k + 1], f - k); };
   const heat = (t, i) => (i ? 0.04 + 0.48 * smooth(0.5, 5.6, t) - 0.5 * smooth(6.6, 9.4, t) : 0.34 + 0.21 * smooth(0.5, 5.6, t) + 0.45 * smooth(6.2, 10.4, t));
   const cam = ctx.cam3(camera, [
-    { at: 0, pos: [2.3, 1.2, 1.6], look: [0, 0.9, 0.02], fov: 34 },
+    { at: 0, pos: [2.3, 1.2, 1.6], look: [0, 0.9, 0.02], fov: 37 },
     { at: 1.9, pos: [2.2, 1.28, 1.8], look: [0, 1.0, 0.03], fov: 34 },
     { at: 3.4, pos: [1.15, 1.75, 2.35], look: [0, 0.86, 0.1], fov: 33 },
     { at: 6.2, pos: [0.9, 1.72, 2.3], look: [0, 0.86, 0.1], fov: 31 },
     { at: 7.8, pos: [1.1, 2.15, 1.95], look: [0.02, 1.0, 0.12], fov: 31 },
     { at: 9.8, pos: [0.8, 2.1, 2.0], look: [0.02, 0.98, 0.12], fov: 31 },
-    { at: 11.4, pos: [2.2, 1.2, 1.65], look: [0, 0.88, 0.03], fov: 34 },
-    { at: 15, pos: [2.05, 1.08, 1.6], look: [0, 0.86, 0.05], fov: 34 },
+    { at: 11.4, pos: [2.2, 1.2, 1.65], look: [0, 0.89, 0.03], fov: 39 },
+    { at: 15, pos: [2.05, 1.08, 1.6], look: [0, 0.89, 0.05], fov: 41 },
   ], { yaw: 0.6, pitch: 0.3 });
   if (!await R.ready(ctx, s3)) return null;
   const pace = R.pace(s3.renderer, st);
