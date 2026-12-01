@@ -200,26 +200,46 @@ async function fat(ctx) {
   const middle = (y0, y1) => { let x = 0, z = 0, n = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] > y0 && P[i + 1] < y1 && P[i] > 0.03 && P[i] < 0.19) { x += P[i]; z += P[i + 2]; n++; } return n ? [x / n, z / n] : [0.09, 0]; };
   const kn = middle(0.46, 0.54), hi = middle(0.86, 0.94);
   const hip = { value: new THREE.Vector3(hi[0], 0.93, hi[1]) }, knee = { value: new THREE.Vector3(kn[0], 0.5, kn[1]) };
+  // Which skin is arm? Below the armpit an arm is a piece of its own: cut the mesh at a height, and the pieces
+  // that never come near the middle of the body and reach down past the waist are the two arms.
+  const gp = skin.geometry.attributes.position, gi = skin.geometry.index ? skin.geometry.index.array : null, nv = gp.count, isArm = new Float32Array(nv);
+  let cut = 0, armX = 0.2;
+  for (let c = 1.42; gi && c > 1.18 && !cut; c -= 0.01) {
+    const par = new Int32Array(nv);
+    for (let i = 0; i < nv; i++) par[i] = i;
+    const find = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+    for (let k = 0; k < gi.length; k += 3) if (gp.getY(gi[k]) < c && gp.getY(gi[k + 1]) < c && gp.getY(gi[k + 2]) < c) { par[find(gi[k])] = find(gi[k + 1]); par[find(gi[k + 1])] = find(gi[k + 2]); }
+    const near = new Map(), low = new Map();
+    for (let i = 0; i < nv; i++) if (gp.getY(i) < c) { const r = find(i); near.set(r, Math.min(near.get(r) ?? 9, Math.abs(gp.getX(i)))); low.set(r, Math.min(low.get(r) ?? 9, gp.getY(i))); }
+    const found = [...near.keys()].filter((r) => near.get(r) > 0.12 && low.get(r) < 1);
+    if (found.length < 2) continue;
+    cut = c; armX = Math.min(...found.map((r) => near.get(r)));
+    for (let i = 0; i < nv; i++) if (gp.getY(i) < c && found.includes(find(i))) isArm[i] = 1;
+  }
+  if (cut) for (let i = 0; i < nv; i++) if (gp.getY(i) >= cut) isArm[i] = smooth(armX - 0.05, armX - 0.01, Math.abs(gp.getX(i))) * (1 - smooth(cut + 0.1, cut + 0.16, gp.getY(i)));   // the shoulder, above the cut
+  skin.geometry.setAttribute('aArm', new THREE.BufferAttribute(isArm, 1));
+  const shoulder = { value: new THREE.Vector3(armX + 0.03, (cut || 1.36) + 0.07, hi[1]) };
   skin.material.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uSwell: swell, uGlowing: glowing, uLegs: legs, uArms: arms, uHip: hip, uKnee: knee });
-    sh.vertexShader = `uniform float uSwell; uniform vec4 uLegs; uniform float uArms; uniform vec3 uHip; uniform vec3 uKnee; varying float vStore;
+    Object.assign(sh.uniforms, { uSwell: swell, uGlowing: glowing, uLegs: legs, uArms: arms, uHip: hip, uKnee: knee, uShoulder: shoulder });
+    sh.vertexShader = `attribute float aArm; uniform float uSwell; uniform vec4 uLegs; uniform float uArms; uniform vec3 uHip; uniform vec3 uKnee; uniform vec3 uShoulder; varying float vStore;
       vec3 rx(vec3 d, float a) { float c = cos(a), s = sin(a); return vec3(d.x, c * d.y - s * d.z, s * d.y + c * d.z); }
       // v = a point of the resting body (pt 1) or a direction at it (pt 0), moved to where the stride puts it
       vec3 pose(vec3 p, vec3 v, float pt) {
         float sd = p.x < 0.0 ? -1.0 : 1.0;
         vec2 bend = sd > 0.0 ? uLegs.xy : uLegs.zw;                              // this leg: thigh forward, knee folded
-        float arm = smoothstep(0.2, 0.25, abs(p.x)) * (1.0 - smoothstep(1.42, 1.5, p.y));
-        float leg = smoothstep(0.0, 0.04, abs(p.x)) * (1.0 - arm);
+        float arm = aArm * (1.0 - smoothstep(uShoulder.y - 0.2, uShoulder.y + 0.02, p.y));
+        float leg = smoothstep(0.0, 0.04, abs(p.x)) * (1.0 - aArm);
         float wk = (1.0 - smoothstep(uKnee.y - 0.07, uKnee.y + 0.07, p.y)) * leg, wh = (1.0 - smoothstep(uHip.y - 0.1, uHip.y + 0.05, p.y)) * leg;
-        vec3 kp = pt * vec3(sd * uKnee.x, uKnee.y, uKnee.z), hp = pt * vec3(sd * uHip.x, uHip.y, uHip.z), sp = pt * vec3(sd * 0.19, 1.43, uHip.z);
+        vec3 kp = pt * vec3(sd * uKnee.x, uKnee.y, uKnee.z), hp = pt * vec3(sd * uHip.x, uHip.y, uHip.z), sp = pt * vec3(sd * uShoulder.x, uShoulder.y, uShoulder.z);
         v = kp + rx(v - kp, bend.y * wk);
         v = hp + rx(v - hp, -bend.x * wh);
         return sp + rx(v - sp, sd * uArms * arm);                                // the arms swing the other way
       }
 ` + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n objectNormal = pose(position, objectNormal, 0.0);').replace('#include <begin_vertex>',
       `#include <begin_vertex>
-       float store = smoothstep(0.5, 0.85, position.y) * (1.0 - smoothstep(1.2, 1.42, position.y)) * (1.0 - smoothstep(0.17, 0.23, abs(position.x)));
-       vStore = store; transformed += normalize(vec3(normal.x, 0.0, normal.z) + 1e-4) * uSwell * store * (0.6 + 0.4 * step(0.0, position.z));
+       float store = smoothstep(0.6, 0.9, position.y) * (1.0 - smoothstep(1.2, 1.42, position.y)) * (1.0 - aArm);
+       float outer = smoothstep(-0.5, -0.05, normal.x * sign(position.x));         // not into the gap between the thighs
+       vStore = store; transformed += normalize(vec3(normal.x, 0.0, normal.z) + 1e-4) * uSwell * store * outer * (0.6 + 0.4 * step(0.0, position.z));
        transformed = pose(position, transformed, 1.0);`);
     sh.fragmentShader = 'uniform float uGlowing; varying float vStore;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.0, 0.62, 0.2) * vStore * uGlowing;');
@@ -454,7 +474,7 @@ function vitaminC(ctx) {
     g.restore();
     // names, where the camera has them in view
     const big = v.w > 520, fs = big ? 13.5 : 11.5, at = (x, y) => [ox + x * s, oy + y * s];
-    for (const [text, x, y, color] of [['Glucose', 4, 12, STAGE[0]], ['GULO', 98, 76.5, perfect ? '#ffd27a' : '#ff9a8c'], ['Vitamin C', 70, 84, STAGE[4]], ['Collagen', 12, 97.5, '#f3ddc8']]) {
+    for (const [text, x, y, color] of [['Glucose', 4, 12, STAGE[0]], ['GULO', 98, 76.5, perfect ? '#ffd27a' : '#ff9a8c'], ['Vitamin C', 48, 86, STAGE[4]], ['Collagen', 12, 97.5, '#f3ddc8']]) {
       if (text === 'Vitamin C' && !perfect) continue;
       const p = at(x, y);
       if (p[0] > 4 && p[0] < v.w - 30 && p[1] > 34 && p[1] < v.h - 10) label(g, kit, text, p[0], p[1], { size: fs, color });
