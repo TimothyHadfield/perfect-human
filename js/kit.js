@@ -815,35 +815,101 @@ export function createScope({ stage, controls, side = 'original', split = false,
     };
   };
   // 3D: { at, pos: [x,y,z], look: [x,y,z], fov }. Frame each key for a square view: a narrower view (a phone)
-  // widens the lens so nothing at the sides is lost. Dragging the stage turns the view; it swings back by itself.
+  // widens the lens so nothing at the sides is lost. The same hands as on the body: left drag or one finger turns
+  // the view, right drag (middle, Shift or Ctrl) or two fingers move it, wheel or pinch zooms towards the pointer.
+  // It swings back by itself. All cameras of a screen share one set of hands.
   //   const cam = ctx.cam3(s3.camera, [...]);  cam.apply(st.t, aspect);
+  let shared = null;
+  const hands = () => {
+    if (shared) return shared;
+    const o = shared = { yaw: 0, pitch: 0, x: 0, y: 0, zoom: 1, held: false, rest: 9 };
+    const YAW = 1.1, PITCH = 0.5, pts = new Map();       // the wheel counts as a hand for a moment
+    let mode = null, last = null;
+    const spot = (e) => { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height || 1 }; };
+    const grip = () => { const p = [...pts.values()]; return p.length < 2 ? p[0] : { ...p[0], x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, d: Math.max(12, Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y)) }; };
+    const moveBy = (dx, dy, p) => { o.x = clamp(o.x + dx * 2 / p.h * o.zoom, -1.2, 1.2); o.y = clamp(o.y + dy * 2 / p.h * o.zoom, -1.2, 1.2); };
+    const zoomBy = (f, p) => {                           // the spot under the pointer stays where it is
+      const z = clamp(o.zoom * f, 0.35, 1.5), w = scope.split ? p.w / 2 : p.w;
+      const mx = ((p.x % w) - w / 2) * 2 / p.h, my = (p.y - p.h / 2) * 2 / p.h;
+      o.x = clamp(o.x - mx * (o.zoom - z), -1.2, 1.2); o.y = clamp(o.y - my * (o.zoom - z), -1.2, 1.2);
+      o.zoom = z;
+    };
+    scope.on(stage, 'pointerdown', (e) => {
+      if (e.isPrimary) pts.clear();
+      pts.set(e.pointerId, spot(e));
+      if (pts.size > 2) return;
+      mode = pts.size === 2 ? 'pinch' : e.pointerType === 'mouse' && (e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey) ? 'move' : 'turn';
+      last = grip(); o.held = true;
+      try { stage.setPointerCapture(e.pointerId); } catch { /* an old browser: the drag still works inside the element */ }
+      e.preventDefault();
+      scope.invalidate();
+    });
+    scope.on(stage, 'pointermove', (e) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, spot(e));
+      const p = grip();
+      if (mode === 'turn') { o.yaw = clamp(o.yaw - (p.x - last.x) * 0.008, -YAW, YAW); o.pitch = clamp(o.pitch + (p.y - last.y) * 0.006, -PITCH, PITCH); }
+      else { moveBy(p.x - last.x, p.y - last.y, p); if (mode === 'pinch' && pts.size === 2) zoomBy(last.d / p.d, p); }
+      last = p;
+      scope.invalidate();
+    });
+    const up = (e) => {
+      if (!pts.delete(e.pointerId)) return;
+      last = grip();
+      if (pts.size === 1) mode = 'turn';
+      else if (!pts.size) { o.held = false; o.rest = 0; }
+      scope.invalidate();
+    };
+    scope.on(stage, 'pointerup', up);
+    scope.on(stage, 'pointercancel', up);
+    scope.on(stage, 'wheel', (e) => {
+      e.preventDefault();
+      const px = e.deltaY * (e.deltaMode === 1 ? 33 : 1);
+      zoomBy(Math.exp(clamp(px * (e.ctrlKey && Math.abs(px) < 50 ? 0.01 : 0.0018), -0.6, 0.6)), spot(e));
+      o.rest = 0;
+      scope.invalidate();
+    }, { passive: false });
+    scope.on(stage, 'contextmenu', (e) => e.preventDefault());
+    scope.on(stage, 'mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
+    scope.loop((t, dt) => {
+      if (o.held || (!o.yaw && !o.pitch && !o.x && !o.y && o.zoom === 1)) return;
+      o.rest += dt;
+      if (o.rest > 2) {
+        const k = Math.exp(-dt * 2.5); o.yaw *= k; o.pitch *= k; o.x *= k; o.y *= k; o.zoom = 1 + (o.zoom - 1) * k;
+        if (Math.abs(o.yaw) + Math.abs(o.pitch) + Math.abs(o.x) + Math.abs(o.y) + Math.abs(o.zoom - 1) < 2e-3) { o.yaw = o.pitch = o.x = o.y = 0; o.zoom = 1; }
+      }
+    });
+    window.__cam3 = o;                                   // for headless tests
+    return o;
+  };
+  // A camera that does not listen itself (turn: false) stands still, unless its screen copies another camera's
+  // turn into it: then it moves and zooms along with that one too.
+  const linked = () => {
+    const own = { yaw: 0, pitch: 0, x: 0, y: 0, zoom: 1 };
+    let on = false;
+    return {
+      get yaw() { return own.yaw; }, set yaw(a) { own.yaw = a; on = true; },
+      get pitch() { return own.pitch; }, set pitch(a) { own.pitch = a; on = true; },
+      get x() { return on && shared ? shared.x : 0; }, get y() { return on && shared ? shared.y : 0; }, get zoom() { return on && shared ? shared.zoom : 1; },
+    };
+  };
   scope.cam3 = (camera, keys, { turn = true, yaw = 1.1, pitch = 0.5 } = {}) => {
     const f = keyed(keys.map((k) => ({ at: k.at, v: [...k.pos, ...k.look, Math.log(k.fov ?? camera.fov)] }))), v = [];
-    const o = { yaw: 0, pitch: 0, held: false, rest: 9 };
-    if (turn) {
-      let from = null;
-      scope.drag(stage, {
-        start: (p) => { from = { x: p.x, y: p.y, a: o.yaw, b: o.pitch }; o.held = true; },
-        move: (p) => { o.yaw = clamp(from.a - (p.x - from.x) * 0.008, -yaw, yaw); o.pitch = clamp(from.b + (p.y - from.y) * 0.006, -pitch, pitch); },
-        end: () => { o.held = false; o.rest = 0; },
-      });
-      scope.loop((t, dt) => {
-        if (o.held || (!o.yaw && !o.pitch)) return;
-        o.rest += dt;
-        if (o.rest > 2) { const k = Math.exp(-dt * 2.5); o.yaw *= k; o.pitch *= k; if (Math.abs(o.yaw) + Math.abs(o.pitch) < 1e-3) o.yaw = o.pitch = 0; }
-      });
-    }
+    // x, y: how far the view is moved, in half heights of the picture; zoom: how far off (1 = as the story says).
+    const o = turn ? hands() : linked();
+    const swing = (a, lim) => clamp(a, -lim, lim);
     return {
       turn: o,
       apply(t, aspect = camera.aspect) {
         f(t, v);
         const dx = v[0] - v[3], dy = v[1] - v[4], dz = v[2] - v[5], r = Math.hypot(dx, dy, dz) || 1e-6;
-        const th = Math.atan2(dx, dz) + o.yaw, ph = clamp(Math.asin(clamp(dy / r, -1, 1)) + o.pitch, -1.5, 1.5);
-        camera.position.set(v[3] + r * Math.sin(th) * Math.cos(ph), v[4] + r * Math.sin(ph), v[5] + r * Math.cos(th) * Math.cos(ph));
+        const th = Math.atan2(dx, dz) + swing(o.yaw, yaw), ph = clamp(Math.asin(clamp(dy / r, -1, 1)) + swing(o.pitch, pitch), -1.5, 1.5), d = r * o.zoom;
+        camera.position.set(v[3] + d * Math.sin(th) * Math.cos(ph), v[4] + d * Math.sin(ph), v[5] + d * Math.cos(th) * Math.cos(ph));
         const tan = Math.tan(Math.exp(v[6]) * Math.PI / 360) * Math.max(1, 1 / aspect);
         camera.fov = Math.atan(tan) * 360 / Math.PI;
         camera.aspect = aspect;
         camera.lookAt(v[3], v[4], v[5]);
+        if (o.x || o.y) camera.translateX(-o.x * r * tan).translateY(o.y * r * tan);
         camera.updateProjectionMatrix(); camera.updateMatrixWorld();
       },
     };

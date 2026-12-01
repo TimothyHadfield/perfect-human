@@ -15,7 +15,11 @@
 //   createScene(containerEl, { onSelect, accent }) -> { select, selected, resize, screenPos, dispose, ok }
 //   - select(id) highlights + eases the camera, and never calls onSelect. null clears.
 //   - a tap on a part highlights it, eases to it and calls onSelect(id).
-//   - a tap on empty space does nothing; a drag never selects.
+//   - a tap on empty space does nothing (two taps in a row: back to the whole figure); a drag never selects.
+//   - 2026-12-01, Tim: "It's also hard to drag around the 3D visual. Make it have like a right click drag and a
+//     left click drag so you can easily zoom in and have any angle on whatever part of the body you want."
+//     Left drag or one finger turns the view about the point grabbed; right drag (also middle, Shift or Ctrl)
+//     or two fingers move it; wheel or pinch zooms towards the pointer.
 //   - without WebGL nothing is drawn, nothing throws, and ok is false.
 //   - screenPos(id) -> { x, y, hit } in CSS px relative to the container. (x, y) is a point where a tap
 //     selects that id in the CURRENT camera view; hit is false when no such point is on screen (for
@@ -30,7 +34,6 @@
 // shoulder blades) and the heart and liver are context: drawn quietly, never selectable.
 
 import * as THREE from 'three';
-import { OrbitControls } from '../vendor/OrbitControls.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { MeshoptDecoder } from '../vendor/meshopt_decoder.module.js';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
@@ -53,7 +56,12 @@ const HOME_THETA = 0.3;              // a slight three-quarter turn so the figur
 const HOME_PHI = 1.44;               // a touch above eye level
 const EASE_MS = 620;                 // design-taste rule 9: "Visible motion instead of teleportation"
 const TAP_SLOP = 6;                  // px a pointer may move and still count as a tap
-const MIN_DIST = 0.42;
+const MIN_DIST = 0.42;               // how near a picked part is framed (a hand may go closer)
+const CLEAR = 0.035;                 // the camera stays this far (m) off the skin, so it can never end up inside
+const NEAR = 0.05, NEAR_MIN = 0.01;  // the near plane, and how far in it comes for a close-up
+const ZOOM_TAU = 0.07;               // s: how quickly a wheel zoom glides to where it is going
+const SPIN_TAU = 0.11;               // s: how quickly a flick runs out
+const DOUBLE_MS = 350;               // two taps on empty space within this go back to the whole figure
 const FIT_FILL = 0.965;             // the whole figure takes at most this share of the container, from any side
 
 // Picking order: organs and small parts first (nearest of them wins), then arms and legs, then skin.
@@ -472,7 +480,7 @@ export function createScene(container, opts = {}) {
   renderer.toneMappingExposure = 1.02;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 40);
+  const camera = new THREE.PerspectiveCamera(FOV, 1, NEAR, 40);
   scene.add(camera);
   // Light: a soft studio room all around (reflections and fill), a key light from the upper left,
   // a weak fill from the right and a rim light from behind. They ride with the camera, so the
@@ -502,15 +510,20 @@ export function createScene(container, opts = {}) {
   const accent = new THREE.Color(DEFAULT_ACCENT);
   if (typeof opts.accent === 'string' && opts.accent.trim()) { try { accent.set(opts.accent.trim()); } catch (e) { accent.set(DEFAULT_ACCENT); } }
 
-  const controls = new OrbitControls(camera, canvas);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.1;
-  controls.enablePan = false;
-  controls.rotateSpeed = 0.85;
-  controls.zoomSpeed = 0.9;
-  controls.minPolarAngle = 0.45;
-  controls.maxPolarAngle = Math.PI / 2;          // never below the floor
-  controls.minDistance = MIN_DIST;
+  // The camera stands at target + radius along the direction (theta, phi), upright. phi runs from 0
+  // (straight down from above) to PI (straight up from below). target is always on the line of sight.
+  const cam = { target: new THREE.Vector3(0, 0.86, 0), radius: 4, theta: HOME_THETA, phi: HOME_PHI };
+  const back = new THREE.Vector3(), euler = new THREE.Euler(0, 0, 0, 'YXZ');
+  const facing = (q) => q.setFromEuler(euler.set(cam.phi - Math.PI / 2, cam.theta, 0));
+  // Put the three.js camera where cam says (no lookAt: straight up and straight down work too).
+  function aim() {
+    facing(camera.quaternion);
+    back.set(0, 0, 1).applyQuaternion(camera.quaternion);
+    camera.position.copy(cam.target).addScaledVector(back, cam.radius);
+    const near = THREE.MathUtils.clamp(0.6 * bodyGap(camera.position), NEAR_MIN, NEAR);
+    if (Math.abs(near - camera.near) > 1e-5) { camera.near = near; camera.updateProjectionMatrix(); }
+    camera.updateMatrixWorld();
+  }
 
   // --- state ---
   let fig = null;                                // the figure, once the model has loaded
@@ -518,9 +531,8 @@ export function createScene(container, opts = {}) {
   let W = 0, H = 0, fit = 4, disposed = false;
   let selectedId = null;
   let ease = null;                               // the camera move in progress, or null
-  let raf = 0, lastT = 0, sizeDue = true, dragging = false;
+  let raf = 0, lastT = 0, sizeDue = true;
   const homeTarget = new THREE.Vector3(0, 0.86, 0);
-  const sph = new THREE.Spherical();
   const v3 = new THREE.Vector3();
   const units = new Map();                       // unit -> { sel, dim, fade } (each 0..1, animated)
   let hlDirty = true;
@@ -542,7 +554,7 @@ export function createScene(container, opts = {}) {
     }
     const kx = TAN * aspect * FIT_FILL, ky = TAN * FIT_FILL;
     let d = 0;
-    for (const phi of [controls.minPolarAngle, 0.95, 1.2, HOME_PHI, Math.PI / 2]) {
+    for (const phi of [0.45, 0.95, 1.2, HOME_PHI, Math.PI / 2]) {
       const sp = Math.sin(phi), cp = Math.cos(phi);
       for (let i = 0; i < 24; i++) {
         const th = (i / 24) * Math.PI * 2, st = Math.sin(th), ct = Math.cos(th);
@@ -556,36 +568,29 @@ export function createScene(container, opts = {}) {
     return d;
   }
   function viewFor(id) {
-    camera.getWorldPosition(v3).sub(controls.target);
-    sph.setFromVector3(v3);
     const f = id ? FOCUS[id] : null;
     if (!id) return { target: homeTarget.clone(), radius: fit, theta: HOME_THETA, phi: HOME_PHI };
-    if (!f || !fig) return { target: homeTarget.clone(), radius: fit, theta: sph.theta, phi: THREE.MathUtils.clamp(sph.phi, 1.15, 1.5) };
-    const off = wrapPi(sph.theta - f.pref);
+    if (!f || !fig) return { target: homeTarget.clone(), radius: fit, theta: cam.theta, phi: THREE.MathUtils.clamp(cam.phi, 1.15, 1.5) };
+    const off = wrapPi(cam.theta - f.pref);
     // Already looking at the right side: stay there. Otherwise swing round to just off-centre.
-    const theta = Math.abs(off) <= f.tol ? sph.theta : f.pref + Math.sign(off || 1) * Math.min(f.tol, 0.25);
-    if (f.home) return { target: homeTarget.clone(), radius: fit, theta, phi: THREE.MathUtils.clamp(sph.phi, 1.2, 1.5) };
+    const theta = Math.abs(off) <= f.tol ? cam.theta : f.pref + Math.sign(off || 1) * Math.min(f.tol, 0.25);
+    if (f.home) return { target: homeTarget.clone(), radius: fit, theta, phi: THREE.MathUtils.clamp(cam.phi, 1.2, 1.5) };
     const bx = fig.parts[id].view, c = bx.getCenter(new THREE.Vector3());
     const r = Math.max(f.r, 0.5 * (bx.max.y - bx.min.y) * 1.12);
     const aspect = W / H || 1;
     const radius = THREE.MathUtils.clamp((r / (TAN * Math.min(1, aspect))) * 1.12 + r, MIN_DIST + 0.1, fit);
-    return { target: c, radius, theta, phi: THREE.MathUtils.clamp(sph.phi, 1.2, 1.5) };
+    return { target: c, radius, theta, phi: THREE.MathUtils.clamp(cam.phi, 1.2, 1.5) };
   }
   function placeCamera(view) {
-    controls.target.copy(view.target);
-    sph.set(view.radius, view.phi, view.theta);
-    camera.position.setFromSpherical(sph).add(view.target);
-    camera.lookAt(view.target);
+    cam.target.copy(view.target); cam.radius = view.radius; cam.theta = view.theta; cam.phi = view.phi;
+    aim();
   }
   function easeTo(view, forId) {
-    // Drop any leftover spin from a flick so it can't fight the move.
-    controls.enableDamping = false; controls.update(); controls.enableDamping = true;
-    camera.getWorldPosition(v3).sub(controls.target);
-    sph.setFromVector3(v3);
+    stopMotion();                                // any leftover spin or zoom must not fight the move
     ease = {
       t: 0, dur: EASE_MS / 1000, forId,
-      t0: controls.target.clone(), t1: view.target,
-      r0: sph.radius, r1: view.radius, th0: sph.theta, dth: wrapPi(view.theta - sph.theta), ph0: sph.phi, ph1: view.phi,
+      t0: cam.target.clone(), t1: view.target,
+      r0: cam.radius, r1: view.radius, th0: cam.theta, dth: wrapPi(view.theta - cam.theta), ph0: cam.phi, ph1: view.phi,
     };
     invalidate();
   }
@@ -603,18 +608,15 @@ export function createScene(container, opts = {}) {
     camera.updateProjectionMatrix();
     const old = fit;
     fit = fitDistance(w / h);
-    controls.maxDistance = fit * 1.2;
     if (first || !fig) {
       placeCamera(viewFor(selectedId));
     } else if (ease) {
       const vw = viewFor(ease.forId); ease.r1 = vw.radius;
     } else {
       // Keep the same framing in the new shape: scale the distance with the fit distance.
-      v3.copy(camera.position).sub(controls.target).multiplyScalar(fit / old);
-      v3.setLength(THREE.MathUtils.clamp(v3.length(), MIN_DIST, controls.maxDistance));
-      camera.position.copy(controls.target).add(v3);
+      cam.radius = Math.min(cam.radius * fit / old, fit * 1.2);
+      aim();
     }
-    controls.update();
     return true;
   }
 
@@ -693,18 +695,17 @@ export function createScene(container, opts = {}) {
     lastT = t;
     if (sizeDue) applySize();
     if (!W) { lastT = 0; return; }
-    let busy = dragging;
+    let busy = false;
     if (ease) {
       ease.t += dt;
       const k = easeInOut(Math.min(1, ease.t / ease.dur));
-      controls.target.lerpVectors(ease.t0, ease.t1, k);
-      sph.set(lerp(ease.r0, ease.r1, k), lerp(ease.ph0, ease.ph1, k), ease.th0 + ease.dth * k);
-      camera.position.setFromSpherical(sph).add(controls.target);
-      camera.lookAt(controls.target);
+      cam.target.lerpVectors(ease.t0, ease.t1, k);
+      cam.radius = lerp(ease.r0, ease.r1, k); cam.phi = lerp(ease.ph0, ease.ph1, k); cam.theta = ease.th0 + ease.dth * k;
+      aim();
       if (ease.t >= ease.dur) ease = null; else busy = true;
     }
     if (stepHighlight(dt)) busy = true;
-    if (controls.update()) busy = true;          // damping still coasting
+    if (stepMotion(dt)) busy = true;             // a zoom still gliding, a flick still coasting
     orderSeeThrough();
     const t0 = performance.now();
     renderer.render(scene, camera);
@@ -740,48 +741,332 @@ export function createScene(container, opts = {}) {
     invalidate();
   }
 
-  let down = null;
-  const fingers = new Set();
+  // --- how far a spot is from the body -------------------------------------------------------------
+  // A coarse grid of distances to the skin (2 cm cells, negative inside), worked out once when the page is
+  // idle, so that turning, moving and zooming can never take the camera into or through the body.
+  let field = null, fieldTimer = 0;
+  function buildField() {
+    if (field || !fig) return;
+    const t0 = performance.now(), h = 0.02, pad = 0.12;
+    const geo = fig.recs.find((r) => r.unit === 'skin').mesh.geometry, pos = geo.attributes.position.array, idx = geo.index.array;
+    const bx = fig.recs.find((r) => r.unit === 'skin').box, o = bx.min.clone().subScalar(pad);
+    const nx = Math.ceil((bx.max.x - o.x + pad) / h), ny = Math.ceil((bx.max.y - o.y + pad) / h), nz = Math.ceil((bx.max.z - o.z + pad) / h), n = nx * ny * nz;
+    const near = new Float32Array(n * 3), d2 = new Float32Array(n).fill(1e9);
+    // 1. seed: points spread over every triangle, kept by the cell they fall in
+    const put = (i, x, y, z, cx, cy, cz) => { const d = (cx - x) ** 2 + (cy - y) ** 2 + (cz - z) ** 2; if (d < d2[i]) { d2[i] = d; near[i * 3] = x; near[i * 3 + 1] = y; near[i * 3 + 2] = z; } };
+    for (let t = 0; t < idx.length; t += 3) {
+      const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+      const e = Math.max(Math.hypot(pos[a] - pos[b], pos[a + 1] - pos[b + 1], pos[a + 2] - pos[b + 2]), Math.hypot(pos[a] - pos[c], pos[a + 1] - pos[c + 1], pos[a + 2] - pos[c + 2]), Math.hypot(pos[b] - pos[c], pos[b + 1] - pos[c + 1], pos[b + 2] - pos[c + 2]));
+      const m = Math.max(1, Math.ceil(e / (h * 0.5)));
+      for (let i = 0; i <= m; i++) for (let j = 0; j <= m - i; j++) {
+        const u = i / m, v = j / m, w = 1 - u - v;
+        const x = pos[a] * w + pos[b] * u + pos[c] * v, y = pos[a + 1] * w + pos[b + 1] * u + pos[c + 1] * v, z = pos[a + 2] * w + pos[b + 2] * u + pos[c + 2] * v;
+        const ix = Math.floor((x - o.x) / h), iy = Math.floor((y - o.y) / h), iz = Math.floor((z - o.z) / h);
+        put((iz * ny + iy) * nx + ix, x, y, z, o.x + (ix + 0.5) * h, o.y + (iy + 0.5) * h, o.z + (iz + 0.5) * h);
+      }
+    }
+    const wall = new Uint8Array(n);
+    for (let i = 0; i < n; i++) if (d2[i] < 1e8) wall[i] = 1;
+    // 2. spread: every cell takes the nearest point its neighbours know (two sweeps, there and back)
+    const relax = (x, y, z, dx, dy, dz) => {
+      const X = x + dx, Y = y + dy, Z = z + dz;
+      if (X < 0 || Y < 0 || Z < 0 || X >= nx || Y >= ny || Z >= nz) return;
+      const k = (Z * ny + Y) * nx + X;
+      if (d2[k] < 1e8) put((z * ny + y) * nx + x, near[k * 3], near[k * 3 + 1], near[k * 3 + 2], o.x + (x + 0.5) * h, o.y + (y + 0.5) * h, o.z + (z + 0.5) * h);
+    };
+    for (const s of [1, -1, 1, -1]) for (let k = 0; k < n; k++) {
+      const i = s > 0 ? k : n - 1 - k, x = i % nx, y = Math.floor(i / nx) % ny, z = Math.floor(i / (nx * ny));
+      relax(x, y, z, -s, 0, 0); relax(x, y, z, 0, -s, 0); relax(x, y, z, 0, 0, -s);
+      relax(x, y, z, -s, -s, 0); relax(x, y, z, -s, 0, -s); relax(x, y, z, 0, -s, -s); relax(x, y, z, -s, -s, -s);
+      relax(x, y, z, s, -s, 0); relax(x, y, z, s, 0, -s); relax(x, y, z, 0, s, -s);
+    }
+    // 3. inside or outside: whatever the open air cannot reach is inside
+    const out = new Uint8Array(n), stack = [0];
+    out[0] = 1;
+    while (stack.length) {
+      const i = stack.pop(), x = i % nx, y = Math.floor(i / nx) % ny, z = Math.floor(i / (nx * ny));
+      const go = (ok, k) => { if (ok && !out[k] && !wall[k]) { out[k] = 1; stack.push(k); } };
+      go(x > 0, i - 1); go(x < nx - 1, i + 1); go(y > 0, i - nx); go(y < ny - 1, i + nx); go(z > 0, i - nx * ny); go(z < nz - 1, i + nx * ny);
+    }
+    const dist = new Float32Array(n);
+    for (let i = 0; i < n; i++) dist[i] = out[i] || wall[i] ? Math.sqrt(d2[i]) : -Math.sqrt(d2[i]);
+    field = { h, o, nx, ny, nz, dist, ms: performance.now() - t0 };
+  }
+  // Metres from p to the nearest skin (or to the cell bubble); negative inside.
+  function bodyGap(p) {
+    if (!field) return Infinity;
+    const { h, o, nx, ny, nz, dist } = field;
+    const gx = (p.x - o.x) / h - 0.5, gy = (p.y - o.y) / h - 0.5, gz = (p.z - o.z) / h - 0.5;
+    const x = THREE.MathUtils.clamp(gx, 0, nx - 1.001), y = THREE.MathUtils.clamp(gy, 0, ny - 1.001), z = THREE.MathUtils.clamp(gz, 0, nz - 1.001);
+    const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), u = x - i, v = y - j, w = z - k, at = (a, b, c) => dist[(c * ny + b) * nx + a];
+    const lo = lerp(lerp(at(i, j, k), at(i + 1, j, k), u), lerp(at(i, j + 1, k), at(i + 1, j + 1, k), u), v);
+    const hi = lerp(lerp(at(i, j, k + 1), at(i + 1, j, k + 1), u), lerp(at(i, j + 1, k + 1), at(i + 1, j + 1, k + 1), u), v);
+    const cell = Math.hypot(p.x - CELL.c[0], p.y - CELL.c[1], p.z - CELL.c[2]) - CELL.r * 1.1;
+    return Math.min(lerp(lo, hi, w) + h * Math.hypot(gx - x, gy - y, gz - z), cell);
+  }
+  // The first distance >= d from `from` along `dir` where the camera has room.
+  const probe = new THREE.Vector3();
+  function roomFrom(from, dir, d) {
+    for (let i = 0; i < 400; i++) {
+      const g = bodyGap(probe.copy(from).addScaledVector(dir, d));
+      if (g >= CLEAR) return d;
+      d += Math.max(0.0015, CLEAR - g > 0.02 ? 0.006 : (CLEAR - g) * 0.5);
+    }
+    return d;
+  }
+
+  // --- the point of the body under a spot of the canvas: the nearest piece that can be seen, and where there
+  //     is only glass (the skin, the cell's membrane), that ---
+  function surfaceAt(x, y) {
+    if (!W || !fig) return null;
+    camera.updateMatrixWorld();
+    ndc.set((x / W) * 2 - 1, -(y / H) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    const inner = [], glass = [];
+    for (const r of fig.recs) if (r.kind === 'shell') glass.push(r.mesh); else if ((r.op === undefined ? r.op0 : r.op) >= GHOST) inner.push(r.mesh);
+    const hit = raycaster.intersectObjects(inner, false)[0] || raycaster.intersectObjects(glass, false)[0];
+    return hit ? hit.point.clone() : null;
+  }
+  // A point straight under (x, y) as deep as what is being looked at.
+  const depthOf = (p) => v3.copy(camera.position).sub(p).dot(back);
+  function planeAt(x, y, depth) {
+    const k = 2 * depth * TAN / H;
+    return new THREE.Vector3((x - W / 2) * k, (H / 2 - y) * k, -depth).applyQuaternion(camera.quaternion).add(camera.position);
+  }
+
+  // --- moving the camera ---
+  const FAR = 1.2;                               // farthest out: this many times the whole-figure distance
+  const pos = new THREE.Vector3(), q = new THREE.Quaternion();
+  let spin = null;                               // the turn under the finger, and its run-out after letting go
+  let zoom = null;                               // a wheel zoom still gliding: { at, left }
+  let lastPivot = null;
+  const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  function stopMotion() { spin = null; zoom = null; }
+  const moving = () => !!zoom || (!!spin && (!spin.held || Math.abs(spin.dNow - spin.want) > 1e-4));
+  // Stand at p, looking the same way, with whatever is at `point` as the thing looked at.
+  function standAt(p, point) {
+    facing(q); back.set(0, 0, 1).applyQuaternion(q);
+    if (point) cam.radius = Math.max(0.02, v3.copy(p).sub(point).dot(back));
+    cam.target.copy(p).addScaledVector(back, -cam.radius);
+    aim();
+  }
+  // Never lose the body: the middle of the view stays on it (a push outside is taken back, sideways only).
+  function keepOnBody(wasOut) {
+    const b = fig.box, t = cam.target, c = v3.copy(t).clamp(b.min, b.max).sub(t), d = c.length();
+    if (d > wasOut + 1e-6) { t.addScaledVector(c, (d - wasOut) / d); aim(); }
+  }
+  const outBy = () => v3.copy(cam.target).clamp(fig.box.min, fig.box.max).distanceTo(cam.target);
+
+  function startTurn(x, y) {
+    zoom = null; ease = null;
+    let p;
+    // With the whole figure in view it turns on its own axis; closer in, it turns about what you grab.
+    if (cam.radius > 0.8 * fit && cam.target.distanceTo(homeTarget) < 0.25) p = homeTarget.clone();
+    else {
+      p = surfaceAt(x, y);
+      if (!p && selectedId && FOCUS[selectedId] && !FOCUS[selectedId].home) {
+        const c = fig.parts[selectedId].view.getCenter(new THREE.Vector3()), s = project(c);
+        if (!s.behind && s.x > 0 && s.x < W && s.y > 0 && s.y < H) p = c;
+      }
+      if (!p) p = surfaceAt(W / 2, H / 2) || cam.target.clone();
+    }
+    lastPivot = p;
+    const L = camera.position.clone().sub(p), d = L.length();
+    facing(q);
+    spin = { p, L: L.divideScalar(d || 1).applyQuaternion(q.clone().invert()), d, dNow: d, want: d, vx: 0, vy: 0, t: 0, held: true };
+  }
+  function applyTurn() {
+    facing(q);
+    pos.copy(spin.L).applyQuaternion(q);
+    standAt(v3.copy(pos).multiplyScalar(spin.dNow).add(spin.p).clone(), spin.p);
+  }
+  function turn(dx, dy) {                        // px; the pivot keeps its place on the screen exactly
+    const k = Math.PI / THREE.MathUtils.clamp(W, 360, 560);
+    cam.theta -= dx * k;
+    cam.phi = THREE.MathUtils.clamp(cam.phi - dy * k, 0, Math.PI);
+    facing(q);
+    spin.want = roomFrom(spin.p, pos.copy(spin.L).applyQuaternion(q), spin.d);
+    applyTurn();
+  }
+  function moveBy(dx, dy, at) {                  // px; the point grabbed stays under the hand
+    const was = outBy(), gap = bodyGap(camera.position);
+    const k = 2 * Math.max(0.02, depthOf(at)) * TAN / H;
+    pos.set(-dx * k, dy * k, 0).applyQuaternion(camera.quaternion).add(camera.position);
+    standAt(pos.clone(), null);
+    keepOnBody(was);
+    if (bodyGap(camera.position) < Math.min(CLEAR, gap)) { const d = roomFrom(camera.position.clone(), back.clone(), 0); cam.radius += d; aim(); }
+  }
+  function zoomBy(f, at) {                       // f < 1 = closer; the point `at` keeps its place on the screen
+    const was = outBy(), from = camera.position.clone(), gap = bodyGap(from), arm = from.clone().sub(at), d0 = arm.length();
+    let g = f, stop = false;
+    const put = (k) => pos.copy(arm).multiplyScalar(k).add(at);
+    if (f < 1) {
+      const ok = (k) => d0 * k >= CLEAR && (bodyGap(put(k)) >= CLEAR || bodyGap(pos) >= gap);
+      if (!ok(g)) { let a = g, b = 1; for (let i = 0; i < 14; i++) { const m = (a + b) / 2; if (ok(m)) b = m; else a = m; } g = b; stop = true; }
+    } else {
+      const far = fit * FAR, over = (k) => put(k).distanceTo(homeTarget) > far;
+      if (over(g)) { let a = 1, b = g; if (over(1)) b = 1; for (let i = 0; i < 14; i++) { const m = (a + b) / 2; if (over(m)) b = m; else a = m; } g = a; stop = true; }
+      else if (bodyGap(put(g)) < Math.min(CLEAR, gap)) g = roomFrom(at, arm.clone().divideScalar(d0), d0 * g) / d0;
+    }
+    standAt(put(g).clone(), at);
+    if (f > 1) keepOnBody(Math.max(0, was * 0.9 - 0.002));       // on the way out the figure comes back to the middle
+    return !stop;
+  }
+  function stepMotion(dt) {
+    if (zoom) {
+      const step = zoom.left * (1 - Math.exp(-dt / ZOOM_TAU));
+      zoom.left -= step;
+      if (!zoomBy(Math.exp(step), zoom.at) || Math.abs(zoom.left) < 0.001) zoom = null;
+    }
+    if (spin) {
+      if (!spin.held) {
+        turn(spin.vx * dt, spin.vy * dt);
+        const k = Math.exp(-dt / SPIN_TAU); spin.vx *= k; spin.vy *= k;
+      }
+      if (Math.abs(spin.want - spin.dNow) > 1e-4) {
+        spin.dNow = lerp(spin.want, spin.dNow, Math.exp(-dt / 0.05));
+        if (Math.abs(spin.want - spin.dNow) <= 1e-4) spin.dNow = spin.want;
+        applyTurn();
+      } else if (!spin.held && Math.hypot(spin.vx, spin.vy) < 4) spin = null;
+    }
+    return moving();
+  }
+
+  // --- the hands: left drag / one finger turns, right drag / two fingers move, wheel / pinch zooms ---
+  let down = null;                               // the press that may become a tap
+  let hold = null;                               // { mode: 'turn' | 'move' | 'pinch', ... } while the body is held
+  let lastEmpty = null;                          // the last tap on empty space (two in a row go home)
+  let menuOff = 0;                               // no context menu until then (a right drag may end outside the canvas)
+  const pts = new Map();                         // pointers on the canvas: id -> { x, y }
+  const spotOf = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  function grip() {                              // two fingers: their middle and how far apart they are
+    const [a, b] = [...pts.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(12, Math.hypot(a.x - b.x, a.y - b.y)) };
+  }
+  function grab(mode, x, y) {
+    if (mode === 'turn') { startTurn(x, y); hold = { mode, x, y, t: performance.now() }; }
+    else {
+      stopMotion(); ease = null;
+      hold = { mode, x, y, at: surfaceAt(x, y) || planeAt(x, y, cam.radius) };
+      if (mode === 'pinch') hold.d = grip().d;
+    }
+    canvas.style.cursor = mode === 'move' ? 'move' : 'grabbing';
+    invalidate();
+  }
+  function letGo() {
+    if (hold && hold.mode === 'turn' && spin) {
+      spin.held = false;
+      if (calm.matches || performance.now() - spin.t > 70) spin.vx = spin.vy = 0;   // the hand had stopped: no run-out
+    }
+    hold = null;
+    canvas.style.cursor = 'grab';
+    invalidate();
+  }
   function onDown(e) {
-    if (e.isPrimary) { fingers.clear(); down = null; }   // a fresh gesture: forget any pointer whose "up" got lost
-    fingers.add(e.pointerId);
-    if (fingers.size > 1) { if (down) down.multi = true; return; }   // a second finger: this is a pinch, not a tap
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    down = { id: e.pointerId, x: e.clientX, y: e.clientY, far: false, multi: false };
+    if (!fig || !W) return;
+    if (!field) buildField();
+    if (e.isPrimary) { pts.clear(); down = null; if (hold) letGo(); }   // a fresh gesture: forget any pointer whose "up" got lost
+    const p = spotOf(e);
+    pts.set(e.pointerId, p);
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* gone already, or a test's made-up pointer */ }
+    if (pts.size === 2) { if (down) down.multi = true; grab('pinch', grip().x, grip().y); return; }   // a second finger: not a tap
+    if (pts.size > 2) return;
+    const mouse = e.pointerType === 'mouse', other = mouse && e.button !== 0;
+    if (!other) down = { id: e.pointerId, x: e.clientX, y: e.clientY, far: false, multi: false };
+    if (zoom || spin || ease) { stopMotion(); ease = null; }                // the hand stops whatever was still moving
+    hold = { mode: 'wait', as: other || (mouse && (e.shiftKey || e.ctrlKey || e.metaKey)) ? 'move' : 'turn', x: p.x, y: p.y };
+    if (other) menuOff = Infinity;
   }
   function onMove(e) {
-    if (down) {
-      if (e.pointerId === down.id && Math.hypot(e.clientX - down.x, e.clientY - down.y) > TAP_SLOP) down.far = true;
+    const p = spotOf(e);
+    if (down && e.pointerId === down.id && Math.hypot(e.clientX - down.x, e.clientY - down.y) > TAP_SLOP) down.far = true;
+    if (!pts.has(e.pointerId)) {
+      if (e.pointerType === 'mouse' && !e.buttons) canvas.style.cursor = pickAt(p.x, p.y) ? 'pointer' : 'grab';   // laptop: show that parts can be clicked
       return;
     }
-    if (e.pointerType === 'mouse' && !e.buttons) {     // laptop: show that parts can be clicked
-      const r = canvas.getBoundingClientRect();
-      canvas.style.cursor = pickAt(e.clientX - r.left, e.clientY - r.top) ? 'pointer' : 'grab';
+    if (e.pointerType === 'mouse' && !e.buttons) { onCancel(e); return; }   // the button came up somewhere we could not see
+    pts.set(e.pointerId, p);
+    if (!hold) return;
+    if (hold.mode === 'wait') {
+      if (Math.hypot(p.x - hold.x, p.y - hold.y) < 3) return;   // nothing turns under a still finger
+      const { as, x, y } = hold;
+      grab(as, x, y);
+      hold.x = p.x; hold.y = p.y; hold.t = performance.now();
+      if (hold.mode === 'move') moveBy(p.x - x, p.y - y, hold.at); else turn(p.x - x, p.y - y);
+      invalidate();
+      return;
     }
+    if (hold.mode === 'pinch') {
+      if (pts.size !== 2) return;
+      const g = grip();
+      zoomBy(hold.d / g.d, hold.at);
+      moveBy(g.x - hold.x, g.y - hold.y, hold.at);
+      hold.x = g.x; hold.y = g.y; hold.d = g.d;
+    } else {
+      const dx = p.x - hold.x, dy = p.y - hold.y;
+      hold.x = p.x; hold.y = p.y;
+      if (hold.mode === 'move') moveBy(dx, dy, hold.at);
+      else if (spin) {
+        const t = performance.now(), dt = Math.max(4, t - hold.t) / 1000;
+        hold.t = t; spin.t = t;
+        const k = 1 - Math.exp(-dt / 0.04);
+        spin.vx = THREE.MathUtils.clamp(lerp(spin.vx, dx / dt, k), -1500, 1500); spin.vy = THREE.MathUtils.clamp(lerp(spin.vy, dy / dt, k), -1500, 1500);
+        turn(dx, dy);
+      }
+    }
+    invalidate();
+  }
+  function release(e) {
+    if (!pts.delete(e.pointerId)) return;
+    if (e.pointerType === 'mouse') menuOff = performance.now() + 150;
+    if (pts.size === 1 && hold && hold.mode === 'pinch') {     // one finger left: it goes on turning
+      const p = [...pts.values()][0];
+      hold = null; hold = { mode: 'wait', as: 'turn', x: p.x, y: p.y };
+      canvas.style.cursor = 'grab';
+    } else if (pts.size === 2) grab('pinch', grip().x, grip().y);
+    else if (!pts.size) letGo();
   }
   function onUp(e) {
-    fingers.delete(e.pointerId);
+    release(e);
     if (!down || e.pointerId !== down.id) return;
     const d = down; down = null;
     if (d.far || d.multi || Math.hypot(e.clientX - d.x, e.clientY - d.y) > TAP_SLOP) return;   // a drag never selects
-    const r = canvas.getBoundingClientRect();
-    const id = pickAt(e.clientX - r.left, e.clientY - r.top);
-    if (!id) return;                             // empty space: nothing changes
+    const p = spotOf(e), id = pickAt(p.x, p.y);
+    if (!id) {                                   // empty space: nothing changes, unless it is tapped twice
+      const t = performance.now(), twice = lastEmpty && t - lastEmpty.t < DOUBLE_MS && Math.hypot(p.x - lastEmpty.x, p.y - lastEmpty.y) < 30;
+      lastEmpty = twice ? null : { t, x: p.x, y: p.y };
+      if (twice) easeTo(viewFor(null), null);
+      return;
+    }
+    lastEmpty = null;
     setSelected(id);
     easeTo(viewFor(id), id);
     if (onSelect) onSelect(id);
   }
-  function onCancel(e) { fingers.delete(e.pointerId); if (down && e.pointerId === down.id) down = null; }
-  canvas.addEventListener('pointerdown', onDown);
-  canvas.addEventListener('pointermove', onMove);
-  canvas.addEventListener('pointerup', onUp);
-  canvas.addEventListener('pointercancel', onCancel);
-
-  const onStart = () => { ease = null; dragging = true; canvas.style.cursor = 'grabbing'; invalidate(); };   // the user's hand wins over the ease
-  const onEnd = () => { dragging = false; canvas.style.cursor = 'grab'; invalidate(); };
-  controls.addEventListener('start', onStart);
-  controls.addEventListener('end', onEnd);
-  controls.addEventListener('change', invalidate);
+  function onCancel(e) { release(e); if (down && e.pointerId === down.id) down = null; }
+  function onWheel(e) {
+    e.preventDefault();
+    if (!fig || !W || !e.deltaY) return;
+    if (!field) buildField();
+    const p = spotOf(e), px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+    // A trackpad pinch arrives as Ctrl + wheel in small steps; a wheel notch is about 100.
+    const by = THREE.MathUtils.clamp(px * (e.ctrlKey && Math.abs(px) < 50 ? 0.01 : 0.0018), -0.6, 0.6);
+    if (hold) { if (hold.mode !== 'move') return; hold = { ...hold, mode: 'wait', as: 'move', x: p.x, y: p.y }; }
+    ease = null; spin = null;
+    if (!zoom || Math.hypot(p.x - zoom.x, p.y - zoom.y) > 3) zoom = { at: surfaceAt(p.x, p.y) || planeAt(p.x, p.y, cam.radius), left: zoom ? zoom.left : 0, x: p.x, y: p.y };
+    zoom.left = THREE.MathUtils.clamp((Math.sign(by) === Math.sign(zoom.left) ? zoom.left : 0) + by, -1.6, 1.6);
+    if (calm.matches) { zoomBy(Math.exp(zoom.left), zoom.at); zoom = null; }
+    invalidate();
+  }
+  const still = (e) => { e.preventDefault(); };
+  const noMenu = (e) => { if (e.target === canvas || performance.now() < menuOff) e.preventDefault(); };
+  const noScroll = (e) => { if (e.button === 1) e.preventDefault(); };       // the middle button must not start auto-scroll
+  const wired = [
+    [canvas, 'pointerdown', onDown], [canvas, 'pointermove', onMove], [canvas, 'pointerup', onUp], [canvas, 'pointercancel', onCancel],
+    [canvas, 'wheel', onWheel, { passive: false }], [window, 'contextmenu', noMenu, true], [canvas, 'mousedown', noScroll],
+    [canvas, 'gesturestart', still, { passive: false }], [canvas, 'gesturechange', still, { passive: false }], [canvas, 'dragstart', still],
+  ];
+  for (const [el, type, fn, o] of wired) el.addEventListener(type, fn, o);
 
   const onLost = (e) => { e.preventDefault(); };
   const onRestored = () => { invalidate(); };
@@ -805,16 +1090,10 @@ export function createScene(container, opts = {}) {
     if (observer) observer.disconnect();
     window.removeEventListener('resize', queueSize);
     document.removeEventListener('visibilitychange', onVisible);
-    canvas.removeEventListener('pointerdown', onDown);
-    canvas.removeEventListener('pointermove', onMove);
-    canvas.removeEventListener('pointerup', onUp);
-    canvas.removeEventListener('pointercancel', onCancel);
+    clearTimeout(fieldTimer); stopMotion(); pts.clear(); hold = down = null;
+    for (const [el, type, fn, o] of wired) el.removeEventListener(type, fn, o);
     canvas.removeEventListener('webglcontextlost', onLost);
     canvas.removeEventListener('webglcontextrestored', onRestored);
-    controls.removeEventListener('start', onStart);
-    controls.removeEventListener('end', onEnd);
-    controls.removeEventListener('change', invalidate);
-    controls.dispose();
     if (fig) { for (const g of fig.geos) g.dispose(); for (const m of fig.mats) m.dispose(); }
     if (envRT) envRT.dispose();
     renderer.dispose();
@@ -851,6 +1130,7 @@ export function createScene(container, opts = {}) {
     paint();
     canvas.style.opacity = '1';
     invalidate();
+    fieldTimer = setTimeout(buildField, 900);    // or at the first touch, whichever comes first
     return true;
   }).catch((err) => {
     // No model, no figure: behave exactly like a device without WebGL.
@@ -948,20 +1228,26 @@ export function createScene(container, opts = {}) {
       return { sel: u.sel, dim: u.dim, fade: u.fade, solid };
     },
     // For tests only: true when nothing is moving (no ease, no fade, no frame waiting to be drawn).
-    _idle() { return !raf && !ease && !hlDirty; },
+    _idle() { return !raf && !ease && !hlDirty && !moving(); },
     // For screenshots only: put the camera on a given side at once. theta 0 = front, PI = back.
     _view(theta, phi) {
       if (disposed || !fig || !W) return;
       ease = null;
-      camera.getWorldPosition(v3).sub(controls.target); sph.setFromVector3(v3);
-      sph.theta = theta; if (typeof phi === 'number') sph.phi = phi;
-      camera.position.setFromSpherical(sph).add(controls.target); camera.lookAt(controls.target);
-      controls.update(); invalidate();
+      stopMotion();
+      cam.theta = theta; if (typeof phi === 'number') cam.phi = THREE.MathUtils.clamp(phi, 0, Math.PI);
+      aim(); invalidate();
+    },
+    // For tests and screenshots only: the point of the body under a spot of the container, where a point is on
+    // screen, where the camera is, and a direct placement of it.
+    _hit(x, y) { const p = surfaceAt(x, y); return p ? p.toArray() : null; },
+    _project(p) { camera.updateMatrixWorld(); return project(new THREE.Vector3(...p)); },
+    _cam() { return { pos: camera.position.toArray(), target: cam.target.toArray(), radius: cam.radius, theta: cam.theta, phi: cam.phi, gap: bodyGap(camera.position), pivot: lastPivot ? lastPivot.toArray() : null, near: camera.near, fit, fieldMs: field ? field.ms : 0 }; },
+    _place(target, radius, theta, phi) { ease = null; stopMotion(); buildField(); placeCamera({ target: new THREE.Vector3(...target), radius, theta, phi }); invalidate(); },
     },
     rest(on) {
       if (disposed || resting === !!on) return;
       resting = !!on;
-      if (resting) { if (raf) cancelAnimationFrame(raf); raf = 0; } else { lastT = 0; invalidate(); }
+      if (resting) { stopMotion(); pts.clear(); hold = down = null; if (raf) cancelAnimationFrame(raf); raf = 0; } else { lastT = 0; invalidate(); }
     },
     dispose,
   };
