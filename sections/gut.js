@@ -305,17 +305,20 @@ async function fat(ctx) {
 // collagen that needs it. Units: the cell is about 120 wide.
 const LINE = [[2, 22], [22, 22], [60, 31], [98, 22], [110, 41], [98, 62]];              // glucose in ... to the last machine
 const AFTER = [[98, 62], [84, 78], [66, 92], [60, 104]];                                // vitamin C on its way to the collagen
-const SPILL = [[98, 62], [104, 70], [112, 80], [120, 96]];                              // the Original's unfinished pieces drift off
+const SPILL = [[112, 60], [118, 74], [122, 94]];                                        // the Original's unfinished pieces drift off this way
+const SHORT = 11;                                                                       // and this far short of the missing machine they stop
 const STATIONS = [1, 2, 3, 5];                                                          // which points of LINE carry a machine
 const STAGE = ['#9fd0ff', '#b3c2ff', '#d2b2ff', '#ffb3cc', '#ffe066'];                  // a piece changes colour at every step
-const EVERY = 1.25, PACE = 21;                                                          // a new piece every so many seconds; units a second
+const EVERY = 1, PACE = 34;                                                         // a new piece every so many seconds; units a second
 
 function vitaminC(ctx) {
   const kit = ctx.kit, { clamp, smooth, track, TAU, rgba, rng } = kit;
   const st = ctx.story([{ label: 'Glucose', s: 2.8 }, { label: 'Last step', s: 3.2, turn: true }, { label: 'Vitamin C', s: 3 }, { label: 'Collagen', s: 4 }], { hold: 1, still: 9.6 });
   const cam = ctx.cam2d([{ at: 0, x: 60, y: 62, zoom: 1 }, { at: 0.8, x: 60, y: 62, zoom: 1 }, { at: 2.4, x: 62, y: 30, zoom: 1.7 }, { at: 4.6, x: 96, y: 54, zoom: 2.3 }, { at: 6.6, x: 94, y: 62, zoom: 2.3 },
     { at: 8.6, x: 66, y: 94, zoom: 1.75 }, { at: 11, x: 60, y: 98, zoom: 1.75 }, { at: 12.4, x: 60, y: 62, zoom: 1 }, { at: 13, x: 60, y: 62, zoom: 1 }]);
-  const line = track(LINE), after = track(AFTER), spill = track(SPILL), dot = [0, 0];
+  const line = track(LINE), after = track(AFTER), dot = [0, 0], halt = [0, 0];
+  line.at(line.len - SHORT, halt);
+  const spill = track([[halt[0], halt[1]], ...SPILL]);
   const cum = LINE.map((p, i) => { let s = 0; for (let k = 1; k <= i; k++) s += Math.hypot(LINE[k][0] - LINE[k - 1][0], LINE[k][1] - LINE[k - 1][1]); return s; });
   const reach = STATIONS.map((k) => cum[k]);                                             // how far along the line each machine stands
   const ARRIVE = line.len / PACE;                                                       // seconds from the start of the line to the last machine
@@ -415,7 +418,7 @@ function vitaminC(ctx) {
 
   ctx.canvas2d((g, v) => {
     const t = st.t, perfect = v.perfect, c = cam.at(t), s = Math.min(v.w / 124, v.h / 132) * c.zoom, ox = v.w / 2 - c.x * s, oy = v.h / 2 - c.y * s;
-    const px = Math.min(Math.min(v.w / 124, v.h / 132) * 1.5 * v.dpr, 12);
+    const px = Math.min(Math.min(v.w / 124, v.h / 132) * 1.5 * v.dpr, 10);
     const base = ctx.layer('cell', px.toFixed(2), 240, 220, px, (lg) => { lg.translate(60, 40); cell(lg); });
     g.fillStyle = '#0b0a14'; g.fillRect(0, 0, v.w, v.h);
     g.save(); g.translate(ox, oy); g.scale(s, s);
@@ -426,23 +429,24 @@ function vitaminC(ctx) {
     // the pieces
     const busy = [0, 0, 0, 0];
     const draws = [];
-    for (let j = 0; j < 12; j++) {
+    for (let j = 0; j < 14; j++) {
       const age = t - j * EVERY - 0.2;
       if (age < 0) break;
-      const d = age * PACE;
+      const d = age * PACE, slow = line.len - SHORT - 14;                              // where the Original's pieces begin to slow
       if (d <= line.len) {
         let stage = 0;
         reach.forEach((at, k) => { if (d > at) stage = k + 1; busy[k] = Math.max(busy[k], 1 - Math.min(1, Math.abs(d - at) / 7)); });
-        if (!perfect && d > reach[3] - 9) { const q = (d - (reach[3] - 9)) / 9; line.at(reach[3] - 9 + 9 * (1 - (1 - q) * (1 - q)) * 0.55, dot); draws.push([dot[0], dot[1], 3, 1, j]); continue; }   // it slows: there is nothing to take it
+        if (!perfect && d > slow) { const q = (d - slow) / (SHORT + 14); line.at(slow + 14 * (1 - (1 - q) * (1 - q)), dot); draws.push([dot[0] + Math.sin(j * 2.1) * 2.4 * q * q, dot[1] + Math.cos(j * 1.3) * 2.4 * q * q, 3, 1, j]); continue; }   // there is nothing to take it
         line.at(d, dot); draws.push([dot[0], dot[1], Math.min(stage, 3), smooth(0, 4, d), j]);
       } else if (perfect) {
         const e = d - line.len;
         if (e < after.len) { after.at(e, dot); draws.push([dot[0], dot[1], 4, 1, j]); }
-        else { const along = (e - after.len) / 60, dir = j % 2 ? 1 : -1; draws.push([60 + dir * Math.min(46, along * 46 + j * 3 % 9), 104 - 2 * Math.sin(along * 6), 4, 1 - smooth(0.5, 1.2, along), j]); }
+        else { const along = (e - after.len) / 70, dir = j % 2 ? 1 : -1; draws.push([60 + dir * 46 * Math.min(1, along), 104 - 2 * Math.sin(along * 6), 4, 1 - smooth(0.6, 1, along), j]); }
       } else {
-        const e = (age - ARRIVE) * 9;                                                  // unfinished: it waits, then drifts away
-        spill.at(Math.min(spill.len, 0.45 * 9 + Math.max(0, e - 6)), dot);
-        draws.push([dot[0] + Math.sin(j * 2.1) * 1.5, dot[1], 3, 1 - smooth(spill.len * 0.5, spill.len, 0.45 * 9 + Math.max(0, e - 6)), j]);
+        const e = Math.max(0, age - ARRIVE - 1.6) * 8;                                 // unfinished: it waits a while, then drifts away
+        spill.at(Math.min(spill.len, e), dot);
+        const wait = 1 - smooth(0, 3, e);
+        draws.push([dot[0] + Math.sin(j * 2.1) * 2.4 * wait, dot[1] + Math.cos(j * 1.3) * 2.4 * wait, 3, 1 - smooth(spill.len * 0.5, spill.len, e), j]);
       }
     }
     LINE.forEach((p, i) => { const k = STATIONS.indexOf(i); if (k >= 0) machine(g, p[0], p[1], [205, 255, 290, 46][k], busy[k], k === 3 && !perfect, t); });
