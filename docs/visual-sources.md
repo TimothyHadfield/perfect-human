@@ -13,7 +13,11 @@ A builder who adds a section adds a block here, in the same shape.
 
 ---
 
-## Eyes (`sections/eyes.js`, `sections/eyes/eye.js`, `sections/eyes/photo.js`)
+## Eyes (`sections/eyes.js`, `sections/eyes/globe.js`, `sections/eyes/photo.js`, `sections/eyes/scenes.js`)
+
+Rebuilt as stories on 2026-11-30. Where a block below describes an older picture (schematic eye, dragged
+dot, field map, rainbow), the science and the source still hold; the picture is now the story in
+[story-plan.md](story-plan.md).
 
 ### Photos
 
@@ -22,7 +26,10 @@ required by any of these licences; none is shown on the site.
 
 | File | Used in | Source | Author | Licence |
 |---|---|---|---|---|
-| `assets/sections/eyes/valley.jpg` | acuity | https://commons.wikimedia.org/wiki/File:Leutasch_Kirchplatzl_pano.jpg | Dirk Schmidt | CC0 |
+| `assets/sections/eyes/vista.jpg` | acuity, lungs (the run) | https://commons.wikimedia.org/wiki/File:View_of_Arapaho_National_Wildlife_Refuge_(5982766788).jpg | U.S. Fish and Wildlife Service | Public domain (U.S. federal work) |
+| `assets/sections/eyes/hare.jpg` | acuity (the far animal) | https://commons.wikimedia.org/wiki/File:White-tailed_jackrabbit_at_Arapaho_National_Wildlife_Refuge_(48249785181).jpg | USFWS Mountain-Prairie | Public domain (U.S. federal work) |
+| `assets/sections/eyes/sky.jpg` | blind-spot, underwater, options | https://commons.wikimedia.org/wiki/File:The_sky_is_beautiful_with_cumulus_clouds.jpg | Nana Hemaa N.A | CC0 |
+| `assets/sections/eyes/eagle.webp` | blind-spot, options (cut out) | https://commons.wikimedia.org/wiki/File:Golden_Eagle_Soaring_on_Seedskadee_NWR_(12780167083).jpg | USFWS Mountain-Prairie | Public domain (U.S. federal work) |
 | `assets/sections/eyes/flower.jpg` | uv (UV view) | https://commons.wikimedia.org/wiki/File:Black-eyed_Susan_-_DPLA_-_8745e1e892bf83ea3a16411f4d8b179f.jpg | U.S. Fish and Wildlife Service, National Conservation Training Center | Public domain (U.S. federal work) |
 | `assets/sections/eyes/shallows.jpg` | uv (polarization view) | https://commons.wikimedia.org/wiki/File:Reef_fish,_trevally_at_Midway_coral_(53968211907).jpg | USFWS Pacific | Public domain (U.S. federal work) |
 | `assets/sections/eyes/clearing.jpg` | night | https://commons.wikimedia.org/wiki/File:Serene_Deer_Grazing_in_a_Woodland_Clearing.jpg | Kikod91670 | CC0 |
@@ -87,21 +94,21 @@ Every simulation is an illustration of a mechanism, not a measurement. What is s
 
 | Demo | Value | Used for |
 |---|---|---|
-| blind-spot | optic disc at 15° from the centre of gaze, about 3° half-width | where the dot vanishes |
-| acuity | 5.0 vs 2.0 photo pixels per receptor (a factor of 2.5; the notes say ~2–3x) | sharpness of each side |
-| flicker | fusion at 60 Hz (in the notes) vs 140 Hz; slider range 10–160 Hz; on-screen rate 0.7–2.1 flashes a second | when the lamp looks steady |
-| lens | focus needed 4.6 to 0.25 dioptres by distance; focus available 12 down to 0.7 dioptres with age (Original), 12 at every age (Perfect) | blur of the page |
-| uv | bullseye radius 0.27–0.36 of the flower; glare strength 0.36–0.8 | false-colour UV pattern, glare |
-| night | brightness at the darkest setting 0.17 (Original) vs 0.66 (Perfect); gamma 0.62 | how much is seen |
-| underwater | blur radius 13 px below the waterline (Original) | blur |
-| options | each human eye about 155° with 120° shared; side-facing eyes 182° each with a 24° overlap in front; independent eyes 160° each | the field map |
-| mantis | 3 nm (human) vs 22 nm (mantis shrimp) apart before two colours look different; receptor peaks 420/534/564 nm; twelve peaks 25 nm apart | "Same" or "Different" |
+| blind-spot | optic disc drawn about 24° round the back, larger than life; the blind patch in the sky is drawn many times its real size (about 5° across) so that a bird fits inside it | where the bird vanishes |
+| acuity | 2.1 vs 0.84 photo pixels per receptor (a factor of 2.5; the notes say ~2–3x); the animal is about 80 photo pixels long, larger than at its real distance | sharpness of each side |
+| flicker | fusion at 60 Hz (in the notes) vs 140 Hz; slider range 10–160 Hz; the light on screen swells about once a second and never flashes | when the blades fuse |
+| lens | the old lens keeps about an eighth of its bulge (Original); the focus then falls about one eye radius behind the retina | focus point, blur of the page |
+| uv | bullseye radius 0.27–0.36 of the flower | false-colour UV pattern |
+| night | brightness in the dark 0.6 (Original) vs 0.86 (Perfect); a sixth of the light caught on the first pass | how much is seen |
+| underwater | blur radius 26 px (Original); before the lens squeezes, the Perfect side has about half of it | blur |
+| options | each human eye about 155° with 120° shared; side-facing eyes 182° each with a 24° overlap in front; independent eyes 160° each | the sheets of light |
+| mantis | the beads are 568 and 588 nm, the experiment's odd one 7 nm off; receptor peaks 420/534/564 nm; twelve peaks 25 nm apart | the tubes' fill |
 
 ---
 
 ## Lungs (`sections/lungs.js`)
 
-No photos: everything is drawn in code.
+No photos of its own: the real anatomical model, plus `vista.jpg` (listed under Eyes) behind the runner.
 
 ### Science
 
@@ -118,10 +125,10 @@ No photos: everything is drawn in code.
 
 | Demo | Value | Used for |
 |---|---|---|
-| one-way | breathing rate 0.11–0.5 breaths a second | the "Breathing" slider |
-| one-way | 60 particles per breath | drawing density |
-| one-way | about a fifth of each air sac's air leaves per breath (Original) | how slowly used air clears |
-| one-way | half of each breath goes to the rear air sac, half straight through the lung (Perfect) | the two-breath path |
+| one-way | one breath every 6.4 s; 560 grains of air | the pace and density of the drawing |
+| one-way | about 60% of the new air leaves again on the same breath (Original) | used air left behind |
+| one-way | the blood reddens to about a third of the Perfect side's change (Original) | the exchange surface |
+| one-way | the runner's stride slows by about a third over five seconds (Original) | the run |
 
 ---
 
@@ -192,3 +199,238 @@ jigsaw picture are drawn in code.
 | wiring | 24 to 420 neurons, each with its 2 nearest neighbours and one far link; wiring volume as (neurons)^(4/3); message time = path length x brain width + 0.07 s a hop | the bars and the late message |
 | noise | the 0.1 µm mark is reached 76% of the way through the thinning; chance openings every 0.37 s | when false spikes begin |
 | heat | 37.3 °C at rest, 40.6 with twice the cells, back to 37.6 with cool blood | the thermometer |
+
+---
+
+## Throat (`sections/throat.js`, `sections/throat/model.js`)
+
+No photos. The airway screen is drawn in code. The nerve screen shows pieces of the site's own body
+model (`assets/model/human.glb`, BodyParts3D, CC BY 4.0, already credited in the "?" sheet and
+`assets/model/LICENSE.txt`): voice box, windpipe, food pipe, airways, heart, spine, brain stem, skull
+and skin. The arteries and nerves are tubes drawn in code along the courses the anatomy books give.
+
+### Science per demo
+
+- **airway** — In humans the path of air (nose to windpipe) and the path of food (mouth to food pipe)
+  cross in the throat. During a swallow the soft palate lifts to close the nose, the voice box rises,
+  the epiglottis folds over its entrance, the vocal folds close and breathing stops for about a second
+  (Matsuo & Palmer 2008, "Anatomy and physiology of feeding and swallowing: normal and abnormal",
+  *Physical Medicine and Rehabilitation Clinics of North America* 19:691–707). Food that enters the
+  windpipe sets off a cough. In toothed whales the voice box is drawn out into a tube ("goose-beak")
+  that reaches up into the nasal passage and is held there by a ring of muscle, so air and food never
+  share a space; food passes on both sides of it (Reidenberg & Laitman 1987, "Position of the larynx
+  in Odontoceti (toothed whales)", *The Anatomical Record* 218:98–106). The Perfect side puts that plan
+  in a human head. It is a diagram of the plan, not a design; the tube would also end speech as we
+  make it, which the notes do not discuss (not shown).
+- **nerve** — The nerve to the voice box's muscles is a branch of the vagus. It leaves the vagus in the
+  chest, hooks under the aortic arch on the left and under the subclavian artery on the right, and
+  climbs back up the groove between windpipe and food pipe to the voice box (Gray's Anatomy, 41st ed.,
+  ch. 28 and 56). The detour is a leftover of the fish body plan, where the nerve ran straight past
+  the gill-arch arteries (Dawkins, *The Greatest Show on Earth*, 2009, ch. 11, for the plain account).
+  The Perfect side branches beside the voice box, the way the superior laryngeal nerve already does.
+
+### Values used but not shown
+
+| Demo | Value | Used for |
+|---|---|---|
+| airway | a swallow lasts 2.2 s on screen (slowed down; a real one takes about 1 s) | the story |
+| airway | two mouthfuls in the story, at 2.6 s and 6.1 s; the second, hurried one sends a crumb into the windpipe and the cough comes at 9 s | the story. Not a measured rate: eating fast raises the risk, the notes give no number |
+| airway | breathing 0.27 breaths a second; the Original's air stops for each swallow, the Perfect's never does | the air dots |
+| nerve | the command takes 7.4 s to travel the Original's long route, about 0.05 m/s on screen (a real nerve: tens of m/s) | slow motion, so the two paths can be followed; the Perfect's arrives first at the same speed |
+| nerve | the voice box rocks and brightens and rings of sound leave the mouth when the command arrives | the end of the story. Not a measurement |
+| nerve | path from brain stem to voice box about 0.37 m (left, Original) and about 0.11 m (Perfect), measured on the model | the "Nerve length" bars, drawn to scale with no number |
+| nerve | artery radii 4–12.5 mm, nerve radius 2 mm (thicker than life) | visibility |
+
+---
+
+## Extra senses (`sections/senses.js` and `sections/senses/`: `views.js`, `arm.js`, `dive.js`, `trek.js`, `fall.js`, `mind.js`, `rig.js`, `cam.js`, `draw.js`)
+
+No photos and no new assets. Every person on these screens is the site's own body, `assets/model/human.glb`
+(BodyParts3D, already credited above); nothing human is drawn by hand.
+
+- **The moving body** (`rig.js`): the model's skin, and for the fall its skeleton too, cut into 22 bones
+  at the joints when a screen opens, then posed in code. It swims (whiskers, also), walks (ant) and falls
+  (righting). The skin has no clothes, hair or face detail: it is the anatomical model as it is.
+- **The reaching arm** (`arm.js`): the same skin cut down to the left arm, seen from the back of the
+  hand and drawn over the two flat shader scenes (infrared, electric). The forearm is drawn three times
+  its length so the cut at the shoulder stays outside the picture. The fingers do not bend.
+- **The brain and skull** (cortex): the model's own brain and skull through the kit's `ctx.body`.
+- **The places** (sea floor, rocks, fish, dunes, tent, room, clearing, heath and hut) are built in code:
+  3D scenes in `dive.js`, `trek.js`, `fall.js`, `mind.js`; flat shader scenes in `views.js`.
+
+Each screen is a story on one clock for both bodies (docs/story-plan.md). When frames come slowly (no
+graphics chip), the 3D screens draw fewer pixels (`thrift` in `cam.js`).
+
+### Science
+
+- **infrared** — Pit vipers, pythons and boas sense radiant heat with a thin membrane in a facial pit;
+  its nerve endings carry the TRPA1 channel, which opens when the membrane warms (Gracheva et al. 2010,
+  "Molecular basis of infrared detection by snakes", *Nature* 464:1006–1011). The pit works as a pinhole
+  camera with few receptors, so the heat picture is soft and coarse (Bakken & Krochmal 2007, *Journal of
+  Experimental Biology* 210:2801–2810). Shown: the same night, mouse and reach (the real arm) for both; the Perfect
+  side lays a false-colour heat picture over the view, and the inset shows channels opening as the warm
+  animal comes near. Simplified: where on the body the organ sits is not shown; the colours are the usual
+  thermal-camera palette, not what a snake experiences.
+- **magnetic** — Birds read the direction of the planet's field, most likely through a light-driven
+  radical-pair reaction in the eye that would lay a pattern over the view, the same at both ends of a
+  field line (Ritz, Adem & Schulten 2000, "A model for photoreceptor-based magnetoreception in birds",
+  *Biophysical Journal* 78:707–718; Wiltschko & Wiltschko 1972, *Science* 176:62–64). People walking
+  with no sun or landmark drift into curves and circles without noticing (Souman et al. 2009, "Walking
+  straight into circles", *Current Biology* 19:1538–1542). Shown: a walk toward a hut due north, fog
+  closing in; the Original drifts round, the Perfect sees the field's pattern through the fog, keeps
+  the line and arrives at the lit hut. The pattern's look is a guess based on the Ritz model; nobody knows what a bird sees.
+- **electric** — Every animal in water gives off a weak electric field, strongest around the gills and
+  mouth and beating with its breathing; sharks, rays and the platypus find buried prey by it alone
+  (Kalmijn 1971, "The electric sense of sharks and rays", *Journal of Experimental Biology* 55:371–383;
+  Bedore & Kajiura 2013, *Physiological and Biochemical Zoology* 86:298–311; Scheich et al. 1986,
+  *Nature* 319:401–402 for the platypus). Shown: the same sweep of the real arm over sand with a buried
+  flatfish; the Perfect hand feels the field (a glow on the skin), stops and flushes the fish out. Simplified: the field is drawn as a dipole and reaches much farther than in life
+  (real detection range is a few tens of centimetres).
+- **whiskers** — Harbor seals follow the trail of swirling water a fish leaves, with their whiskers
+  alone, tens of seconds after it has passed (Dehnhardt, Mauck, Hanke & Bleckmann 2001, "Hydrodynamic
+  trail-following in harbor seals", *Science* 293:102–104; Hanke et al. 2010, *Journal of Experimental
+  Biology* 213:2665–2672 for the whisker's wavy shape). Shown in 3D, the camera following the swimmer: a fish passes in murky water
+  and is lost from sight; the Original guesses a direction, the Perfect (whiskers on the face) follows
+  the swirls to the fish. Simplified: the wake is a row of swirls that slowly widen and fade, and each
+  lights up as the whiskers reach it; the fish is a generic reef fish built in code.
+- **ant** — The desert ant *Cataglyphis* keeps a running sum of every turn and step (it counts steps)
+  and so can run straight home from the far end of a winding search (Wehner & Wehner 1990, *Ethology
+  Ecology & Evolution* 2:27–48; Wittlinger, Wehner & Wolf 2006, "The ant odometer: stepping on stilts
+  and stumps", *Science* 312:1965–1967). Shown in 3D on dunes, the camera low behind the walker: the same wandering walk out from a tent; at
+  the turn the Perfect holds the line home (the glowing line on the sand is the running sum, always
+  pointing at the tent) while the Original walks off the wrong way and ends lost among the dunes.
+- **righting** — A falling cat turns over with no push from outside: it bends in the middle and turns
+  the front and rear halves about their own axes, so the whole body turns while its total spin stays
+  zero (Kane & Scher 1969, "A dynamical explanation of the falling cat phenomenon", *International
+  Journal of Solids and Structures* 5:663–670; Marey 1894 for the first photographs). Shown: one slip
+  from the same height in slow motion; the Original lands on the back, the Perfect bends, turns the
+  shoulders first and the hips after them (the two beats of the story), and lands on hands and feet.
+  Simplified: the poses are keyed by hand to follow the bend-and-twist description; they are not a
+  physics simulation, and a human spine bends far less than a cat's.
+- **also** — Echolocation: a click's echoes give the distance and outline of the near side of things
+  (Thaler & Goodale 2016, "Echolocation in humans: an overview", *WIREs Cognitive Science* 7:382–393).
+  Flow sensing: the lateral line of fish feels the water a moving animal pushes aside (Bleckmann &
+  Zelick 2009, "Lateral line system of fish", *Integrative Zoology* 4:13–25). Shown in 3D as one swim through dark water: each
+  click sends out a shell that lights the rocks as it reaches them, then a passing fish is felt as
+  pressure rings along the flank. The Original swims with a hand out, stops short of a rock and never
+  notices the fish. The shell is drawn far slower than sound so the eye can follow it. The full
+  treatments belong to the Ears and Skin parts.
+- **cortex** — Each sense has its own stretch of cortex; the picture lights a region for each new sense
+  on the model's own brain and swells the cortex until it presses on the model's own skull, which glows
+  red. The regions' places are invented: no human has them. The percentage is from the notes.
+
+### Values used but not shown
+
+| Demo | Value | Used for |
+|---|---|---|
+| infrared | rocks at 0.44, grass about 0.2, the mouse 0.6–1.0 and the hand about 0.7 on a 0–1 heat scale | the heat picture's colours |
+| infrared | the moon is hidden from 3.0 s and back from 8.9 s of the story | when the eye loses, and gets back, the scene |
+| magnetic | field dip 65° into the ground; the Original's heading drifts 146° over 6.4 s; the Perfect wobbles by 6° at most | the band in the sky, the curved walk |
+| magnetic | walking pace 2.6 units a second; field of view 54° | how fast the ground slides by |
+| electric | field strength falls with the cube of distance beyond 0.21 view heights; it pulses 0.73 times a second | where the lines show, the "breathing" beat |
+| infrared, electric | the forearm is drawn 3 times its length; the hand does not close | the arm reaching in from the picture's edge |
+| whiskers | the water hides things beyond about 6 m (fog density 0.165); the swimmer is 1.3 m above the sea floor and swims 0.45–1.7 m/s; the fish leaves at 2.6 m/s and slows to rest | the murk, the chase |
+| ant | 6 s out, 1.6 s turning, 6.2 s back; a footprint every 0.72 m; dunes up to about 1.5 m high | the lengths of the beats, the tracks, the land |
+| righting | start height of the hips 2.25 m; gravity shown at 0.4 m/s² of screen time, then the story at half speed; the turn takes 2.3 s of fall and starts 0.2 s in; the shoulders lead the hips by about 0.15 of the turn | the fall and the reflex |
+| also | three clicks at 1.5, 3.3 and 5.1 s; the drawn shell grows 2.6 m a second (sound in water: about 1,500) and lasts 3 s; swim speed 1.25 m/s | click shells, glowing rocks |
+| cortex | the cortex grows 12% across, which is 40% in volume, over six new regions (the notes say ~30–50%) | how hard the brain presses on the skull |
+| every 3D screen | a small test drawing (512 pixels square) that takes over 14 ms means "no graphics chip": one pixel per point of the page; six frames more than 70 ms apart: fewer pixels again (to 0.75) | the cheap path for slow devices |
+
+---
+
+## Ears (`sections/ears.js`)
+
+No photos. The echolocation screen is a scene drawn in code (a courtyard: columns, a tree, a bench, a
+ball, a person, a wire fence, a moth). The radiator screen shows the head and shoulders of the site's
+own body model (`assets/model/human.glb`, BodyParts3D, CC BY 4.0, already credited) coloured as a heat
+camera would show it; the large ears are sheets drawn in code, rooted where the model's ears sit.
+
+### Science per demo
+
+- **echo** — Some blind people find their way by clicking the tongue and listening to the echoes; the
+  clicks are a few thousandths of a second long with most energy at 2–4 kHz, and tell them the place,
+  size and rough shape of things within a few metres (Thaler & Goodale 2016, "Echolocation in humans:
+  an overview", *WIREs Cognitive Science* 7:382–393; Thaler et al. 2017, "Mouth-clicks used by human
+  expert echolocators", *PLoS Computational Biology* 13:e1005670). Bats call far above our hearing,
+  with short falling chirps, and can avoid wires thinner than a millimetre in the dark (Griffin 1958,
+  *Listening in the Dark*); dolphins tell targets apart by fine detail of the echo (Au 1993, *The Sonar
+  of Dolphins*). All of it has to be worked out from two pressure traces, one per ear: in blind
+  expert echolocators that work is done partly in the visual part of the brain (Thaler, Arnott &
+  Goodale 2011, *PLoS ONE* 6:e20162), which is the notes' "Bottleneck: brain processing". The picture
+  is what a brain could build from the echoes, not something an ear sees: coarse shapes for the
+  Original, fine detail for the Perfect. An echo from a thing d away returns after 2d / 343 m/s.
+- **radiator** — An elephant's ears are thin, wide and full of vessels; it sends more blood through
+  them when hot and flaps them, and the ears can carry off a large part of its heat (Phillips & Heath
+  1992, "Heat exchange by the pinna of the African elephant", *Comparative Biochemistry and Physiology
+  A* 101:693–699; Wright 1984, "Why do elephants flap their ears?", *South African Journal of Zoology*
+  19:266–269). In people, hard work in the heat ends when the body's core gets too hot, whatever fuel
+  is left (González-Alonso et al. 1999, "Influence of body temperature on the development of fatigue
+  during prolonged exercise in the heat", *Journal of Applied Physiology* 86:1032–1039): the notes'
+  "the real limits are heat and throughput". The colours are a heat-camera palette (dark = cool,
+  white = hottest).
+
+### Values used but not shown
+
+| Demo | Value | Used for |
+|---|---|---|
+| echo | sound slowed about 43 times: 4 m of the scene is heard per second | so the returning echoes can be watched painting the scene |
+| echo | walking speed 1.1 m/s; the fence 7 m ahead; the Perfect stops about 0.9 m short of it | the story |
+| echo | the Original's picture reaches about 8 m and is blurred to blobs; the fence wires (3 cm thick as drawn) and the moth are missing from it | "coarse" hearing. Not a measured limit of human echolocation |
+| echo | click sound: a 2.6 kHz tick of 12 ms (Original); a chirp falling from 9 to 4 kHz (Perfect). Real bat calls are 20 kHz and up, far too high to hear, so the chirp is moved down | the sound of the "Click" button (no sound plays by itself) |
+| echo | seven clicks in the story, at 0.1, 3.2, 5, 6.9, 8.6, 10.6 and 12.2 s, and one 1.6 s before it opens | the story; the earlier click's echo is still going out, so the screen does not open black |
+| radiator | ear sheet about 10–15 cm from root to rim | the notes give no size |
+| radiator | heat scale 0–1 with no unit: the Original climbs to 1, the Perfect levels off near 0.35 | the "Body heat" gauge and the colours. Not measured temperatures |
+| radiator | the Original's pace falls by four fifths from 8.4 s; 2.8 steps a second at full pace | the story, the "Pace" gauge |
+
+---
+
+## Gut (`sections/gut.js`)
+
+No photos. Four screens show pieces of the site's own body model (`assets/model/human.glb`,
+BodyParts3D, CC BY 4.0, already credited): skin, stomach, small and large intestine, food pipe. The
+liver-cell screen is drawn in code.
+
+### Science per demo
+
+- **bigger** — Over weeks of hard effort, people cannot spend more than about 2.5 times their resting
+  rate without losing weight, and the limit is how much the gut can take up, not the muscles (Thurber
+  et al. 2019, "Extreme events reveal an alimentary limit on sustained maximal human energy
+  expenditure", *Science Advances* 5:eaaw0341): the notes' "ultra-endurance studies". The body is drawn
+  as a glass tank whose fill is its stores of energy; that is a picture, not anatomy.
+- **fat** — Fat holds about 9 kcal a gram, carbohydrate about 4, and the body's carbohydrate store
+  (glycogen) is kept with about three times its weight in water (Olsson & Saltin 1970, "Variation in
+  total body water with muscle glycogen changes in man", *Acta Physiologica Scandinavica* 80:11–18).
+  The same energy therefore weighs about eight times as much stored as carbohydrate. People already
+  keep most of their reserve as fat; the Original side shows the store this change moves away from.
+- **vitamin-c** — Most mammals make vitamin C from glucose in the liver. In people the gene for the
+  last enzyme, L-gulonolactone oxidase (GULO), is broken (Nishikimi et al. 1994, "Cloning and
+  chromosomal mapping of the human nonfunctional gene for L-gulono-gamma-lactone oxidase", *Journal of
+  Biological Chemistry* 269:13685–13688). Vitamin C is needed to cross-link collagen; without it
+  collagen is weak, which is scurvy (Peterkofsky 1991, "Ascorbate requirement for hydroxylation and
+  secretion of procollagen", *American Journal of Clinical Nutrition* 54:1135S–1140S).
+- **power** — Working muscle turns only about a fifth to a quarter of its energy into movement; the
+  rest is heat (Coyle et al. 1992, "Cycling efficiency is related to the percentage of type I muscle
+  fibers", *Medicine & Science in Sports & Exercise* 24:782–788), and hard work ends when the core gets
+  too hot (González-Alonso et al. 1999, *Journal of Applied Physiology* 86:1032–1039; Wendt, van Loon &
+  van Marken Lichtenbelt 2007, "Thermoregulation during exercise in the heat", *Sports Medicine*
+  37:669–682). The colours are a heat-camera palette (dark = cool, white = hottest).
+- **supply** — Arithmetic from the notes: the same stores, spent ten times as fast, last a tenth as
+  long.
+
+### Values used but not shown
+
+| Demo | Value | Used for |
+|---|---|---|
+| bigger, supply | the bars have ten pieces; one piece is the resting rate, ten is the notes' 10x | "Energy spent" and "Taken in" |
+| bigger | the Original takes in 2.5 pieces of the 10 it spends (both numbers are the notes'); the Perfect takes in all 10 | the story |
+| bigger | the Perfect's stomach and intestines are drawn 1.2 times as large | the notes give no size |
+| bigger | four meals, at 0.9, 3.6, 6.3 and 9 s; the Original's stores fall from about four fifths to an eighth | the story |
+| supply | two meals, then the food stops at 4.2 s; the Perfect's stores are gone by 11.6 s, the Original's have lost a tenth as much | the story |
+| fat | weight carried for the same energy: 0.95 of the bar as carbohydrate, 0.11 as fat (about 8 to 1) | the "Weight carried" bar and the swollen body |
+| fat | the belly, hips and thighs swell by up to 5 cm (carbohydrate) or 4 mm (fat) | the picture of bulk. Not a measured body shape |
+| fat | eleven stairs of 17 cm; the heavy climber's pace falls by about three quarters from 6.4 s | the story |
+| vitamin-c | the line is drawn with four enzymes; the real pathway has more steps | the picture |
+| vitamin-c | a new piece every 1 s | the story |
+| power | heat made: 1 piece of 10 at rest, 10 at full effort (the notes' 10x) | the "Heat made" bar |
+| power | heat shed tops out at 5.5 pieces of 10 | the "Heat shed" bar. Not a measured limit: the notes say only that heat is the limit |
+| power | heat scale 0–1 with no unit; breathing 0.25 a second at rest, about 1 at full effort; 1.5 leg strokes a second | the colours, the chest and the rocking trunk |

@@ -187,6 +187,7 @@ try {
     pick: (id) => pick(id, false), picked: () => state.picked,
     refresh: () => { renderList(); renderPanel(); },      // a section that failed to load: back to the text panel
     sceneOk: () => state.scene === 'ok',
+    rest: (on) => { if (scene && scene.rest) scene.rest(on); },
   });
   window.__sections = sections; // for headless tests
 } catch { sections = null; }

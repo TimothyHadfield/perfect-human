@@ -9,15 +9,15 @@ export const SECTIONS = {
   //
   eyes: 'eyes.js',
   //
-  senses: null,
+  senses: 'senses.js',
   //
-  ears: null,
+  ears: 'ears.js',
   //
-  throat: null,
+  throat: 'throat.js',
   //
   lungs: 'lungs.js',
   //
-  gut: null,
+  gut: 'gut.js',
   //
   spine: null,
   //

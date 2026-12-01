@@ -283,6 +283,8 @@ Status: **built** or **open**. The idea column is a starting point, not an order
 
 ### Eyes (built, `sections/eyes.js`)
 
+Rebuilt as stories on 2026-11-30 (scripts in [story-plan.md](story-plan.md)); Lungs too. The Visual column describes the first versions.
+
 | Line | Kind | Visual | Status |
 |---|---|---|---|
 | Octopus-style retina with no blind spot. | change | A dot crossing the field vanishes at the blind spot; the eye from above shows the nerve leaving through the retina, or from behind it. Draggable dot. | built (`blind-spot`) |
@@ -324,55 +326,55 @@ Status: **built** or **open**. The idea column is a starting point, not an order
 | Hard limit: heat density. A compact brain needs dedicated cooling. | trade-off | `heat`: the real brain with twice the cells firing heats past 40°C and its cells go quiet, until cool blood runs over it. `sides: false`. | built |
 | Hard limit: head size at birth (wider pelvis, or babies born less developed). | trade-off | Caption of `skull` on the Perfect side (do not draw a redesigned pelvis: rule 5). | built |
 
-### Extra senses (open, id `senses`)
+### Extra senses (built, id `senses`)
 
 Animals: Pit viper, Birds, Sharks and platypus, Seals, Desert ant, Cat.
 
 | Line | Kind | Visual idea | Status |
 |---|---|---|---|
-| Infrared through the TRPA1 channel. | change | A dark scene with a warm animal to drag around: nothing, or its heat picture laid over the view. | open |
-| Magnetoreception. | change | A first-person view to turn by dragging; the Perfect side lays the planet's field over it so north is always felt. | open |
-| Electroreception. | change | A sea floor with a fish hidden under the sand; the Perfect side shows its electric field as the hand moves near. | open |
-| Whiskers that track wakes. | change | A fish swims through, leaving swirls in the water (fluid shader); the whiskers still feel the trail after it is gone. | open |
-| Desert ant navigation. | change | Drag a wandering path away from home, then let go: a wandering search back, or one straight line home. | open |
-| Cat righting reflex. | change | A body dropped upside down in slow motion, in 3D: it lands as it fell, or twists and lands on its feet. Drop button. | open |
-| Also echolocation (Ears) and flow sensing (Skin). | change | Small live previews of the Ears and Skin visuals (import their draw code once those parts exist). | open |
-| Bottleneck: brain processing. | trade-off | Caption. | open |
-| Adding major senses means ~30–50% more cortex. | trade-off | A cortex map filling up as senses are switched on. `sides: false`. | open |
-| The brain adapts well to new inputs. | trade-off | Caption. | open |
+| Infrared through the TRPA1 channel. | change | Story: a mouse runs across a moonlit clearing, the moon clouds over, the real arm reaches for it: to where it was last seen, or to its heat picture. | built (`infrared`) |
+| Magnetoreception. | change | Story: a first-person walk toward a lit hut due north; fog closes in; the walker drifts into a curve, or feels the planet's field, holds the line and arrives at the hut. | built (`magnetic`) |
+| Electroreception. | change | Story: the real arm sweeps over a sea floor from above; it passes over the buried flatfish, or feels its field, stops and flushes it out. | built (`electric`) |
+| Whiskers that track wakes. | change | Story in 3D with the real body swimming, the camera following: a fish passes and is lost in the murk; the swimmer guesses, or follows the swirls it left to the fish. | built (`whiskers`) |
+| Desert ant navigation. | change | Story in 3D with the real body walking on dunes, the camera low behind: a long wandering walk out from a tent; at the turn, off the wrong way, or one straight line home. | built (`ant`) |
+| Cat righting reflex. | change | Story in 3D with the real skeleton and skin: one slip in slow motion; lands on the back, or turns the shoulders, then the hips, and lands on hands and feet. | built (`righting`) |
+| Also echolocation (Ears) and flow sensing (Skin). | change | Story in 3D with the real body swimming in dark water: each click's shell lights the rocks as it reaches them, then a passing fish is felt along the flank. Its own screen (decided; the Ears and Skin parts are built by others). | built (`also`) |
+| Bottleneck: brain processing. | trade-off | Caption of the cortex screen. | built (`cortex`, caption) |
+| Adding major senses means ~30–50% more cortex. | trade-off | Story on the real brain in its real skull: regions light up one by one, the cortex swells with each, until the skull has no room and glows with the strain. `sides: false`. | built (`cortex`) |
+| The brain adapts well to new inputs. | trade-off | Caption of the infrared screen (the notes name no mechanism to draw). | built (`infrared`, caption) |
 
-### Ears (open)
+### Ears (built, `sections/ears.js`)
 
 "Today" line: "Blind humans already echolocate by clicking." Animals: Bats and dolphins, Elephant.
 
 | Line | Kind | Visual idea | Status |
 |---|---|---|---|
-| Echolocation, like bats and dolphins. | change | A dark room from above: tap to click, a ring of sound spreads, echoes come back and paint the objects in. | open |
-| Elephant-ear radiators for heat. | change | A heat picture of a head under effort: blood through a wide thin ear sheds heat; the ear can be flapped. | open |
-| Bottleneck: brain processing. | trade-off | Caption of the echolocation screen. | open |
-| Why radiators: the real limits are heat and throughput. | trade-off | Caption of the radiator screen. | open |
+| Echolocation, like bats and dolphins. | change | Story, seen through the listener's own head in a dark courtyard: a click, the echoes paint the place in as they return, a walk, a wire fence across the way. The Original hears only coarse shapes and walks into it; the Perfect hears the wires and stops short. One experiment: tap to click. | built (`echo`) |
+| Elephant-ear radiators for heat. | change | Story, the real head and shoulders as a heat camera sees them, running: heat climbs, the big ears flush with hot blood and send it back cooled, the camera moves in on an ear; the Original goes white-hot and slows. | built (`radiator`) |
+| Bottleneck: brain processing. | trade-off | Caption of the echolocation screen (Perfect side); the two ear traces under the picture show how little the brain is given to work from. | built (caption of `echo`) |
+| Why radiators: the real limits are heat and throughput. | trade-off | Caption of the radiator screen, which shows exactly that limit. | built (caption of `radiator`) |
 
-### Throat (open)
+### Throat (built, `sections/throat.js`, `sections/throat/model.js`)
 
 "Today" line: "Airway and food pipe are not separate." Animal: Whales.
 
 | Line | Kind | Visual idea | Status |
 |---|---|---|---|
-| Airway separate from the food pipe, as in whales. | change | A real side cut of head and neck: press to swallow; food crosses the airway behind a flap that can fail, or travels its own tube while breathing goes on. | open |
-| Recurrent laryngeal nerve rerouted. | change | Neck and chest in 3D: the nerve loops down under the great artery and back up to the voice box, or runs straight. A signal travels both. | open |
+| Airway separate from the food pipe, as in whales. | change | Story, a lit side cut of head and neck: a breath, a mouthful, the camera moves into the crossing, a hurried mouthful sends a crumb down the windpipe and the cough throws it out; on the Perfect side the food passes its own tube and the air never stops. | built (`airway`) |
+| Recurrent laryngeal nerve rerouted. | change | Story, neck and chest in 3D on the real model: one command to speak leaves the brain stem, the camera follows it down under the great artery and back up; the Perfect's short branch arrives first, the voice box moves and sound leaves the mouth. Drag turns the view. | built (`nerve`) |
 
-### Gut (open)
+### Gut (built, `sections/gut.js`)
 
 "Today" lines: "The gut caps sustained intake at about 2.5x resting metabolism (ultra-endurance studies)." · "Vitamin C synthesis is broken (GULO gene)." No animals.
 
 | Line | Kind | Visual idea | Status |
 |---|---|---|---|
-| Bigger and more efficient gut. | change | A torso at work with an effort slider: energy taken up from the gut against energy spent; the Original falls behind and its stores drain. | open |
-| Fat as dense fuel. | change | The same energy carried as two stores on a body, one bulky, one compact. | open |
-| Vitamin C synthesis restored. | change | The pathway as a production line inside a liver cell: the last machine (GULO) broken and parts piling up, or running. | open |
-| Food isn't the limit: the real limits are heat and throughput. | trade-off | Caption, or shared with the next screen. | open |
-| 10x resting metabolism (~1,000 W) equals an elite cyclist at full effort, constantly. | trade-off | A heat picture of a body putting out that power and having to shed it. `sides: false`. | open |
-| New risk: dependence on a steady food supply. | trade-off | Reserves over time with meals to skip by tapping: how fast each body runs out. | open |
+| Bigger and more efficient gut. | change | Story, the real body as a glass tank with its real stomach and intestines inside: a day of hard work, meal after meal, the camera moves in on the gut; the Original takes in less than it spends and its stores drain, the larger gut keeps pace. | built (`bigger`) |
+| Fat as dense fuel. | change | Story, the real body climbing stairs with the same energy stored two ways: bulky and heavy as carbohydrate, small and light as fat; the heavy one slows and the light one reaches the top. | built (`fat`) |
+| Vitamin C synthesis restored. | change | Story, a production line of enzymes inside a liver cell: the camera follows a piece to the last machine (GULO), missing so pieces drift off and the collagen rope frays, or working so vitamin C reaches the rope and ties it. | built (`vitamin-c`) |
+| Food isn't the limit: the real limits are heat and throughput. | trade-off | Caption of the power screen, which shows exactly that limit. | built (caption of `power`) |
+| 10x resting metabolism (~1,000 W) equals an elite cyclist at full effort, constantly. | trade-off | Story, one real body as a heat camera sees it, from rest to full effort: heat made climbs to ten pieces of ten, heat shed cannot follow, the body goes white-hot. `sides: false`. | built (`power`) |
+| New risk: dependence on a steady food supply. | trade-off | Story, the same glass tank: both are fed, then the food stops; the body that spends ten times as much empties its stores first. | built (`supply`) |
 
 ### Spine, Pelvis, Knees (open, and blocked by rule 5)
 
