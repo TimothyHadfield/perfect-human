@@ -195,7 +195,7 @@ export const PARTS = [
     today: [
       'The lower back\'s curve makes its vertebrae slide on each other.',
       'A bent-over lift squeezes a disc to 2.3 MPa, against 0.5 MPa standing.',
-      'Discs have no blood supply; their cells live on what seeps in.',
+      'No blood supply: cells live on what seeps in.',
       'Arching far back can crack the lowest vertebra\'s arch.',
     ],
     perfect: [
