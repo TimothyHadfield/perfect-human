@@ -1,4 +1,5 @@
-// Skin, screen 2: a runner, then a block cut out of their skin, then the runner again.
+// Skin, screen 2: a runner; the camera goes into the skin of their chest, to a block cut out of it; then
+// back out to the runner again.
 // Sweat cools only where it evaporates. Original: few glands, big drops that run off unused, heat stays.
 // Perfect: many glands, a thin film that leaves as vapor and takes the heat along.
 
@@ -52,7 +53,7 @@ export async function sweat(ctx) {
   const body = await ctx.body(s3, { show: { skin: { keep: () => false } } });
   if (!body || ctx.dead) return null;
   body.group.visible = false;
-  const U = { uT: { value: 0 }, uHeat: { value: 0 }, uWet: { value: 0 }, uDim: { value: 0 }, uFilm: { value: 0 }, uDrop: { value: 0 }, uFlow: { value: 0 }, uWide: { value: 0 }, uFill: { value: 0 }, uVap: { value: 0 }, uGo: { value: 0 } };
+  const U = { uT: { value: 0 }, uHeat: { value: 0 }, uWet: { value: 0 }, uDim: { value: 0 }, uFilm: { value: 0 }, uDrop: { value: 0 }, uFlow: { value: 0 }, uWide: { value: 0 }, uFill: { value: 0 }, uVap: { value: 0 }, uGo: { value: 0 }, uVeil: { value: 0 }, uZoom: { value: 1 }, uAsp: { value: 1 } };
 
   const tis = bakeTissue(THREE, renderer);
   const skinTop = bake(THREE, renderer, 1536, 1024, `${R.NOISE} ${ROUGH} varying vec2 vQ; void main() { vec2 p = (vQ - 0.5) * vec2(1.28, 0.84); float e = 0.0016, h = sRough(p); gl_FragColor = vec4(h / 0.018, (h - sRough(p + vec2(e, 0.0))) / e * 0.05 + 0.5, (h - sRough(p + vec2(0.0, e))) / e * 0.05 + 0.5, sFbm(p * 20.0)); }`);
@@ -110,7 +111,8 @@ vec3 sHeat(vec3 c, float h) { float l = dot(c, vec3(0.3, 0.5, 0.2)); return mix(
 
   /* ---- the block of skin ---- */
   const block = new THREE.Group(), core = new THREE.Group(); block.add(core);
-  block.position.set(0, 1.2, 0.1); block.rotation.y = 0.5; scene.add(block);
+  block.position.set(0, 1.22, 0.1); block.rotation.y = 0.5; scene.add(block);
+  core.position.set(0, 0.02, 0.1);
   const W = 0.62, D = 0.4, HH = 0.84, Z = D + 0.002;
   const tissue = R.patch(new THREE.MeshPhysicalMaterial({ roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.4 }), U, {
     head: `varying vec3 vB;
@@ -243,22 +245,45 @@ vec2 sWetF(vec2 p) { vec2 g = p / 0.15; vec2 n = floor(g); float m = 0.0, po = 9
     fragmentShader: 'uniform float uHeat, uBack; varying vec2 vQ; void main() { float d = length(vQ * vec2(0.9, 1.0)); vec3 c = mix(vec3(0.1, 0.13, 0.17), vec3(0.014, 0.018, 0.026), smoothstep(0.0, 2.2, d)); c += vec3(0.12, 0.02, 0.0) * uHeat * smoothstep(1.4, 0.0, d); gl_FragColor = vec4(c, uBack);\n#include <colorspace_fragment>\n}' }));
   back.position.set(0, -0.2, -2.2); back.renderOrder = -1; block.add(back); U.uBack = { value: 0 };
   block.traverse((o) => { if (o.isGroup) o.renderOrder = 10; });
+  // the way in and out: the camera closes on the chest until skin is all there is to see, and what it then
+  // draws back from is the block. For that moment the whole picture is skin, larger and larger.
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vQ; void main() { vQ = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `${R.NOISE} ${HEAT} uniform sampler2D uTop; uniform float uVeil, uZoom, uHeat, uAsp; varying vec2 vQ;
+      void main() { vec2 p = vQ * vec2(uAsp, 1.0) * 0.5 / uZoom + vec2(0.05, -0.03);
+        vec4 tp = texture2D(uTop, vec2(p.x / 1.28 + 0.5, p.y / 0.84 + 0.5));
+        vec3 c = vec3(0.4, 0.16, 0.09) * mix(0.55, 1.08, tp.x) * (0.88 + 0.24 * tp.w);
+        c *= 1.0 + 2.4 * ((tp.y - 0.5) - (tp.z - 0.5));
+        c = sHeat(c, uHeat * 0.95) * (1.0 - 0.22 * dot(vQ, vQ));
+        gl_FragColor = vec4(c, uVeil);
+        #include <colorspace_fragment>
+      }`.replace('#include', '\n#include') }));
+  veil.frustumCulled = false; veil.renderOrder = 99; scene.add(veil);
 
   /* ---- time ---- */
   const speed = (t, i) => (i ? 1 : 1 - 0.35 * smooth(10.4, 11.6, t) - 0.65 * smooth(11.4, 13.2, t));
   const tab = [0, 1].map((i) => { const a = [0]; for (let k = 1; k <= 400; k++) a.push(a[k - 1] + 1.32 * speed(k / 25, i) / 25); return a; });
   const phase = (t, i) => { const f = clamp(t, 0, 15.9) * 25, k = Math.floor(f); return lerp(tab[i][k], tab[i][k + 1], f - k); };
   const heat = (t, i) => (i ? 0.04 + 0.48 * smooth(0.5, 5.6, t) - 0.5 * smooth(6.6, 9.4, t) : 0.34 + 0.21 * smooth(0.5, 5.6, t) + 0.45 * smooth(6.2, 10.4, t));
+  // two camera paths, one cut between them at IN and back at OUT, each cut under a picture full of skin
+  const IN = 2.5, OUT = 10.4, CHEST = { pos: [0.2, 1.37, 0.74], look: [0, 1.3, 0.1], fov: 15 }, SKIN0 = { pos: [0.24, 1.6, 0.72], look: [0, 1.2, 0.13], fov: 33 };
   const cam = ctx.cam3(camera, [
     { at: 0, pos: [2.3, 1.2, 1.6], look: [0, 0.9, 0.02], fov: 37 },
-    { at: 1.9, pos: [2.2, 1.28, 1.8], look: [0, 1.0, 0.03], fov: 34 },
-    { at: 3.4, pos: [1.15, 1.75, 2.35], look: [0, 0.86, 0.1], fov: 33 },
-    { at: 6.2, pos: [0.9, 1.72, 2.3], look: [0, 0.86, 0.1], fov: 31 },
-    { at: 7.8, pos: [1.1, 2.15, 1.95], look: [0.02, 1.0, 0.12], fov: 31 },
-    { at: 9.8, pos: [0.8, 2.1, 2.0], look: [0.02, 0.98, 0.12], fov: 31 },
-    { at: 11.4, pos: [2.2, 1.2, 1.65], look: [0, 0.89, 0.03], fov: 39 },
+    { at: 1.2, pos: [2.25, 1.25, 1.72], look: [0, 0.96, 0.03], fov: 35 },
+    { at: IN, ...CHEST },
+    { at: OUT, ...CHEST },
+    { at: 11.6, pos: [2.2, 1.2, 1.65], look: [0, 0.89, 0.03], fov: 39 },
     { at: 15, pos: [2.05, 1.08, 1.6], look: [0, 0.89, 0.05], fov: 41 },
   ], { yaw: 0.6, pitch: 0.3 });
+  const camIn = ctx.cam3(camera, [
+    { at: IN, ...SKIN0 },
+    { at: 3.6, pos: [1.15, 1.75, 2.35], look: [0, 0.86, 0.1], fov: 33 },
+    { at: 6.2, pos: [0.9, 1.72, 2.3], look: [0, 0.86, 0.1], fov: 31 },
+    { at: 7.8, pos: [1.1, 2.15, 1.95], look: [0.02, 1.0, 0.12], fov: 31 },
+    { at: 9.5, pos: [0.8, 2.1, 2.0], look: [0.02, 0.98, 0.12], fov: 31 },
+    { at: OUT, ...SKIN0 },
+  ], { turn: false });
+  const near = (c, s) => smooth(c - 0.5, c - 0.04, s) * (1 - smooth(c + 0.04, c + 0.6, s));
   if (!await R.ready(ctx, s3)) return null;
   const pace = R.pace(s3.renderer, st);
   ctx.loop((t) => {
@@ -266,22 +291,20 @@ vec2 sWetF(vec2 p) { vec2 g = p / 0.15; vec2 n = floor(g); float m = 0.0, po = 9
     const s = st.t;
     U.uT.value = t + 5;
     s3.sides((i, aspect) => {
-      const inn = smooth(1.9, 2.9, s), out = smooth(9.9, 10.9, s), b = inn * (1 - out);
+      const inside = s >= IN && s < OUT;
       U.uHeat.value = clamp(heat(s, i));
-      U.uDim.value = smooth(1.7, 2.5, s) * (1 - smooth(10.3, 11.2, s));
+      U.uVeil.value = Math.max(near(IN, s), near(OUT, s)); U.uAsp.value = aspect;
+      U.uZoom.value = s < 6 ? lerp(1.5, 3.3, smooth(IN - 0.5, IN + 0.6, s)) : lerp(3.3, 1.5, smooth(OUT - 0.5, OUT + 0.6, s));
+      veil.visible = U.uVeil.value > 0.003;
       const tired = i ? 0 : smooth(11.6, 14, s), k = i ? 1 : 1 - smooth(11.2, 13.4, s);
-      run.visible = b < 0.97;
+      run.visible = !inside;
       U.uGo.value = phase(s, i) * 2.3;
       R.run(man, phase(s, i), k, tired);
       if (tired) { const p = Math.sin(s * 5) * 0.03 * tired; man.bones.chest.rotation.x += p; man.bones.pelvis.position.z = -0.12 * tired; } else man.bones.pelvis.position.z = man.home.z;
       U.uWet.value = smooth(3, 8, s);
-      // the block rises out of the chest
-      core.visible = back.visible = b > 0.01;
-      const gz = ease.out(clamp(b * 1.0));
-      core.scale.setScalar(0.06 + 0.94 * gz);
-      core.position.set(0, 0.02 + 0.0 * gz, 0.1 * gz);
-      block.position.set(0, 1.28 - 0.06 * gz, 0.1);
-      wm.visible = back.visible; U.uBack.value = smooth(0.1, 0.75, b);
+      // the block of skin: there, whole, whenever the camera is inside
+      core.visible = back.visible = wm.visible = inside;
+      U.uBack.value = inside ? 1 : 0;
       const work = smooth(1.8, 5.4, s);
       U.uWide.value = work * (0.75 + 0.05 * Math.sin(t * 7));
       U.uFlow.value = s * (4 + 10 * work);
@@ -292,7 +315,7 @@ vec2 sWetF(vec2 p) { vec2 g = p / 0.15; vec2 n = floor(g); float m = 0.0, po = 9
       vapor.visible = U.uVap.value > 0.005;
       setDrops(s, !i);
       scene.updateMatrixWorld();
-      cam.apply(s, aspect);
+      if (inside) { camIn.turn.yaw = cam.turn.yaw; camIn.turn.pitch = cam.turn.pitch; camIn.apply(s, aspect); } else cam.apply(s, aspect);
     });
   });
   return { destroy() { tis.dispose(); skinTop.dispose(); } };
