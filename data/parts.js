@@ -243,12 +243,27 @@ export const PARTS = [
     id: 'knees', name: 'Knees',
     tiers: [1],
     summary: 'One of the human design flaws to fix.',
-    today: [],
+    today: [
+      'A knee carries about 2.6 times body weight walking, and 3.5 going down stairs.',
+      'Worn cartilage does not come back.',
+      'Only the outer 10–25% of the meniscus has blood vessels.',
+      'A torn cruciate ligament holds no clot, so its ends do not join.',
+    ],
     perfect: [
       'Redesigned knees.',
+      'Cartilage that grows back, as in lizards and axolotls.',
+      'Meniscus with a blood supply all the way in.',
+      'Cruciate ligament that clots and knits.',
     ],
-    borrowed: [],
-    tradeoffs: [],
+    borrowed: [
+      { animal: 'Lizard', what: 'joint ends that grow back' },
+      { animal: 'Axolotl', what: 'knee joint that grows back' },
+    ],
+    tradeoffs: [
+      'Unproven under our weight: the knee of the axolotl is filled with tissue, ours slides.',
+      'New vessels bring nerves, and nerves may bring pain.',
+      'Extra scar can stiffen the knee.',
+    ],
   },
   {
     id: 'limbs', name: 'Arms and legs',

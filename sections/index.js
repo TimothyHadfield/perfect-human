@@ -23,7 +23,7 @@ export const SECTIONS = {
   //
   pelvis: 'pelvis.js',
   //
-  knees: null,
+  knees: 'knees.js',
   //
   limbs: 'limbs.js',
   //
