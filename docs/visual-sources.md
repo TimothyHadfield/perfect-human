@@ -129,3 +129,98 @@ No photos of its own: the real anatomical model, plus `vista.jpg` (listed under 
 | one-way | about 60% of the new air leaves again on the same breath (Original) | used air left behind |
 | one-way | the blood reddens to about a third of the Perfect side's change (Original) | the exchange surface |
 | one-way | the runner's stride slows by about a third over five seconds (Original) | the run |
+
+---
+
+## Extra senses (`sections/senses.js` and `sections/senses/`: `views.js`, `arm.js`, `dive.js`, `trek.js`, `fall.js`, `mind.js`, `rig.js`, `cam.js`, `draw.js`)
+
+No photos and no new assets. Every person on these screens is the site's own body, `assets/model/human.glb`
+(BodyParts3D, already credited above); nothing human is drawn by hand.
+
+- **The moving body** (`rig.js`): the model's skin, and for the fall its skeleton too, cut into 22 bones
+  at the joints when a screen opens, then posed in code. It swims (whiskers, also), walks (ant) and falls
+  (righting). The skin has no clothes, hair or face detail: it is the anatomical model as it is.
+- **The reaching arm** (`arm.js`): the same skin cut down to the left arm, seen from the back of the
+  hand and drawn over the two flat shader scenes (infrared, electric). The forearm is drawn three times
+  its length so the cut at the shoulder stays outside the picture. The fingers do not bend.
+- **The brain and skull** (cortex): the model's own brain and skull through the kit's `ctx.body`.
+- **The places** (sea floor, rocks, fish, dunes, tent, room, clearing, heath and hut) are built in code:
+  3D scenes in `dive.js`, `trek.js`, `fall.js`, `mind.js`; flat shader scenes in `views.js`.
+
+Each screen is a story on one clock for both bodies (docs/story-plan.md). When frames come slowly (no
+graphics chip), the 3D screens draw fewer pixels (`thrift` in `cam.js`).
+
+### Science
+
+- **infrared** — Pit vipers, pythons and boas sense radiant heat with a thin membrane in a facial pit;
+  its nerve endings carry the TRPA1 channel, which opens when the membrane warms (Gracheva et al. 2010,
+  "Molecular basis of infrared detection by snakes", *Nature* 464:1006–1011). The pit works as a pinhole
+  camera with few receptors, so the heat picture is soft and coarse (Bakken & Krochmal 2007, *Journal of
+  Experimental Biology* 210:2801–2810). Shown: the same night, mouse and reach (the real arm) for both; the Perfect
+  side lays a false-colour heat picture over the view, and the inset shows channels opening as the warm
+  animal comes near. Simplified: where on the body the organ sits is not shown; the colours are the usual
+  thermal-camera palette, not what a snake experiences.
+- **magnetic** — Birds read the direction of the planet's field, most likely through a light-driven
+  radical-pair reaction in the eye that would lay a pattern over the view, the same at both ends of a
+  field line (Ritz, Adem & Schulten 2000, "A model for photoreceptor-based magnetoreception in birds",
+  *Biophysical Journal* 78:707–718; Wiltschko & Wiltschko 1972, *Science* 176:62–64). People walking
+  with no sun or landmark drift into curves and circles without noticing (Souman et al. 2009, "Walking
+  straight into circles", *Current Biology* 19:1538–1542). Shown: a walk toward a hut due north, fog
+  closing in; the Original drifts round, the Perfect sees the field's pattern through the fog, keeps
+  the line and arrives at the lit hut. The pattern's look is a guess based on the Ritz model; nobody knows what a bird sees.
+- **electric** — Every animal in water gives off a weak electric field, strongest around the gills and
+  mouth and beating with its breathing; sharks, rays and the platypus find buried prey by it alone
+  (Kalmijn 1971, "The electric sense of sharks and rays", *Journal of Experimental Biology* 55:371–383;
+  Bedore & Kajiura 2013, *Physiological and Biochemical Zoology* 86:298–311; Scheich et al. 1986,
+  *Nature* 319:401–402 for the platypus). Shown: the same sweep of the real arm over sand with a buried
+  flatfish; the Perfect hand feels the field (a glow on the skin), stops and flushes the fish out. Simplified: the field is drawn as a dipole and reaches much farther than in life
+  (real detection range is a few tens of centimetres).
+- **whiskers** — Harbor seals follow the trail of swirling water a fish leaves, with their whiskers
+  alone, tens of seconds after it has passed (Dehnhardt, Mauck, Hanke & Bleckmann 2001, "Hydrodynamic
+  trail-following in harbor seals", *Science* 293:102–104; Hanke et al. 2010, *Journal of Experimental
+  Biology* 213:2665–2672 for the whisker's wavy shape). Shown in 3D, the camera following the swimmer: a fish passes in murky water
+  and is lost from sight; the Original guesses a direction, the Perfect (whiskers on the face) follows
+  the swirls to the fish. Simplified: the wake is a row of swirls that slowly widen and fade, and each
+  lights up as the whiskers reach it; the fish is a generic reef fish built in code.
+- **ant** — The desert ant *Cataglyphis* keeps a running sum of every turn and step (it counts steps)
+  and so can run straight home from the far end of a winding search (Wehner & Wehner 1990, *Ethology
+  Ecology & Evolution* 2:27–48; Wittlinger, Wehner & Wolf 2006, "The ant odometer: stepping on stilts
+  and stumps", *Science* 312:1965–1967). Shown in 3D on dunes, the camera low behind the walker: the same wandering walk out from a tent; at
+  the turn the Perfect holds the line home (the glowing line on the sand is the running sum, always
+  pointing at the tent) while the Original walks off the wrong way and ends lost among the dunes.
+- **righting** — A falling cat turns over with no push from outside: it bends in the middle and turns
+  the front and rear halves about their own axes, so the whole body turns while its total spin stays
+  zero (Kane & Scher 1969, "A dynamical explanation of the falling cat phenomenon", *International
+  Journal of Solids and Structures* 5:663–670; Marey 1894 for the first photographs). Shown: one slip
+  from the same height in slow motion; the Original lands on the back, the Perfect bends, turns the
+  shoulders first and the hips after them (the two beats of the story), and lands on hands and feet.
+  Simplified: the poses are keyed by hand to follow the bend-and-twist description; they are not a
+  physics simulation, and a human spine bends far less than a cat's.
+- **also** — Echolocation: a click's echoes give the distance and outline of the near side of things
+  (Thaler & Goodale 2016, "Echolocation in humans: an overview", *WIREs Cognitive Science* 7:382–393).
+  Flow sensing: the lateral line of fish feels the water a moving animal pushes aside (Bleckmann &
+  Zelick 2009, "Lateral line system of fish", *Integrative Zoology* 4:13–25). Shown in 3D as one swim through dark water: each
+  click sends out a shell that lights the rocks as it reaches them, then a passing fish is felt as
+  pressure rings along the flank. The Original swims with a hand out, stops short of a rock and never
+  notices the fish. The shell is drawn far slower than sound so the eye can follow it. The full
+  treatments belong to the Ears and Skin parts.
+- **cortex** — Each sense has its own stretch of cortex; the picture lights a region for each new sense
+  on the model's own brain and swells the cortex until it presses on the model's own skull, which glows
+  red. The regions' places are invented: no human has them. The percentage is from the notes.
+
+### Values used but not shown
+
+| Demo | Value | Used for |
+|---|---|---|
+| infrared | rocks at 0.44, grass about 0.2, the mouse 0.6–1.0 and the hand about 0.7 on a 0–1 heat scale | the heat picture's colours |
+| infrared | the moon is hidden from 3.0 s and back from 8.9 s of the story | when the eye loses, and gets back, the scene |
+| magnetic | field dip 65° into the ground; the Original's heading drifts 146° over 6.4 s; the Perfect wobbles by 6° at most | the band in the sky, the curved walk |
+| magnetic | walking pace 2.6 units a second; field of view 54° | how fast the ground slides by |
+| electric | field strength falls with the cube of distance beyond 0.21 view heights; it pulses 0.73 times a second | where the lines show, the "breathing" beat |
+| infrared, electric | the forearm is drawn 3 times its length; the hand does not close | the arm reaching in from the picture's edge |
+| whiskers | the water hides things beyond about 6 m (fog density 0.165); the swimmer is 1.3 m above the sea floor and swims 0.45–1.7 m/s; the fish leaves at 2.6 m/s and slows to rest | the murk, the chase |
+| ant | 6 s out, 1.6 s turning, 6.2 s back; a footprint every 0.72 m; dunes up to about 1.5 m high | the lengths of the beats, the tracks, the land |
+| righting | start height of the hips 2.25 m; gravity shown at 0.4 m/s² of screen time, then the story at half speed; the turn takes 2.3 s of fall and starts 0.2 s in; the shoulders lead the hips by about 0.15 of the turn | the fall and the reflex |
+| also | three clicks at 1.5, 3.3 and 5.1 s; the drawn shell grows 2.6 m a second (sound in water: about 1,500) and lasts 3 s; swim speed 1.25 m/s | click shells, glowing rocks |
+| cortex | the cortex grows 12% across, which is 40% in volume, over six new regions (the notes say ~30–50%) | how hard the brain presses on the skull |
+| every 3D screen | a small test drawing (512 pixels square) that takes over 14 ms means "no graphics chip": one pixel per point of the page; six frames more than 70 ms apart: fewer pixels again (to 0.75) | the cheap path for slow devices |

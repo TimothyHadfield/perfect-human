@@ -9,7 +9,7 @@ export const SECTIONS = {
   //
   eyes: 'eyes.js',
   //
-  senses: null,
+  senses: 'senses.js',
   //
   ears: null,
   //
