@@ -37,6 +37,7 @@ export async function walking(ctx) {
       R.word(g, kit, 'Weight', midp[0] - 9, midp[1], { size: z, align: 'right', color: '#ffd27a', a: a * smooth(0.6, 1.1, t) });
       R.word(g, kit, 'Muscle', Math.min(mus[0], box.x + box.w - 8), mus[1] - 15, { size: z, align: 'right', color: '#ffab97', a: a * smooth(1.2, 1.8, t) });
     }
+    R.guess(S, kit, box, 0, smooth(0.6, 1.2, t), box.h * 0.05);
     const bw = Math.min(170, box.w * 0.36), y = box.h - 26;
     if (a > 0.01) { g.save(); g.globalAlpha = a * smooth(1.6, 2.2, t); R.bar(g, kit, box.x + box.w / 2 - bw / 2, y, bw, 'Expected cost', 0.5 + 0.4 * wide, '#ff8a6a', z); g.restore(); }
     if (two > 0.01) {

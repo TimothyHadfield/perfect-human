@@ -62,7 +62,7 @@ export async function floor(ctx) {
     const z = kit.clamp(12 * Math.min(box.w, box.h) / 367, 12, 15), bw = Math.min(150, box.w * 0.38), bx = box.x + box.w - bw - 16;
     g.save(); g.globalAlpha = w(3.2, 6.8); R.bar(g, kit, bx, box.h - 22, bw, 'Sag', (sag / 0.021), i ? '#56c7b0' : '#ff8a6a', z); g.restore();
     g.save(); g.globalAlpha = w(8, 99); R.bar(g, kit, bx, box.h - 22, bw, 'Push needed', push * (i ? 0.9 : 0.6), i ? '#ff8a6a' : '#56c7b0', z); g.restore();
-    if (i) R.guess(S, kit, box);
+    R.guess(S, kit, box, i, 1);
   }, { stillAt: 0 });
   return null;
 }

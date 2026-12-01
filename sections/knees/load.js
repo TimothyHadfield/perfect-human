@@ -43,7 +43,7 @@ export async function redesigned(ctx) {
     if (i) { R.pointer(S, kit, box, N.at(N.femur, [0.054, 0.4475, -0.006]), 'Cartilage regrows', p(10.2), -0.1, -0.2); R.pointer(S, kit, box, N.at(N.shin, [0.04, 0.447, -0.005]), 'Fed meniscus', p(11), -0.1, 0.2); } else {
       R.pointer(S, kit, box, N.at(N.femur, [0.054, 0.4475, -0.006]), 'Worn to bone', p(10.2), -0.1, -0.2); R.pointer(S, kit, box, N.at(N.shin, [0.04, 0.447, -0.005]), 'Torn meniscus', p(11), -0.1, 0.2);
     }
-    if (i) R.guess(S, kit, box);
+    R.guess(S, kit, box, i, smooth(8.4, 9, t));
   }, { stillAt: 0 });
   return null;
 }
@@ -81,7 +81,7 @@ export async function cartilage(ctx) {
       R.pointer(S, kit, box, spot, 'New cells', p(4, 6), -0.12, -0.16); R.pointer(S, kit, box, spot, 'New cartilage', p(7.4, 10), -0.12, -0.16);
       R.pointer(S, kit, box, [0.06, 0.45, 0.01], 'Filled, not open', p(12), -0.1, 0.2);
     } else R.pointer(S, kit, box, [0.096, 0.451, 0.006], 'Open, it slides', p(12), 0.06, 0.2);
-    if (i) R.guess(S, kit, box);
+    R.guess(S, kit, box, i, 1);
   }, { stillAt: 0 });
   return null;
 }

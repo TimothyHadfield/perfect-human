@@ -231,13 +231,19 @@ export function span(S, kit, box, p, q, s, a, color = '#56c7b0', dy = -14) {
 }
 // A bar with its name; v 0..1.
 export function bar(g, kit, x, y, w, s, v, color, size = 12) {
+  word(g, kit, 'Not to scale', x, y - 16 - size * 1.35, { size: Math.max(11, size - 2), weight: 500, color: '#aab4c6' });
   word(g, kit, s, x, y - 14, { size, weight: 500 });
   g.lineCap = 'round'; g.lineWidth = 9; g.strokeStyle = 'rgba(8,11,18,.8)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.stroke();
   g.lineWidth = 7; g.strokeStyle = 'rgba(255,255,255,.17)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.stroke();
   if (v > 0.005) { g.strokeStyle = color; g.lineWidth = 6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w * Math.min(1, v), y); g.stroke(); }
 }
-// What no one has built or tested is marked so on the picture, on the Perfect side.
-export function guess(S, kit, box, a = 1) { word(S.over.g, kit, 'Speculative', box.x + 12, box.h - 14, { size: 11.5, weight: 500, color: '#e8c77a', a }); }
+// What no one has built or tested is marked so on the picture, on the Perfect side (spec); what is drawn larger than
+// life or without data, on both (ex: 0..1).
+export function guess(S, kit, box, spec = 1, ex = 0, y = box.h - 14) {
+  const at = { size: 11.5, weight: 500, color: '#e8c77a' }, g = S.over.g;
+  if (spec) { word(g, kit, 'Speculative', box.x + 12, y, { ...at, a: 1 - ex }); word(g, kit, 'Speculative · exaggerated', box.x + 12, y, { ...at, a: ex }); }
+  else word(g, kit, 'Exaggerated', box.x + 12, y, { ...at, a: ex });
+}
 
 // Camera keys: [{ at, target, size, yaw, pitch, shift }], eased from one to the next.
 export function shots(kit, keys) {

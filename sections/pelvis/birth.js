@@ -64,7 +64,7 @@ export async function redesigned(ctx) {
       R.pointer(S, kit, box, [SPINE[0], SPINE[1], SPINE[2]], 'Tight fit', w(3.6, 6), 0.16, 0.14);
       R.pointer(S, kit, box, [0.03, hy.y, hy.z + 0.03], 'Head squeezed', w(6.3, 8.8), 0.14, 0.2);
     }
-    if (i) R.guess(S, kit, box);
+    R.guess(S, kit, box, i, smooth(3.2, 3.8, t) * (1 - smooth(9, 9.6, t)));      // the squeeze and the way through
   }, { stillAt: 0 });
   return null;
 }
@@ -115,6 +115,8 @@ export async function joint(ctx) {
     }
     if (i) R.pointer(S, kit, box, A.p(JOINT), 'Painful', hurt, 0.16, 0.2, '#ff9c8a');
     R.pointer(S, kit, box, A.p(JOINT), 'Firm', i ? smooth(13.7, 14.2, t) : smooth(12, 12.5, t), 0.16, 0.2);
+    // what that buys where the canal is narrowest, measured on these drawn bones (the plan says how)
+    if (i) R.word(g, kit, ['Estimate:', 'about 6 mm', 'more room'].join(' '), box.x + box.w / 2, box.h * 0.86, { size: kit.clamp(13 * Math.min(box.w, box.h) / 367, 13, 17), color: '#fff', align: 'center', a: smooth(4, 4.5, t) * (1 - smooth(6.4, 6.9, t)) });
     if (i) R.guess(S, kit, box);
   }, { stillAt: 0 });
   return null;
@@ -145,7 +147,7 @@ export async function limit(ctx) {
     R.word(g, kit, 'Born earlier', m, y, { size: z, align: 'center', a: w(8.6, 99) });
     if (early) R.pointer(S, kit, box, [0.03, head.position.y, head.position.z], 'Smaller head', w(8.9, 10.6), 0.16, -0.1);
     P.tail(0.14 * smooth(0.4, 0.54, s) * (1 - smooth(0.7, 0.85, s)));
-    if (t > 4.1) R.guess(S, kit, box);
+    if (t > 4.1) R.guess(S, kit, box, 1, smooth(4.2, 4.7, t));
   }, { stillAt: 0 });
   return null;
 }

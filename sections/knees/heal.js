@@ -36,7 +36,7 @@ export async function meniscus(ctx) {
     R.pointer(S, kit, box, [0.0425, 0.448, -0.0165], 'Torn', p(4.9, 7.2), 0.2, -0.2);
     R.pointer(S, kit, box, [0.0425, 0.448, -0.0165], i ? 'Healed' : 'Still torn', p(i ? 9.9 : 8.4, 11), 0.2, -0.2, i ? '#7fe0cc' : '#ff9c8a');
     if (i) R.pointer(S, kit, box, [0.0405, 0.4485, -0.011], 'Maybe pain', p(12.2), 0.16, 0.24, '#ffd27a');
-    if (i) R.guess(S, kit, box);
+    R.guess(S, kit, box, i, smooth(4.2, 4.8, t));
   }, { stillAt: 0 });
   return null;
 }
@@ -95,7 +95,7 @@ export async function ligament(ctx) {
       R.pointer(S, kit, box, c0, 'Clot washed out', w(5.8, 7.8), 0.14, 0.16); R.pointer(S, kit, box, c0, 'Never joins', w(8.6, 10.8), 0.14, 0.16, '#ff9c8a'); R.pointer(S, kit, box, c0, 'Gives way', w(11.8), 0.18, 0.2, '#ff9c8a');
     }
     R.pointer(S, kit, box, mid(p, q, 0.5), 'Side knits', w(8.2, 10.4), -0.06, 0.2);
-    if (i) R.guess(S, kit, box);
+    R.guess(S, kit, box, i, smooth(4.2, 4.8, t));
   }, { stillAt: 0 });
   return null;
 }

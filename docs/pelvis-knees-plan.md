@@ -2,7 +2,7 @@
 
 Tim named the problem and the goal ("redesign spine, knees, and pelvis (the conflict between birth and upright walking)"; "head size at birth (wider pelvis, or babies born less developed)"). The redesigns themselves were researched 2026-12-01 and **wait for his OK**. Lines marked **(Tim)** are his; all others are ours. Nothing here is a tested human design: every invented part is marked "Speculative" on the picture.
 
-**On-screen numbers** (only these, pelvis and knees): 3 11 20 23 9.5 10.0 2.6 3.5 10 25
+**On-screen numbers** (only these, pelvis and knees): 3 6 11 20 23 9.5 10.0 2.6 3.5 10 25
 **On-screen animals**: guinea pig, axolotl, lizard
 
 ## Pelvis
@@ -16,7 +16,7 @@ Tim named the problem and the goal ("redesign spine, knees, and pelvis (the conf
 | Disputed: energy supply in pregnancy, not the pelvis, may set when birth comes. | ours | Dunsworth 2012 (PMID 22932870): "limits to maternal metabolism are the primary constraints on human gestation length and fetal growth" against Haeusler 2021 ("there's life in the old dog yet") | | none: both sides are on the screen |
 | Disputed: a wider pelvis may not make walking harder. | ours | Warrener 2015 (PMC4356512): "pelvic width does not predict hip abductor mechanics or locomotor cost in either women or men" (the older lever model predicts the opposite). Counter: Pavličev 2020 on a firm front joint | | none |
 
-Drawn, not measured: the model's pelvis is a man's, stretched so its narrowest place is 9.98 cm wide and the canal deeper front to back; the hinge of each hip bone is put at the sacroiliac joint; the path, turn and squeeze of the head; how far the floor sags (drawn several times too far); no bar has a scale. **Weakest:** that an opening joint would help a person. Opening the front 23 mm widens the narrowest place by only about 6 mm in the drawn geometry. Rejected: simply wider hips (the floor sags more, Stansfield).
+Drawn, not measured: the model's pelvis is a man's, stretched so its narrowest place is 9.98 cm wide and the canal deeper front to back; the hinge of each hip bone is put at the sacroiliac joint; the path, turn and squeeze of the head; how far the floor sags (drawn several times too far); no bar has a scale. **Weakest:** that an opening joint would help a person. Opening the front 23 mm widens the narrowest place by only about 6 mm in the drawn geometry, and the screen says so ("Estimate: about 6 mm more room"). How it is measured (2026-12-01, on the moved vertices of the two hip bones): the distance between the innermost vertex of each side in the band of the sit-bone spines (y 0.875 to 0.915, behind z -0.06), found again at each opening: closed 99.6 mm, today's 3 mm open 100.5 mm, 23 mm open 106.4 mm. So 5.9 mm more than today's opening (6.8 mm more than fully closed). It depends on where the hinge is put, so it is an estimate. On the picture: "Exaggerated" where wear, healing speed, sag, squeeze or widening is drawn larger than life or without data; "Not to scale" at every bar. Rejected: simply wider hips (the floor sags more, Stansfield).
 
 ## Knees
 
