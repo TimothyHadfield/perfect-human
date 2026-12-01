@@ -598,9 +598,20 @@ async function stills(browser, size) {
           if (SHOTS && s.story) await strip(page, b, d, size, clip, s);
           const shot = async (name) => {
             if (SHOTS) await writeFile(path.join(SHOTS, `${b.id}-${d.id}-${size.name}-${name}.png`), await page.screenshot());
-            const style = await page.addStyleTag({ content: HIDE });      // compare the pictures, not the labels over them
+            return bare();
+          };
+          // Compare the pictures, not the labels over them. The labels are hidden, and where they sit is also
+          // blanked in the pixels: WebKit sometimes takes the screenshot before the hiding is painted (measured:
+          // the same still, shot twice, differed by exactly its legend), and a legend then counted as a change.
+          const bare = async () => {
+            const boxes = await page.evaluate(([x0, y0, sel]) => [...document.querySelectorAll(sel)].map((e) => { const r = e.getBoundingClientRect(); return [Math.floor(r.left - x0) - 1, Math.floor(r.top - y0) - 1, Math.ceil(r.right - x0) + 1, Math.ceil(r.bottom - y0) + 1]; }), [clip.x, clip.y, HIDE.split('{')[0]]);
+            const style = await page.addStyleTag({ content: HIDE });
             const img = png(await page.screenshot({ clip, scale: 'css' }));
             await style.evaluate((e) => e.remove());
+            for (const [l, t, r, b] of boxes) {
+              if ((r - l) * (b - t) > img.w * img.h / 4) continue;      // a label, not a layer over the whole stage
+              for (let y = Math.max(0, t); y < Math.min(img.h, b); y++) img.px.fill(0, (y * img.w + Math.max(0, l)) * img.bpp, (y * img.w + Math.max(0, Math.min(img.w, r))) * img.bpp);
+            }
             return img;
           };
           if (s.split) {
@@ -622,7 +633,8 @@ async function stills(browser, size) {
             await page.click('#section .sec-switch .k-seg-btn[data-i="0"]');
             await waitMix(page, 0);
             await frames(page);
-            const back = differ(A, 0, png(await page.screenshot({ clip, scale: 'css' })), 0, A.w, A.h);
+            // with the labels hidden, as in the first picture: a legend over a bright picture is no change of the picture
+            const back = differ(A, 0, await bare(), 0, A.w, A.h);
             ok(back < DIFFER_MIN / 4, `${at}: switching to Perfect and back does not return to the same Original picture (${(back * 100).toFixed(2)}% differ)`);
           } else {
             ok(painted(await shot('o')) >= PAINTED_MIN, `${at}: the stage is blank`);
