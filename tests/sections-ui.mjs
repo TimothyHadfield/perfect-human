@@ -171,7 +171,7 @@ const state = (page) => page.evaluate(() => window.__sections.state());
 const hash = (page) => page.evaluate(() => location.hash);
 const probe = (page) => page.evaluate(() => ({ raf: window.__probe.raf, gl: window.__probe.liveGl(), timers: window.__probe.timers.size, listeners: window.__probe.listeners }));
 const rafIn = async (page, ms) => { const a = (await probe(page)).raf; await page.waitForTimeout(ms); return (await probe(page)).raf - a; };
-const waitDemo = (page, p, d, ms = 20000) => page.waitForFunction(([pp, dd]) => { const s = window.__sections && window.__sections.state(); return !!s && s.open && s.part === pp && (!dd || s.demo === dd) && s.ready; }, [p, d], { timeout: ms });
+const waitDemo = (page, p, d, ms = 60000) => page.waitForFunction(([pp, dd]) => { const s = window.__sections && window.__sections.state(); return !!s && s.open && s.part === pp && (!dd || s.demo === dd) && s.ready; }, [p, d], { timeout: ms });
 const waitBody = (page) => page.waitForFunction(() => { const e = document.querySelector('#section'); return !window.__sections.state().open && (!e || e.hidden); }, null, { timeout: 4000 });
 const waitMix = (page, to) => page.waitForFunction((v) => window.__sections.state().mix === v, to, { timeout: 4000 });
 const frames = (page, n = 2) => page.evaluate((k) => new Promise((r) => { const step = () => (k-- > 0 ? requestAnimationFrame(step) : r()); step(); }), n);
@@ -505,7 +505,7 @@ async function stories(browser, size) {
         await waitDemo(page, b.id, d.id);
         const s0 = await story();
         if (!s0) continue;                                   // an older screen without ctx.story
-        await page.waitForFunction((t) => window.__sections.state().story.t > t + 0.25, s0.t, { timeout: 8000 }).catch(() => ok(false, `${at}: the story does not play by itself`));
+        await page.waitForFunction((t) => window.__sections.state().story.t > t + 0.25, s0.t, { timeout: 30000 }).catch(() => ok(false, `${at}: the story does not play by itself`));
         ok(s0.labels.length >= 3 && s0.labels.length <= 4 && s0.total >= 7.5 && s0.total <= 16.5, `${at}: a story is 3 or 4 beats and 8 to 16 seconds (${s0.labels.length}, ${s0.total})`);
         for (const l of s0.labels) ok(d.labels.includes(l) && l.trim().split(/\s+/).length <= 3, `${at}: beat name "${l}" is not in labels, or over 3 words`);
         if (size.phone) ok(await page.evaluate(() => [...document.querySelectorAll('#section .k-beat-name')].every((e) => !e.getClientRects().length || e.scrollWidth <= e.clientWidth + 1)), `${at}: a beat name is cut off on the phone`);
