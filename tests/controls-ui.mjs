@@ -253,7 +253,7 @@ async function site(browser, where, ctxOpts) {
       await page.screenshot({ path: path.join(shots, `${where.replace(/ /g, '-')}-${name.replace(/ /g, '-')}.png`) });
     }
     // a story view: right drag moves it, wheel zooms it, left drag turns it, and it swings back by itself
-    await page.goto(ORIGIN + '/index.html#/lungs'); await page.reload();
+    await page.goto(ORIGIN + '/index.html?story=1#/lungs');
     await page.waitForFunction(() => { const s = window.__sections && window.__sections.state(); return s && s.open && s.ready; }, null, { timeout: 60000 });
     await page.waitForTimeout(1500);
     await page.evaluate(() => { const b = document.querySelector('.k-play'); if (b && /pause/i.test(b.getAttribute('aria-label') || '')) b.click(); });
