@@ -37,7 +37,7 @@ export const demos = [{
   mount: from('joints'),
 }, {
   id: 'shape',
-  title: 'Vertebra shape is a balance: ape-like ones herniate, overshot ones crack.',
+  title: 'Vertebra shape is a balance: ape-like ones herniate more, overshot ones crack more.',
   sides: false,
   labels: ['Ape-like', 'Balance', 'Overshot', 'Round, short arch', 'Heart-shaped', 'Narrow-set joints', 'Disc breaks in', 'Arch cracks', 'Exaggerated'],
   help: 'One vertebra from above, at both ends of the human range.',

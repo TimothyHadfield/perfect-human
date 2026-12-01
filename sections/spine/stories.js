@@ -133,7 +133,7 @@ export async function load(ctx) {
     const o = words(S, kit, box), end = smooth(9.6, 10.2, t);
     if (end > 0.02) o.tag('Nerve', R.point(1, R.at(1, 0.019, -0.003, -0.011)), 0.08, -0.16, end);
     // the pressure inside the disc, as measured in one person (or scaled by the disc's area)
-    const bar = pressureAt(t, i), n = t < 4.4 ? 0 : t < 5.8 ? 1 : 2;
+    const bar = pressureAt(t, i), n = t < 3.6 ? 0 : t < 5.8 ? 1 : 2;
     const x0 = box.x + Math.max(16, o.w * 0.08), bw = o.w - 2 * Math.max(16, o.w * 0.08), by = o.h - 42 * Math.max(1, o.u * 0.8);
     { const gr = o.g.createLinearGradient(0, o.h - 120 * o.u, 0, o.h); gr.addColorStop(0, 'rgba(5,8,16,0)'); gr.addColorStop(0.45, 'rgba(5,8,16,.72)'); gr.addColorStop(1, 'rgba(5,8,16,.85)'); o.g.shadowBlur = 0; o.g.fillStyle = gr; o.g.fillRect(box.x, o.h - 120 * o.u, o.w, 120 * o.u); o.g.shadowBlur = 5; }
     text(o.g, kit, 'Disc pressure', x0, by - 15 * Math.max(1, o.u * 0.8), { size: o.size, color: '#c9d1e0' });
@@ -183,7 +183,8 @@ export async function feed(ctx) {
     { at: 0, target: R.at(1, 0, 0.0), size: [0.15, 0.2], yaw: 0.62, pitch: 0.08 }, { at: 0.6, target: R.at(1, 0, 0.0), size: [0.15, 0.2], yaw: 0.6, pitch: 0.08 },
     { at: 3.1, ...look }, { at: 10.8, ...look, size: [0.05, 0.046] }, { at: 12, ...look, size: [0.056, 0.052] }, { at: 14, ...look, size: [0.056, 0.052] }]);
   const cam = {}, cutOf = (k) => lerp(0.06, 0, k);
-  for (const me of [...R.vert, ...R.disc]) me.material.uniforms.uCenter.value.set(0, m[1], m[2]);
+  for (const me of R.disc) me.material.uniforms.uCenter.value.set(0, m[1], m[2]);
+  R.vert.forEach((me, k) => me.material.uniforms.uCenter.value.set(0, R.level[k].c[1], R.level[k].c[2]));
   R.set('uWide', 0);
   await S.run((mix, i, box) => {
     const t = st.t, cut = smooth(0.6, 2.4, t), flow = smooth(2.6, 3.6, t), years = smooth(6.6, 10, t), press = smooth(11, 12.2, t);

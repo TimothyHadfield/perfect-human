@@ -213,7 +213,7 @@ export const PARTS = [
       'Wider discs bend less.',
       'Bone open to more vessels is weaker.',
       'Interlocking joints make the back stiffer.',
-      'Vertebra shape is a balance: ape-like ones herniate, overshot ones crack.',
+      'Vertebra shape is a balance: ape-like ones herniate more, overshot ones crack more.',
     ],
   },
   {
