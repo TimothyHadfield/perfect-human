@@ -42,7 +42,12 @@ export async function radiation(ctx) {
   const slant = () => { const d = [0.25 + 0.5 * (r() - 0.5), -1, 0.15 + 0.5 * (r() - 0.5)], l = Math.hypot(...d); return d.map((x) => x / l); };
   const through = (p, t0) => { const d = slant(); return { t0, a: [p[0] - d[0] * 5, p[1] - d[1] * 5, p[2] - d[2] * 5], b: [p[0] + d[0] * 3.5, p[1] + d[1] * 3.5, p[2] + d[2] * 3.5] }; };
   const storm = [...struck].map(([k, t]) => through([base[k].x, base[k].y + 0.12, base[k].z], t - 0.14));
-  for (let k = 0; k < 26; k++) storm.push(through([(r() - 0.5) * 6.5, 0, r() * 6 - 4], k < 15 ? 0.25 + k * 0.29 + r() * 0.15 : 11.3 + (k - 15) * 0.42 + r() * 0.2));
+  // late: the unprotected cells that the storm's last tracks cross
+  const late = new Map();
+  for (let k = 0; k < 26; k++) {
+    const p = [(r() - 0.5) * 6.5, 0, r() * 6 - 4], t0 = k < 15 ? 0.25 + k * 0.29 + r() * 0.15 : 11.3 + (k - 15) * 0.42 + r() * 0.2; storm.push(through(p, t0));
+    const c = near(p[0], p[2]); if (!struck.has(c) && !late.has(c)) late.set(c, k < 15 ? 11 + k * 0.12 : t0 + 0.14);
+  }
 
   /* ---------- inside: a stretch of the double helix ---------- */
   const helix = new THREE.Group(), spin = new THREE.Group(); helix.position.set(...HOME); helix.rotation.z = -0.9; helix.add(spin); scene.add(helix);
@@ -146,8 +151,9 @@ export async function radiation(ctx) {
       sim.at(s, k, o); if (o.R < 0.03) continue;
       let root = k; while (sim.par[root] >= 0) root = sim.par[root];
       const c0 = base[root], seed = (c0.seed + k * 0.137) % 1, th = struck.get(root), age = th == null ? -1 : s - th;
-      const hot = i || age < 0 ? 0 : smooth(0, 0.5, age) * (0.55 + 0.45 * smooth(OUT, OUT + 1, s)), flash = age > 0 ? Math.exp(-age / 0.45) : 0;
-      const when = root === A ? T.die : root === C2 ? T.die + 0.8 : 1e9, die = i ? 0 : smooth(when - 0.5, when + 1.5, s), dull = !i && root === C1 ? smooth(11.5, 14.5, s) * 0.85 : 0;
+      const worn = !i && late.has(root) ? smooth(0, 1.6, s - late.get(root)) : 0;
+      const hot = i || age < 0 ? worn * 0.7 : smooth(0, 0.5, age) * (0.55 + 0.45 * smooth(OUT, OUT + 1, s)), flash = age > 0 ? Math.exp(-age / 0.45) : 0;
+      const when = root === A ? T.die : root === C2 ? T.die + 0.8 : 1e9, die = i ? 0 : smooth(when - 0.5, when + 1.5, s), dull = !i && root === C1 ? smooth(11.5, 14.5, s) * 0.85 : worn * 0.75 * seed;
       const cond = sim.grown[k] > 0 ? 1 - smooth(0.2, 1.0, Math.abs(s - sim.grown[k])) : 0, px = 0.05 * Math.sin(s * 0.7 + seed * 20), pz = 0.05 * Math.cos(s * 0.6 + seed * 14);
       list.push({ x: o.x, y: o.y, z: o.z, R: o.R, c: mixc(ROSE[Math.floor(c0.seed * 3.999)], [0.95, 0.26, 0.12], hot * 0.5), seed, hot: hot * 0.85 * (1 - die), nx: px * o.R, ny: 0.1 * o.R, nz: pz * o.R, nr: 0.4, cond, dull, bleb: die > 0 ? 0.75 * smooth(0, 0.25, die) : 0.1 * hot, a: 1 - smooth(0.9, 1, die), free: die > 0.75, lit: i ? 0.3 * flash : 0 });
       const nx = o.x + px * o.R, ny = o.y + 0.1 * o.R, nz = o.z + pz * o.R;
@@ -156,8 +162,15 @@ export async function radiation(ctx) {
       // the Perfect's coat, seen from out here as a few points of its color in every nucleus
       if (i && Math.hypot(o.x - camera.position.x, o.y - camera.position.y, o.z - camera.position.z) < 6.5) for (const u of coat) {
         const ph = s * 0.4 * u.s + u.p + k, rr = o.R * 0.3, sb = Math.sin(u.b + 0.4 * Math.sin(ph));
-        lights.push({ x: nx + sb * Math.cos(u.a + ph * 0.5) * rr, y: ny + Math.cos(u.b + 0.4 * Math.sin(ph)) * rr, z: nz + sb * Math.sin(u.a + ph * 0.5) * rr, s: 0.05, c: ACC, a: 0.6 + 0.6 * flash });
+        lights.push({ x: nx + sb * Math.cos(u.a + ph * 0.5) * rr, y: ny + Math.cos(u.b + 0.4 * Math.sin(ph)) * rr, z: nz + sb * Math.sin(u.a + ph * 0.5) * rr, s: 0.065, c: ACC, a: 0.95, solid: true, coat: true });
       }
+    }
+    // a point of the coat behind a nearer cell stays hidden
+    if (i) for (let q = lights.length - 1; q >= 0; q--) {
+      const m = lights[q]; if (!m.coat) continue;
+      const P = camera.position, dx = m.x - P.x, dy = m.y - P.y, dz = m.z - P.z, d = Math.hypot(dx, dy, dz);
+      const cover = list.some((c) => { if (c.free) return false; const ax = c.x - P.x, ay = c.y - P.y, az = c.z - P.z, l = (ax * dx + ay * dy + az * dz) / d; return l > 0 && l < d - c.R * 0.6 && ax * ax + ay * ay + az * az - l * l < c.R * c.R * 0.85; });
+      if (cover) lights.splice(q, 1);
     }
     if (!i) for (const p of pieces) { const k = clamp((s - p.t) / 2.2); if (k <= 0 || k >= 1) continue; const q = ease.out(k), e = Math.sin(Math.PI * Math.min(1, k * 1.15)), c = base[p.k]; list.push({ x: c.x + p.d[0] * (0.2 + 0.55 * q), y: 0.1 + p.d[1] * (0.15 + 0.35 * q) - 0.2 * k * k, z: c.z + p.d[2] * (0.2 + 0.55 * q), R: p.s * (0.3 + 0.7 * Math.max(0, e)), c: [0.92, 0.6, 0.36], seed: p.sd, nr: 0.45, a: smooth(0, 0.12, k) * (1 - smooth(0.75, 1, k)), free: true }); }
     for (const t of storm) { const tk = track(s, t.t0, t.a, t.b, 0.03); if (tk) lines.push(tk); }

@@ -191,11 +191,12 @@ async function fullRun(browser, where, ctxOpts, w, h, touch) {
     check(where, 'tap on empty space does nothing', st.picked.length === 0 && st.sel === 'lungs', JSON.stringify(st));
 
     // --- the picked part lights up, the rest dims, and what stands in front of it turns see-through ---
-    const look = () => sc(page, () => { const u = (n) => (window.__scene._unit ? window.__scene._unit(n) : null); return { lungs: u('lungs'), gut: u('gut'), ribs: u('ctx:ribs') }; });
+    const look = () => sc(page, () => { const u = (n) => (window.__scene._unit ? window.__scene._unit(n) : null); return { lungs: u('lungs'), gut: u('gut'), eyes: u('eyes'), ribs: u('ctx:ribs') }; });
     const lit = await look();
     check(where, 'picked lungs: lit in the accent colour, the gut dimmed', !!lit.lungs && lit.lungs.sel > 0.95 && lit.lungs.dim < 0.05 && lit.gut.dim > 0.95 && lit.gut.sel < 0.05,
       lit.lungs ? `lungs sel ${r2(lit.lungs.sel)}, gut dim ${r2(lit.gut.dim)}` : 'no _unit()');
     check(where, 'picked lungs: the ribs in front of them turn see-through', !!lit.ribs && lit.ribs.solid < 0.2, lit.ribs ? `ribs ${r2(lit.ribs.solid)} solid` : 'no _unit()');
+    check(where, 'picked lungs: the bare eyeballs fade', !!lit.eyes && lit.eyes.fade > 0.95, lit.eyes ? `eyes fade ${r2(lit.eyes.fade)}` : 'no _unit()');
     await home(page);
     const unlit = await look();
     check(where, 'nothing picked: nothing lit or dimmed, the ribs back to normal', !!unlit.lungs && unlit.lungs.sel < 0.05 && unlit.gut.dim < 0.05 && unlit.ribs.solid > 0.45,

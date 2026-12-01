@@ -44,6 +44,12 @@ export async function guards(ctx) {
     { at: 14.8, pos: [0, 9.2, 11.2], look: [0, 0, -0.7], fov: 40 },
     { at: 16.8, pos: [0, 9.4, 11.5], look: [0, 0, -0.7], fov: 40 },
   ], { yaw: 0.6, pitch: 0.25 });
+  // a narrow stage sees the two patches one behind the other, so they fill its height
+  const camTall = ctx.cam3(camera, [
+    { at: 12.6, pos: [RX + 0.3, 2.8, 3.8], look: [RX, -0.05, -0.3], fov: 36 },
+    { at: 14.8, pos: [6.6, 7.4, 6.4], look: [0.2, 0, -0.5], fov: 40 },
+    { at: 16.8, pos: [6.7, 7.6, 6.5], look: [0.2, 0, -0.5], fov: 40 },
+  ], { turn: false });
 
   const o = {}, list = [], lights = [];
   const build = (s) => {
@@ -85,7 +91,7 @@ export async function guards(ctx) {
     pace();
     const s = st.t; U.uT.value = s;
     s3.sides((i, aspect) => {
-      cam.apply(s, aspect);
+      if (s > 12.6 && aspect < 1.3) { camTall.turn.yaw = cam.turn.yaw; camTall.turn.pitch = cam.turn.pitch; camTall.apply(s, aspect); } else cam.apply(s, aspect);
       // the last view holds both patches: a wide stage lets the camera stay nearer
       camera.position.lerp(focus.set(0, 0, -0.7), smooth(12.6, 14.8, s) * clamp((aspect - 1) * 0.5, 0, 0.3));
       const d = camera.position.distanceTo(focus.set(lerp(LX, RX, smooth(6.9, 8.1, s)) * (1 - smooth(12.6, 14.8, s)), 0, 0));

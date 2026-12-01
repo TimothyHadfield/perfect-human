@@ -163,22 +163,25 @@ export function cells(THREE, ctx, U, { max = 260, seg = 40 } = {}) {
 }
 
 /* ---------- small lights: guards, sparks, dust ---------- */
-// set(list): { x, y, z, s (radius), c: [r, g, b], a, core } ; additive, drawn over the cells they are in
+// set(list): { x, y, z, s (radius), c: [r, g, b], a, core, solid } ; additive, drawn over the cells they are in.
+// solid: a dot that covers what is behind it, so it keeps its own color on bright tissue instead of washing out to white
 export function motes(THREE, U, { max = 1500, depthTest = false, order = 6 } = {}) {
   const tex = new THREE.DataTexture(new Float32Array(2 * max * 4), 2, max, THREE.RGBAFormat, THREE.FloatType);
   tex.magFilter = tex.minFilter = THREE.NearestFilter;
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   const mat = new THREE.ShaderMaterial({
-    uniforms: { ...U, uC: { value: tex } }, transparent: true, depthWrite: false, depthTest, blending: THREE.AdditiveBlending,
+    uniforms: { ...U, uC: { value: tex } }, transparent: true, depthWrite: false, depthTest, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
     vertexShader: `precision highp float; precision highp sampler2D; uniform sampler2D uC; uniform vec4 uDof; out vec2 vQ; flat out vec4 vC;
       void main() { vec4 a = texelFetch(uC, ivec2(0, gl_InstanceID), 0); vC = texelFetch(uC, ivec2(1, gl_InstanceID), 0); vQ = position.xy;
-        vec4 mv = viewMatrix * vec4(a.xyz, 1.0); float bl = clamp(abs(-mv.z - uDof.x) / uDof.y, 0.0, 1.0); float s = a.w * (1.0 + bl * 1.6); vC.rgb *= 1.0 / (1.0 + 4.0 * bl * bl); vC.rgb *= 1.0 - smoothstep(uDof.z, uDof.w, -mv.z);
+        vec4 mv = viewMatrix * vec4(a.xyz, 1.0); float bl = clamp(abs(-mv.z - uDof.x) / uDof.y, 0.0, 1.0); float s = a.w * (1.0 + bl * 1.6); float dim = (1.0 - smoothstep(uDof.z, uDof.w, -mv.z)) / (1.0 + 4.0 * bl * bl); if (vC.a < 0.0) vC.a *= dim; else vC.rgb *= dim;
         mv.xy += position.xy * s; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `precision highp float; in vec2 vQ; flat in vec4 vC; void main() { float d = length(vQ); if (d > 1.0) discard; float gl = (1.0 - d) * (1.0 - d) * 0.5; float co = smoothstep(0.36, 0.14, d) * vC.a; gl_FragColor = vec4(vC.rgb * gl + mix(vC.rgb, vec3(1.0), 0.55) * co * min(1.0, dot(vC.rgb, vec3(0.5))), 1.0); }`,
+    fragmentShader: `precision highp float; in vec2 vQ; flat in vec4 vC; void main() { float d = length(vQ); if (d > 1.0) discard; float gl = (1.0 - d) * (1.0 - d) * 0.5; float co = smoothstep(0.36, 0.14, d) * vC.a;
+      if (vC.a < 0.0) { float a = smoothstep(0.62, 0.46, d) * -vC.a; gl_FragColor = vec4(vC.rgb * (a * (0.8 + 0.35 * smoothstep(0.4, 0.0, length(vQ - vec2(-0.15, 0.18)))) + 0.25 * gl), a); return; }
+      gl_FragColor = vec4(vC.rgb * gl + mix(vC.rgb, vec3(1.0), 0.55) * co * min(1.0, dot(vC.rgb, vec3(0.5))), 0.0); }`,
   });
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = order; g.instanceCount = 0;
-  const set = (list) => { const A = tex.image.data, n = Math.min(max, list.length); for (let i = 0; i < n; i++) { const m = list[i], k = m.a ?? 1, p = i * 8; A[p] = m.x; A[p + 1] = m.y; A[p + 2] = m.z; A[p + 3] = m.s; A[p + 4] = m.c[0] * k; A[p + 5] = m.c[1] * k; A[p + 6] = m.c[2] * k; A[p + 7] = m.core ?? 1; } g.instanceCount = n; tex.needsUpdate = true; mesh.visible = n > 0; };
+  const set = (list) => { const A = tex.image.data, n = Math.min(max, list.length); for (let i = 0; i < n; i++) { const m = list[i], k = m.a ?? 1, p = i * 8; A[p] = m.x; A[p + 1] = m.y; A[p + 2] = m.z; A[p + 3] = m.s; A[p + 4] = m.c[0] * k; A[p + 5] = m.c[1] * k; A[p + 6] = m.c[2] * k; A[p + 7] = m.solid ? -Math.min(1, k) : m.core ?? 1; } g.instanceCount = n; tex.needsUpdate = true; mesh.visible = n > 0; };
   return { mesh, set, dispose: () => tex.dispose() };
 }
 

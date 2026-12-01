@@ -99,11 +99,12 @@ const LOOK = {
 // When a part is picked, whatever lies in front of it turns see-through (value = how solid it stays).
 const SEE_THROUGH = {
   brain: { 'ctx:skull': 0.3, eyes: 0.34 },       // the eyes too: bare eyeballs under a faded skull stare
-  throat: { 'ctx:ribs': 0.14, 'ctx:girdle': 0.2 },
-  lungs: { 'ctx:ribs': 0.1, 'ctx:girdle': 0.14, 'ctx:organs': 0.22 },
-  gut: { 'ctx:ribs': 0.14, 'ctx:organs': 0.14 },
+  throat: { eyes: 0.34, 'ctx:ribs': 0.14, 'ctx:girdle': 0.2 },
+  lungs: { eyes: 0.34, 'ctx:ribs': 0.1, 'ctx:girdle': 0.14, 'ctx:organs': 0.22 },
+  gut: { eyes: 0.34, 'ctx:ribs': 0.14, 'ctx:organs': 0.14 },
   spine: { 'ctx:ribs': 0.3, 'ctx:girdle': 0.3 },
   pelvis: { gut: 0.12, 'ctx:organs': 0.3 },
+  limbs: { eyes: 0.34 }, skin: { eyes: 0.34 }, cells: { eyes: 0.34 },   // bare eyeballs under a dimmed skull stare
 };
 // Where the camera goes for each part: preferred side (theta 0 = front, PI = back), how far off that
 // side the view may already be before the camera swings round, and a floor for the framing radius.
@@ -386,8 +387,9 @@ function buildFigure(gltfs) {
     const erMat = { color: 0xb59bd1, rough: 0.5, coat: 0.3 };
     for (let k = 0; k < 4; k++) {
       const r = R * (0.5 + 0.07 * k);
-      const geo = G(new THREE.TorusGeometry(r, R * 0.022, 8, 40, Math.PI * (0.75 - 0.08 * k)));
-      at(solid('cells', 'cell.er', geo, erMat), nucP, V(1, 1, 1.9), [0.5 + 0.12 * k, 0.35 - 0.3 * k, 2.2 + 0.5 * k]);
+      const arc = Math.PI * (0.75 - 0.08 * k), turn = [0.5 + 0.12 * k, 0.35 - 0.3 * k, 2.2 + 0.5 * k];
+      at(solid('cells', 'cell.er', G(new THREE.TorusGeometry(r, R * 0.022, 8, 40, arc)), erMat), nucP, V(1, 1, 1.9), turn);
+      for (const a of [0, arc]) at(solid('cells', 'cell.er', G(new THREE.SphereGeometry(R * 0.022, 8, 6).translate(r * Math.cos(a), r * Math.sin(a), 0)), erMat), nucP, V(1, 1, 1.9), turn);   // rounded ends
     }
     // mitochondria
     const mito = G(new THREE.CapsuleGeometry(R * 0.07, R * 0.17, 6, 14));
@@ -631,7 +633,7 @@ export function createScene(container, opts = {}) {
         // dimmed: greyer and darker (a piece that is faded out of the way is quiet already, so less so)
         tmpC.lerp(grey.setRGB(l, l, l), 0.4 * u.dim).multiplyScalar(1 - 0.64 * u.dim * (1 - 0.6 * u.fade));
         // selected: the accent colour, keeping a trace of its own shade so its pieces stay readable
-        tmpC.lerp(selC, 0.9 * u.sel);
+        tmpC.lerp(selC, (rec.unit === 'cells' ? 0.62 : 0.9) * u.sel);
         rec.mat.color.copy(tmpC);
         rec.mat.emissive.copy(accent).multiplyScalar(0.17 * u.sel);
         // how solid: its own value, less when it is in the way of the selected part

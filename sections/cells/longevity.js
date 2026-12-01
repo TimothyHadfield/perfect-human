@@ -72,7 +72,7 @@ export async function longevity(ctx) {
           const p = at(L.faults[j]), q = ease.inOut(clamp((s - J[j].go) / 0.45)) * (1 - ease.inOut(clamp((s - J[j].done) / 0.4)));
           x = lerp(x, p[0], q); y = lerp(y, p[1], q); z = lerp(z, p[2], q); work = q;
         }
-        lights.push({ x, y, z, s: 0.06 * (1 + 0.35 * work * Math.sin(s * 9 + c)), c: ACC, a: 0.85 });
+        lights.push({ x, y, z, s: 0.06 * (1 + 0.35 * work * Math.sin(s * 9 + c)), c: ACC, a: 0.95, solid: true });
       }
     }
   };
