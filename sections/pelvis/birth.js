@@ -58,7 +58,8 @@ export async function redesigned(ctx) {
     const w = (a0, b0) => smooth(a0, a0 + 0.5, t) * (1 - smooth(b0, b0 + 0.5, t)), y = P.group.position.y;
     R.span(S, kit, box, [-SPINE[0], SPINE[1], SPINE[2]], [SPINE[0], SPINE[1], SPINE[2]], '10.0 cm', w(0.9, 2.7), '#ffd27a', 16);
     const hy = head.position;
-    R.span(S, kit, box, [hy.x - HEAD / 2, hy.y + 0.062, hy.z], [hy.x + HEAD / 2, hy.y + 0.062, hy.z], '9.5 cm', w(0.5, 2.6), '#fff', -14);
+    // the head's width, drawn at the same depth as the bone's, so the two lines compare truly
+    R.span(S, kit, box, [-HEAD / 2, SPINE[1] + 0.024, SPINE[2]], [HEAD / 2, SPINE[1] + 0.024, SPINE[2]], '9.5 cm', w(0.5, 2.6), '#fff', -14);
     if (i) { R.pointer(S, kit, box, JOINT, 'Joint opens', w(3.2, 6.4), 0.16, 0.2); R.pointer(S, kit, box, A.p(JOINT), 'Joint closed', w(11.6, 99), 0.16, 0.24); } else {
       R.pointer(S, kit, box, [SPINE[0], SPINE[1], SPINE[2]], 'Tight fit', w(3.6, 6), 0.16, 0.14);
       R.pointer(S, kit, box, [0.03, hy.y, hy.z + 0.03], 'Head squeezed', w(6.3, 8.8), 0.14, 0.2);
