@@ -217,7 +217,7 @@ async function fullRun(browser, where, ctxOpts, w, h, touch) {
     const before = await sc(page, () => window.__scene.screenPos('cells'));
     await page.mouse.move(lung.x, lung.y);
     await page.mouse.down();
-    await page.mouse.move(lung.x + h * 0.5, lung.y + 4, { steps: 12 });   // half the height = most of a half turn
+    await page.mouse.move(lung.x + Math.max(190, h * 0.5), lung.y + 4, { steps: 12 });   // about a quarter turn or more (since 2026-12-01 a phone's width is a half turn)
     await page.mouse.up();
     await settle(page);
     st = await sc(page, () => ({ picked: [...window.__picked], sel: window.__scene.selected(), cells: window.__scene.screenPos('cells') }));
