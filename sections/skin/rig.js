@@ -248,3 +248,16 @@ uniform vec3 uTop, uBelly; uniform float uDark, uRim; varying vec3 vP; varying f
   });
   return { mat, u };
 }
+// On a slow machine the picture is drawn with fewer pixels, so that the story still plays. Only while it
+// plays: a still or a paused moment never changes.
+export function pace(renderer, st, { slow = 42, least = 0.4 } = {}) {
+  let last = 0, t0 = -1, n = 0;
+  return () => {
+    const now = performance.now(), gap = now - last, t = st.t;
+    if (last && t !== t0 && gap < 3000) {
+      n = gap > slow ? n + (gap > 150 ? 3 : 1) : Math.max(0, n - 1);
+      if (n > 8) { n = 0; const pr = renderer.getPixelRatio(); if (pr > least) renderer.setPixelRatio(Math.max(least, pr * 0.75)); }
+    }
+    last = now; t0 = t;
+  };
+}

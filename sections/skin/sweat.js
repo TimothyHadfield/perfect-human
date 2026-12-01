@@ -46,7 +46,7 @@ const SKIN = `uniform sampler2D uTop; vec4 sTop(vec2 p) { return textureLod(uTop
 export async function sweat(ctx) {
   const { clamp, lerp, smooth, ease, rng, TAU } = ctx.kit;
   const st = ctx.story([{ label: 'Run', s: 3 }, { label: 'Sweat', s: 3.4 }, { label: 'Cooling', s: 4.2, turn: true }, { label: 'Outcome', s: 4.4 }], { hold: 0.8, still: 9.4 });
-  const s3 = await ctx.three({ fov: 32, near: 0.01, far: 60 });
+  const s3 = await ctx.three({ maxDpr: 1.5, fov: 32, near: 0.01, far: 60 });
   if (!s3) return null;
   const { THREE, scene, camera, renderer } = s3;
   const body = await ctx.body(s3, { show: { skin: { keep: () => false } } });
@@ -259,8 +259,11 @@ vec2 sWetF(vec2 p) { vec2 g = p / 0.15; vec2 n = floor(g); float m = 0.0, po = 9
     { at: 11.4, pos: [2.2, 1.2, 1.65], look: [0, 0.88, 0.03], fov: 34 },
     { at: 15, pos: [2.05, 1.08, 1.6], look: [0, 0.86, 0.05], fov: 34 },
   ], { yaw: 0.6, pitch: 0.3 });
-  renderer.compile(scene, camera);
+  await s3.renderer.compileAsync(scene, camera);
+  if (ctx.dead) return null;
+  const pace = R.pace(s3.renderer, st);
   ctx.loop((t) => {
+    pace();
     const s = st.t;
     U.uT.value = t + 5;
     s3.sides((i, aspect) => {

@@ -13,7 +13,7 @@ const R0 = 1.5, CX = 0.5, BX = -0.45, SX = -0.1;
 export async function photosynthesis(ctx) {
   const { clamp, lerp, smooth, ease, rng } = ctx.kit;
   const st = ctx.story([{ label: 'Unroll', s: 3.4 }, { label: 'Sunlight', s: 3.2 }, { label: 'At rest', s: 3.8 }, { label: 'Hard work', s: 5.2, turn: true }], { hold: 1, still: 15.2 });
-  const s3 = await ctx.three({ fov: 34, near: 0.05, far: 90 });
+  const s3 = await ctx.three({ maxDpr: 1.5, fov: 34, near: 0.05, far: 90 });
   if (!s3) return null;
   const { THREE, scene, camera } = s3;
   const body = await ctx.body(s3, { show: { skin: { keep: () => false } } });
@@ -142,7 +142,11 @@ varying vec3 vS; uniform float uT, uSun; ${R.NOISE} ${GREEN}`,
     { at: 14.6, pos: [0.1, 9.0, 13.2], look: [0.45, -0.1, 0], fov: 36 },
     { at: 16.6, pos: [-0.2, 9.0, 13.2], look: [0.45, -0.1, 0], fov: 36 },
   ], { yaw: 0.7, pitch: 0.25 });
+  await s3.renderer.compileAsync(scene, camera);
+  if (ctx.dead) return null;
+  const pace = R.pace(s3.renderer, st);
   ctx.loop((t) => {
+    pace();
     const s = st.t;
     const un = ease.inOut(clamp((s - 0.7) / 2.4)), go = smooth(10.4, 11.4, s);
     const area = REST / KEPT * ease.inOut(clamp((s - 6.7) / 2.8)) + (HARD - REST) / KEPT * ease.inOut(clamp((s - 11.6) / 3.2));

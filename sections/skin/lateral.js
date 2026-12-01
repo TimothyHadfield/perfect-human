@@ -19,7 +19,7 @@ vec2 sFlow(vec2 p, float t) { vec2 v = vec2(0.0);
 export async function lateral(ctx) {
   const { clamp, lerp, smooth, ease, rng, TAU } = ctx.kit;
   const st = ctx.story([{ label: 'Dark water', s: 3 }, { label: 'Wake', s: 2.8 }, { label: 'Sense organ', s: 4.8, turn: true }, { label: 'Found', s: 3.8 }], { hold: 0.8, still: 13.4 });
-  const s3 = await ctx.three({ fov: 36, near: 0.01, far: 20 });
+  const s3 = await ctx.three({ maxDpr: 1.5, fov: 36, near: 0.01, far: 20 });
   if (!s3) return null;
   const { THREE, scene, camera, renderer } = s3;
   const body = await ctx.body(s3, { show: { skin: { keep: () => false } } });
@@ -205,8 +205,11 @@ varying vec3 vB; ${R.NOISE}`, vert: 'vB = position;', out: `float fr = pow(1.0 -
     { at: 11.5, pos: [0.1, 0.06, 1.1], look: [0.06, 0.01, 0], fov: 33 },
     { at: 14.4, pos: [0.1, 0.06, 1.02], look: [0.08, 0.02, 0], fov: 33 },
   ], { yaw: 0.45, pitch: 0.25 });
-  renderer.compile(scene, camera);
+  await s3.renderer.compileAsync(scene, camera);
+  if (ctx.dead) return null;
+  const pace = R.pace(s3.renderer, st);
   ctx.loop((t) => {
+    pace();
     const s = st.t;
     U.uT.value = s; U.uTau.value = tau(s);
     s3.sides((i, aspect) => {

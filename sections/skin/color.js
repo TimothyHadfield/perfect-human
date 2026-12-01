@@ -8,7 +8,7 @@ const R = await import('./rig.js' + Q);
 // the floor, as a function of a place on it: used by the floor itself and by the skin that copies it
 const FLOOR = `
 uniform sampler2D uRock, uSand, uCoral;
-float sZone(vec2 p, float edge) { return smoothstep(-0.05, 0.05, p.x - edge + 0.16 * (sFbm(p * 5.0) - 0.5)); }
+float sZone(vec2 p, float edge) { float d = p.x - edge; if (d < -0.135) return 0.0; if (d > 0.135) return 1.0; return smoothstep(-0.05, 0.05, p.x - edge + 0.16 * (sFbm(p * 5.0) - 0.5)); }
 vec3 sFloor(vec2 p, float b) {
   vec3 rock = texture2D(uRock, p * 1.05, b).rgb * vec3(0.86, 0.84, 0.8);
   vec3 sand = texture2D(uSand, p * 1.5, b).rgb; sand = pow(sand, vec3(1.25)) * vec3(1.65, 1.42, 1.08);
@@ -20,7 +20,7 @@ vec3 sFloor(vec2 p, float b) {
 export async function color(ctx) {
   const { clamp, lerp, smooth, ease } = ctx.kit;
   const st = ctx.story([{ label: 'Crossing', s: 3.4 }, { label: 'Color sacs', s: 4.4 }, { label: 'Hunter', s: 3, turn: true }, { label: 'Outcome', s: 2.6 }], { hold: 0.8, still: 10.3 });
-  const s3 = await ctx.three({ fov: 34, near: 0.004, far: 8 });
+  const s3 = await ctx.three({ maxDpr: 1.5, fov: 34, near: 0.004, far: 8 });
   if (!s3) return null;
   const { THREE, scene, camera, renderer } = s3;
   const [body, ...pics] = await Promise.all([ctx.body(s3, { show: { skin: { keep: () => false } } }), ctx.image('skin/rock.jpg'), ctx.image('skin/sand.jpg'), ctx.image('skin/coral.jpg')]);
@@ -36,7 +36,7 @@ export async function color(ctx) {
     uS: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uSh: { value: new THREE.Vector4() }, uShA: { value: 0 }, uYaw: { value: 0 } };
 
   /* the floor */
-  const geo = new THREE.PlaneGeometry(5.2, 3, 420, 240);
+  const geo = new THREE.PlaneGeometry(5.2, 3, 260, 150);
   geo.rotateX(-Math.PI / 2);
   const floor = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     uniforms: U,
@@ -192,7 +192,11 @@ float sSac(vec2 p, float c, float amt, float seed, out float rays, out float glo
     arm.mesh.updateMatrixWorld(true);
     scene.updateMatrixWorld();
   };
+  await s3.renderer.compileAsync(scene, camera);
+  if (ctx.dead) return null;
+  const pace = R.pace(s3.renderer, st);
   ctx.loop((t) => {
+    pace();
     const s = st.t;
     U.uT.value = t;
     s3.sides((i, aspect) => {
