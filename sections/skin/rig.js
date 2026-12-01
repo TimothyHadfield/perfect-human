@@ -261,9 +261,9 @@ export function pace(renderer, st, { slow = 42, least = 0.4 } = {}) {
     last = now; t0 = t;
   };
 }
-// Waits until every shader is ready, without holding the page up. Stops if the visitor has moved on.
+// Waits until every shader is ready and the section has come in, without holding the page up. Stops if the visitor has moved on.
 export async function ready(ctx, { renderer, scene, camera }) {
   const list = renderer.compile(scene, camera), done = (m) => { const p = renderer.properties.get(m).currentProgram; return !p || p.isReady(); };
-  for (let k = 0; k < 200 && !ctx.dead && ![...list].every(done); k++) await new Promise((r) => setTimeout(r, 25));
+  for (let k = 0; k < 200 && !ctx.dead && (k < 18 || ![...list].every(done)); k++) await new Promise((r) => setTimeout(r, 25));
   return !ctx.dead;
 }
