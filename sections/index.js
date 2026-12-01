@@ -11,13 +11,13 @@ export const SECTIONS = {
   //
   senses: 'senses.js',
   //
-  ears: null,
+  ears: 'ears.js',
   //
-  throat: null,
+  throat: 'throat.js',
   //
   lungs: 'lungs.js',
   //
-  gut: null,
+  gut: 'gut.js',
   //
   spine: null,
   //
