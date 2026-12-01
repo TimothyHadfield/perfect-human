@@ -19,14 +19,14 @@ export const demos = [{
 async function mount(ctx) {
   const kit = ctx.kit, { clamp, lerp, smooth, rng, TAU } = kit;
   const st = ctx.story([{ label: 'In', s: 3.2 }, { label: 'Out', s: 3.2 }, { label: 'Blood', s: 4.4, turn: true }, { label: 'Run', s: 5 }], { hold: 0.4, still: 4.4 });
-  ctx.legend([{ color: FRESH, label: 'Fresh air' }, { color: STALE, label: 'Used air' }]);
+  const key = ctx.legend([{ color: FRESH, label: 'Fresh air' }, { color: STALE, label: 'Used air' }]);
   const vista = await ctx.image('eyes/vista.jpg');
   if (ctx.dead) return null;
   // how far the runner has come (the Original slows as it tires) and how it moves
   const runner = (i, t) => { const u = Math.max(0, t - 10.2), tire = i ? 0 : smooth(1.4, 5, u), dist = i ? u : u - 0.085 * Math.pow(Math.max(0, u - 1.2), 2); return { u, tire, phase: dist * 8.6, dist }; };
 
   ctx.canvas2d((g, v) => {                 // behind everything: the dark of the chest, then the open country of the run
-    const t = st.t, run = st.span(10, 10.6);
+    const t = st.t, run = st.span(10, 10.6); key.el.style.visibility = t > 9.6 ? 'hidden' : '';
     const bg = g.createRadialGradient(v.w / 2, v.h * 0.4, 10, v.w / 2, v.h * 0.5, Math.max(v.w, v.h) * 0.75); bg.addColorStop(0, '#2a1c22'); bg.addColorStop(0.6, '#140f16'); bg.addColorStop(1, '#08070b'); g.fillStyle = bg; g.fillRect(0, 0, v.w, v.h);
     if (run <= 0 || !vista) return;
     const r = runner(v.i, t), s = Math.max(v.h / vista.naturalHeight, v.w / vista.naturalWidth) * 1.18, W = vista.naturalWidth * s, H = vista.naturalHeight * s, x = -(W - v.w) * clamp(0.12 + r.dist * 0.09);
@@ -50,7 +50,7 @@ async function mount(ctx) {
   const keyOf = (n) => Object.keys(body.data).filter((k) => k === n || k.startsWith(n + '.'));
   const bounds = (n) => { const b = new THREE.Box3(), p = new THREE.Vector3(); for (const k of keyOf(n)) { const a = pts(k); for (let i = 0; i < a.length; i += 3) b.expandByPoint(p.set(a[i], a[i + 1], a[i + 2])); } return b; };
   const L = bounds('lungs.lobes'), W = bounds('lungs.airways'), c = L.getCenter(new THREE.Vector3()), sz = L.getSize(new THREE.Vector3());
-  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), p = V(0, 0, 0), q = V(0, 0, 0);
   const mouth = V(0, W.max.y + 0.1, W.max.z * 0.6 + 0.02), neck = V(0, W.max.y, (W.min.z + W.max.z) / 2 + 0.01), fork = V(0, c.y + sz.y * 0.16, c.z - 0.005);
   const r = rng(17);
   // ends of the airway tree: points of the real airway model, low and out to the sides
@@ -61,16 +61,44 @@ async function mount(ctx) {
   // the bird plan: rear sacs below, front sacs above, and parallel tubes through a lung that stays still
   const sides = [-1, 1].map((s) => ({ s, rear: V(s * sz.x * 0.27, c.y - sz.y * 0.43, c.z + 0.01), front: V(s * sz.x * 0.2, c.y + sz.y * 0.47, c.z + sz.z * 0.12) }));
   const tubes = []; for (const S of sides) for (let i = 0; i < 15; i++) { const a = (i / 15) * TAU, k = i % 3 ? 1 : 0.35, x = S.s * sz.x * (0.265 + 0.095 * Math.cos(a) * k), z = c.z + sz.z * 0.21 * Math.sin(a) * k; tubes.push({ S, bot: V(x, c.y - sz.y * 0.25, z), top: V(S.s * sz.x * (0.22 + 0.06 * Math.cos(a) * k), c.y + sz.y * 0.27, z) }); }
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.2, roughness: 0.08, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.3 });
+  // living membrane: lit, thin in the middle and dense at the rim, with blood vessels branching over it
+  const U2 = { uT: { value: 0 } };
+  const membrane = (color, { body: bodyA = 0.2, rim = 0.75, vein = 1, ring = 0 } = {}) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color(color) }, uK: { value: new THREE.Vector4(bodyA, rim, vein, ring) }, uT: U2.uT },
+    vertexShader: `varying vec3 vN, vV, vP; varying vec2 vUv; void main() { vP = position; vUv = uv; vec4 m = modelViewMatrix * vec4(position, 1.0); vV = -m.xyz; vN = normalMatrix * normal; gl_Position = projectionMatrix * m; }`,
+    fragmentShader: `varying vec3 vN, vV, vP; varying vec2 vUv; uniform vec3 uC; uniform vec4 uK; uniform float uT;
+      float h(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float n(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y), mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
+      float veins(vec3 p, float w) { vec3 q = p + 0.35 * vec3(n(p * 2.1), n(p * 2.1 + 7.0), n(p * 2.1 + 13.0)); return smoothstep(w, w * 0.2, abs(n(q) - 0.5)); }
+      void main() {
+        vec3 N = normalize(vN), V = normalize(vV); if (dot(N, V) < 0.0) N = -N;
+        float f = pow(1.0 - max(0.0, dot(N, V)), 2.2), l = 0.5 + 0.5 * dot(N, normalize(vec3(-0.4, 0.8, 0.5)));
+        vec3 S = normalize(normalize(vec3(-0.35, 0.75, 0.6)) + V); float sp = pow(max(0.0, dot(N, S)), 60.0);
+        float v = uK.z * max(veins(vP * 1.9 + 3.0, 0.035), 0.65 * veins(vP * 4.6, 0.04));
+        float r = uK.w * smoothstep(0.55, 0.8, abs(fract(vUv.x * uK.w) - 0.5) * 2.0) * 0.06;
+        vec3 c = uC * (0.32 + 0.75 * l) + vec3(1.0, 0.82, 0.72) * f * 0.75 + vec3(1.0) * sp * 0.8; c = mix(c, vec3(0.62, 0.06, 0.09) * (0.5 + 0.8 * l), clamp(v, 0.0, 0.85)); c += vec3(0.35, 0.3, 0.26) * r;
+        gl_FragColor = vec4(c, clamp(uK.x + uK.y * f + 0.5 * v + sp * 0.7 + r * 0.3, 0.0, 0.96));
+        #include <colorspace_fragment>
+      }` });
   const bird = new THREE.Group(); scene.add(bird);
   const tubeMat = new THREE.MeshPhysicalMaterial({ color: 0xd46a64, transparent: true, opacity: 0.5, roughness: 0.4, clearcoat: 0.5, depthWrite: false });
   for (const t of tubes) bird.add(new THREE.Mesh(new THREE.TubeGeometry(curve([t.bot, t.bot.clone().lerp(t.top, 0.5), t.top]), 20, 0.0052, 10), tubeMat));
-  for (const S of sides) for (const [a, b, w] of [[fork, V(S.s * sz.x * 0.12, c.y - sz.y * 0.12, c.z), 0.009], [V(S.s * sz.x * 0.12, c.y - sz.y * 0.12, c.z), S.rear, 0.009], [S.front, fork, 0.007]]) bird.add(new THREE.Mesh(new THREE.TubeGeometry(curve([a, a.clone().lerp(b, 0.5).add(V(S.s * 0.006, 0, 0.004)), b]), 18, w, 14), glass));
-  bird.add(new THREE.Mesh(new THREE.TubeGeometry(curve([neck, fork]), 12, 0.011, 18), glass));
-  const sacs = sides.map((S) => [[S.rear, sz.x * 0.2, sz.y * 0.16, sz.z * 0.36], [S.front, sz.x * 0.13, sz.y * 0.11, sz.z * 0.24]].map(([p, x, y, z]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), glass.clone()); m.material.opacity = 0.26; m.position.copy(p); m.userData.s = [x, y, z]; m.renderOrder = 3; bird.add(m); return m; }));
+  // a duct whose width follows w(u): the real thing narrows, and opens like a trumpet where it meets a sac or the lung
+  const duct = (pts, w, mat, seg = 44) => { const cv = curve(pts), g = new THREE.TubeGeometry(cv, seg, 1, 22), a = g.attributes.position, c0 = V(0, 0, 0); for (let i = 0; i <= seg; i++) { cv.getPointAt(i / seg, c0); for (let j = 0; j <= 22; j++) { const k = i * 23 + j; p.set(a.getX(k), a.getY(k), a.getZ(k)).sub(c0).multiplyScalar(w(i / seg)).add(c0); a.setXYZ(k, p.x, p.y, p.z); } } g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.renderOrder = 2; bird.add(m); };
+  const wall = membrane(0xd9a08c, { body: 0.16, rim: 0.7, vein: 0, ring: 16 }), soft = membrane(0xd08a7c, { body: 0.14, rim: 0.65, vein: 0 });
+  duct([mouth.clone().lerp(neck, 0.75), neck, neck.clone().lerp(fork, 0.5).add(V(0, 0, 0.003)), fork], (u) => 0.0125 - 0.0015 * u, wall);
+  for (const S of sides) {
+    const turn = V(S.s * sz.x * 0.13, c.y - sz.y * 0.1, c.z + 0.004), into = V(S.s * sz.x * 0.265, c.y - sz.y * 0.25, c.z), out = V(S.s * sz.x * 0.22, c.y + sz.y * 0.27, c.z);
+    duct([fork, fork.clone().lerp(turn, 0.35).add(V(S.s * 0.008, 0, 0.004)), turn, turn.clone().lerp(S.rear, 0.5).add(V(S.s * -0.004, -0.004, 0.004)), S.rear], (u) => 0.0105 - 0.0045 * smooth(0, 0.6, u) + 0.005 * smooth(0.8, 1, u), wall, 60);
+    duct([S.rear, S.rear.clone().lerp(into, 0.55).add(V(S.s * 0.004, 0, 0.006)), into], (u) => 0.012 + 0.032 * smooth(0.25, 1, u) * sz.x / 0.3, soft, 30);
+    duct([out, out.clone().lerp(S.front, 0.5).add(V(S.s * 0.003, 0, 0.004)), S.front], (u) => 0.026 - 0.018 * smooth(0, 0.55, u) + 0.008 * smooth(0.8, 1, u), soft, 30);
+    duct([S.front, S.front.clone().lerp(fork, 0.5).add(V(0, 0.006, 0.004)), fork], (u) => 0.014 - 0.0075 * smooth(0, 0.4, u) + 0.002 * u, wall, 36);
+  }
+  // the sacs: not balls but soft bags, lobed and a little different from each other
+  const bag = (seed) => { const g = new THREE.SphereGeometry(1, 72, 48), a = g.attributes.position, nn = g.attributes.normal, f = (d) => 1 + 0.07 * Math.sin(d.x * 3.1 + seed) * Math.cos(d.y * 2.7 + seed * 2) + 0.045 * Math.sin(d.z * 5.2 + d.y * 4 + seed * 3) - 0.16 * Math.max(0, d.y) * Math.max(0, d.y), d = V(0, 0, 0), e1 = V(0, 0, 0), e2 = V(0, 0, 0), P0 = V(0, 0, 0), P1 = V(0, 0, 0), P2 = V(0, 0, 0); for (let i = 0; i < a.count; i++) { d.fromBufferAttribute(a, i).normalize(); e1.set(-d.y, d.x, 0.001).cross(d).normalize(); e2.crossVectors(d, e1); P0.copy(d).multiplyScalar(f(d)); P1.copy(d).addScaledVector(e1, 0.01).normalize(); P1.multiplyScalar(f(P1)).sub(P0); P2.copy(d).addScaledVector(e2, 0.01).normalize(); P2.multiplyScalar(f(P2)).sub(P0); P1.cross(P2).normalize(); if (P1.dot(d) < 0) P1.negate(); a.setXYZ(i, P0.x, P0.y, P0.z); nn.setXYZ(i, P1.x, P1.y, P1.z); } return g; };
+  const sacs = sides.map((S, si) => [[S.rear, sz.x * 0.2, sz.y * 0.16, sz.z * 0.36, 1], [S.front, sz.x * 0.13, sz.y * 0.11, sz.z * 0.24, -1]].map(([at, x, yy, z, d], j) => { const m = new THREE.Mesh(bag(si * 1.7 + j * 2.3 + 0.6), membrane(0xd8927e, { body: 0.34, rim: 0.66, vein: 1 })); m.position.copy(at); m.userData = { s: [x, yy, z], p: at, d }; m.renderOrder = 3; bird.add(m); return m; }));
 
   // the air: glowing grains
-  const N = 560, grains = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0034, 10, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), N), o = new THREE.Object3D(), col = new THREE.Color(), fresh = new THREE.Color(FRESH), stale = new THREE.Color(STALE), p = V(0, 0, 0), q = V(0, 0, 0);
+  const N = 560, grains = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0034, 10, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), N), o = new THREE.Object3D(), col = new THREE.Color(), fresh = new THREE.Color(FRESH), stale = new THREE.Color(STALE);
   grains.frustumCulled = false; grains.renderOrder = 8; scene.add(grains);
   for (let i = 0; i < N; i++) grains.setColorAt(i, fresh);
   const gr = Array.from({ length: N }, (_, i) => ({ a: r(), b: r(), c: r() * TAU, d: r() * TAU, j: i }));
@@ -147,7 +175,7 @@ void pose(inout vec3 p, inout vec3 n) {
     for (const m of lobes) { const k = i ? 0.97 : 0.955 + 0.06 * vol; m.scale.setScalar(k); m.position.set(c.x * (1 - k), (c.y + sz.y * 0.3) * (1 - k), c.z * (1 - k)); m.material.uniforms.uBase.value = i ? 0.05 : 0.15; m.material.uniforms.uGain.value = i ? 0.4 : 0.8; }
     for (const m of airways) { m.visible = !i; m.material.transparent = true; m.material.opacity = 0.42; m.material.depthWrite = false; }
     const b = 1 + 0.035 * Math.pow(Math.max(0, Math.sin(t * 5.2)), 6); for (const m of heart) { m.scale.setScalar(b); m.position.set(0, c.y * (1 - b), c.z * (1 - b)); }
-    sacs.forEach((s) => s.forEach((m) => { const k = 0.82 + 0.26 * vol; m.scale.set(m.userData.s[0] * k * g, m.userData.s[1] * k, m.userData.s[2] * k); }));
+    U2.uT.value = t; sacs.forEach((s) => s.forEach((m) => { const k = lerp(0.6, 1.14, vol), [x, yy, z] = m.userData.s; m.scale.set(x * k * g, yy * lerp(0.74, 1.12, vol), z * k); m.position.copy(m.userData.p); m.position.y += m.userData.d * yy * (1 - lerp(0.74, 1.12, vol)); }));
   }));
 
   // the exchange surface: air above, one thin wall, blood below
