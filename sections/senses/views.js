@@ -280,10 +280,22 @@ void main() {
   float roof = max(0.024 - L.y, abs(L.x) - 0.037 * (1.0 - (L.y - 0.024) / 0.024));
   float hp = px / closer;
   vec3 hut = mix(vec3(0.3, 0.29, 0.27) * (0.8 + 0.4 * kNoise(L * 900.0)), vec3(0.13, 0.13, 0.15), smoothstep(hp, -hp, roof));
-  hut = mix(hut, vec3(1.0, 0.78, 0.42), smoothstep(hp, -hp, max(abs(L.x - 0.012), abs(L.y - 0.013)) - 0.0045));
+  // seen from close: courses of stone, roof slates, a door, a chimney, and the lamp behind a four-pane window
+  float seen = smoothstep(1.6, 4.0, closer);
+  hut *= 1.0 - 0.2 * seen * smoothstep(0.4, 0.5, abs(fract(L.y * 300.0) - 0.5)) * step(0.0, roof);
+  hut *= 1.0 - 0.16 * seen * smoothstep(0.4, 0.5, abs(fract(L.x * 150.0 + floor(L.y * 300.0) * 0.5) - 0.5)) * step(0.0, roof);
+  float door = max(abs(L.x + 0.013) - 0.0052, abs(L.y - 0.0085) - 0.0085);
+  hut = mix(hut, vec3(0.16, 0.11, 0.08) * (0.8 + 0.4 * step(0.5, fract(L.x * 520.0))), smoothstep(hp, -hp, door));
+  float pane = max(abs(L.x - 0.012), abs(L.y - 0.013)) - 0.0048;
+  vec3 lamp = vec3(1.0, 0.78, 0.42) * (1.0 + 0.5 * seen * exp(-dot(L - vec2(0.012, 0.012), L - vec2(0.012, 0.012)) / 0.00001));
+  lamp *= 1.0 - 0.75 * seen * smoothstep(0.0005, 0.0002, min(abs(L.x - 0.012), abs(L.y - 0.013)));
+  hut = mix(hut, vec3(0.2, 0.17, 0.14), smoothstep(hp, -hp, pane - 0.0009) * seen);
+  hut = mix(hut, lamp, smoothstep(hp, -hp, pane));
   hut = mix(hut, haze, 0.35 / closer);
+  float chimney = max(abs(L.x + 0.02) - 0.004, abs(L.y - 0.042) - 0.008);
+  col = mix(col, vec3(0.2, 0.19, 0.18), smoothstep(hp, -hp, chimney) * (1.0 - 0.35 / closer));
   col = mix(col, hut, smoothstep(hp, -hp, min(walls, roof)));
-  col += vec3(1.0, 0.7, 0.35) * 0.18 * exp(-dot(L - vec2(0.012, 0.013), L - vec2(0.012, 0.013)) / 0.0002);
+  col += vec3(1.0, 0.7, 0.35) * (0.18 + 0.2 * seen) * exp(-dot(L - vec2(0.012, 0.013), L - vec2(0.012, 0.013)) / 0.0002);
   col = mix(col, fogCol, 0.97 * uFog);
 
   // the moor underfoot, sliding by as they walk
@@ -332,10 +344,11 @@ export function magnetic(ctx) {
   const yaw = [0, 0], pos = [[0, 0], [0, 0]], closer = [1, 1];
   const sh = ctx.shader({ frag: MAGNETIC, uniforms: { uYaw: yaw, uPitch: 0.1, uPos0: pos[0], uPos1: pos[1], uNear: closer, uFog: 0 } });
   const fog = () => st.span(3, 5.4) - st.span(10.4, 12.6);
+  const near = (T) => 1 / (1 - T / (TOTAL * 1.165));           // the hut grows as the distance to it shrinks: the walk ends at its door
   ctx.loop((t) => {
     const T = st.t;
     for (let i = 0; i < 2; i++) { const tr = trail(i, T), e = tr[tr.length - 1]; yaw[i] = facing(i, T); pos[i][0] = e[0]; pos[i][1] = e[1]; }
-    closer[0] = 1; closer[1] = 1 + 1.3 * T / TOTAL;
+    closer[0] = 1; closer[1] = near(T);
     sh.set('uYaw', yaw); sh.set('uPos0', pos[0]); sh.set('uPos1', pos[1]); sh.set('uNear', closer);
     sh.set('uPitch', 0.1 + 0.006 * Math.sin(T * 10.5)); sh.set('uFog', fog());
     sh.draw(t);
@@ -359,7 +372,7 @@ export function magnetic(ctx) {
     if (!v.perfect) return;
     // where the field dips into the ground: the way north
     const turn = ((-a + Math.PI) % TAU + TAU) % TAU - Math.PI;
-    const x = v.w / 2 + turn / FOV * v.h, y = (0.5 + 0.1 / FOV) * v.h - (0.05 + 0.05 * (1 + 1.3 * T / TOTAL)) / FOV * v.h;
+    const x = v.w / 2 + turn / FOV * v.h, y = Math.max(34, (0.5 + 0.1 / FOV) * v.h - (0.05 + 0.05 * near(T)) / FOV * v.h);
     if (x < 34 || x > v.w - 34 || y < 30) return;
     panel(g, x - 29, y - 24, 58, 22, 11, 0.7);
     label(g, ctx.kit, 'North', x, y - 13, { size: 12, color: '#e8ebf2', align: 'center', weight: 600 });
@@ -508,7 +521,7 @@ export async function electric(ctx) {
   const arm = await reachArm(ctx);
   if (arm) ctx.loop(() => arm.frame((i, a) => ({
     x: H[i][0], y: H[i][1], fromX: -0.3 * a, fromY: 1.6, unit: HAND * 0.2 * (1 - 0.07 * H[i][2]), dip: 0.12 + 0.3 * H[i][2],
-    cx: cam[0], cy: cam[1], zoom, key: [0.72, 0.86, 0.84], fill: [0.36, 0.5, 0.52], glow: i ? [0.2 * felt, 0.62 * felt, 0.55 * felt] : [0, 0, 0],
+    cx: cam[0], cy: cam[1], zoom, key: [0.72, 0.86, 0.84], fill: [0.36, 0.5, 0.52], glow: i ? [0.08 * felt, 0.3 * felt, 0.26 * felt] : [0, 0, 0],
   })));
   return null;
 }

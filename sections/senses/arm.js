@@ -15,8 +15,8 @@ vec3 kHeat(float t) {
   c = mix(c, vec3(1.0, 0.9, 0.32), smoothstep(0.72, 0.9, t));
   return mix(c, vec3(1.0, 1.0, 0.92), smoothstep(0.9, 1.0, t));
 }`;
-const LONG = 5, FAR = 100;            // how far the forearm is drawn out; how far off the (near-flat) camera stands
-export const HAND = 4.47;             // view heights per metre of arm, for a hand drawn at "size 1" in the scene's own measure
+const LONG = 3, FAR = 100;            // how far the forearm is drawn out; how far off the (near-flat) camera stands
+export const HAND = 6.9;              // view heights per metre of arm, for a hand at "size 1" in the scenes' own measure
 
 // const arm = await reachArm(ctx);  each frame:  arm.frame((side, aspect) => ({ ... }))  with, in the scene's
 // own flat units (x right, y down): x, y the palm; fromX, fromY where the arm comes from; unit = view
@@ -35,7 +35,7 @@ export async function reachArm(ctx, color = 0xd8a88c) {
   const heat = { value: 0 }, glow = { value: new THREE.Color(0, 0, 0) };
   body.shell.material.onBeforeCompile = (sh) => {
     sh.uniforms.uHeat = heat; sh.uniforms.uGlow = glow;
-    sh.fragmentShader = 'uniform float uHeat; uniform vec3 uGlow;\n' + HEAT + sh.fragmentShader.replace('#include <colorspace_fragment>',
+    sh.fragmentShader = 'uniform float uHeat; uniform vec3 uGlow;\n' + HEAT + '\n' + sh.fragmentShader.replace('#include <colorspace_fragment>',
       '#include <colorspace_fragment>\n{ float face = abs(normalize(vNormal).z); gl_FragColor.rgb = mix(gl_FragColor.rgb + uGlow * (0.3 + 0.7 * (1.0 - face)), kHeat(0.55 + 0.27 * face), uHeat); }');
   };
 
