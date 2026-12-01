@@ -21,7 +21,7 @@ export const SECTIONS = {
   //
   spine: null,
   //
-  pelvis: null,
+  pelvis: 'pelvis.js',
   //
   knees: null,
   //

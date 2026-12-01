@@ -204,13 +204,21 @@ export const PARTS = [
     summary: 'Where birth and upright walking conflict.',
     today: [
       'A conflict between birth and upright walking.',
+      'The front joint opens only about 3 mm.',
+      'The pelvic floor holds up the organs, and has to let a head through.',
     ],
     perfect: [
       'Redesigned pelvis.',
+      'Front joint that opens at birth, as in guinea pigs: up to 23 mm.',
+      'Thicker pelvic floor.',
     ],
-    borrowed: [],
+    borrowed: [{ animal: 'Guinea pig', what: 'front pelvic joint that opens for birth' }],
     tradeoffs: [
       'Head size at birth is a hard limit: wider pelvis, or babies born less developed.',
+      'While the joint is open, walking hurts, and the pelvic floor is easier to injure.',
+      'A thicker floor sags less, but birth needs a harder push.',
+      'Disputed: energy supply in pregnancy, not the pelvis, may set when birth comes.',
+      'Disputed: a wider pelvis may not make walking harder.',
     ],
   },
   {
