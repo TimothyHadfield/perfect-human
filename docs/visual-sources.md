@@ -492,3 +492,53 @@ Cropped to a square and recompressed (JPEG). No credit line is required; none is
 | lateral | 13 swirls, one every 0.3 s; core 3 cm, growing 0.7 cm a second; 9 organs on the forearm and hand | wake, sense organs |
 | photosynthesis | skin 1.8 square meters (1.0 by 1.8), half of it lit; sunlight 200 W a square meter (day and night averaged); 5 percent kept: 9 W | sheet, level in the body |
 | photosynthesis | rest 100 W (10 square meters of lit leaf); hard work 1000 W (100 square meters) | leaf field |
+
+---
+
+## Arms and legs (`sections/limbs.js`, `sections/limbs/kit.js`, `sections/limbs/regen.js`, `sections/limbs/electro.js`)
+
+The arm and hand are the site's own anatomical model (skin, arm bones, hand bones), read through the
+Brain section's stage and helpers (`sections/brain/model.js`, `tube.js`, `anat.js`). No photos. What
+grows or is added (clot, scar, bud, new bone, tendon, nail, muscle, cell stacks, nerve, lamp) is drawn in
+code as lit round bodies placed on the model's measured bones.
+
+### Science
+
+- **regen** — An axolotl closes a limb wound with skin within hours, forms a bud of dividing cells (the
+  blastema) under it, and rebuilds the missing part from the stump outward; the new skeleton is laid down
+  as cartilage and then turns to bone, and the bud's cells mostly keep to their own tissue type (Kragl et
+  al. 2009, "Cells keep a memory of their tissue origin during axolotl limb regeneration", *Nature*
+  460:60–65; Tanaka 2016, "The molecular and cellular choreography of appendage regeneration", *Cell*
+  165:1598–1608). A human finger cut through its middle bone heals with a scar. Simplified: weeks pass in
+  seconds; cells are drawn far larger than life and as one kind; nerves and blood vessels are left out;
+  the order shown is bone (as cartilage first), tendon, skin, nail. A finger has tendons and no muscle of
+  its own, so no muscle is drawn. The pane of glass is a staging device for "the finger is whole again".
+- **electro** — The electric eel's organ is built from electrocytes, flat cells that developed from
+  muscle and lie stacked in long rows. Each has a nerve on one face only; when the nerve fires, that face
+  switches while the other does not, so the cell becomes a small battery, and the cells of a row add up
+  in series (Keynes & Martins-Ferreira 1953, "Membrane potentials in the electroplates of the electric
+  eel", *Journal of Physiology* 119:315–351; Gallant et al. 2014, "Genomic basis for the convergent
+  evolution of electric organs", *Science* 344:1522–1525). Simplified: 30 thick cells a stack where an
+  eel has thousands of thin ones; the first discharge is drawn out over seconds (a real one lasts a few
+  thousandths of a second); the lamp is a sign that current flows, with the return path left out; where
+  in a human forearm such an organ would sit is a guess. The screen makes no claim about what the
+  discharge is for. Muscle (Original) only contracts: its fibers lie side by side, so nothing adds up.
+- **risk** (trade-off) — Regrowing a part means letting grown cells divide again, and the same brakes
+  that stop that also stop tumors (Pomerantz & Blau 2013, "Tumor suppressors: enhancers or suppressors of
+  regeneration?", *Development* 140:2502–2512). Salamanders themselves get few tumors (Oviedo & Beane
+  2009, "Regeneration: the origin of cancer or a possible cure?", *Seminars in Cell & Developmental
+  Biology* 20:557–564), so the screen shows the risk the notes name, not a measured rate. Simplified:
+  one cell, doubling about twice a second, with a clump as wide as the finger within the story; cells
+  and clump are not to scale.
+
+### Values used but not shown
+
+| Demo | Value | Used for |
+|---|---|---|
+| regen, risk | left index finger, cut through the middle of its middle bone; 34 mm lost and regrown; finger 7.8 mm in radius | the cut, the new part |
+| regen | cut at 1.1 s; clot by 4.7 s; scar 5.4 to 8.8 s; regrowth 5.3 to 9.3 s; elbow from 0.12 to 1.0 rad; touch at 12.2 s | story clock |
+| regen, risk | 170 cells in the bud, each 0.4 mm in radius | dividing cells |
+| electro | elbow bent 1.9 rad; three muscle bellies or three stacks of 30 cells, 16.5 cm long | forearm |
+| electro | cells switch at 3.6 s; the sum runs up the stacks from 4 to 6.6 s; discharges at 7.8, 9.3 and 10.6 s | story clock |
+| electro | the Original voltage bar reaches one thirtieth of full | voltage bar |
+| risk | the cell turns at 4.7 s; its line doubles every 0.52 s up to 150 cells; clump up to 7.5 mm in radius | the clump |

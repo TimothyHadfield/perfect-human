@@ -25,7 +25,7 @@ export const SECTIONS = {
   //
   knees: null,
   //
-  limbs: null,
+  limbs: 'limbs.js',
   //
   skin: 'skin.js',
   //

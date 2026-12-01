@@ -386,15 +386,15 @@ Animals: Pit viper, Birds, Sharks and platypus, Seals, Desert ant, Cat.
 | Head size at birth is a hard limit: wider pelvis, or babies born less developed. | trade-off (pelvis) | Same. | open, needs Tim |
 | Redesigned knees. | change | None. | open, needs Tim |
 
-### Arms and legs (open, id `limbs`)
+### Arms and legs (built, `sections/limbs.js`)
 
 Animals: Axolotl, Eel.
 
-| Line | Kind | Visual idea | Status |
+| Line | Kind | Visual | Status |
 |---|---|---|---|
-| Axolotl-style regeneration. | change | A lost fingertip with a time slider: scar tissue closing over, or a bud of cells that grows bone, muscle and skin back. | open |
-| Eel-style electrocytes. | change | A forearm cut open to stacks of flat cells charging like batteries in series; press to discharge. | open |
-| Regeneration vs. cancer risk. | trade-off | One slider for how freely cells divide: faster regrowth, and more cells that do not stop. `sides: false`. | open |
+| Axolotl-style regeneration. | change | Story on the real hand: the index fingertip is lost and clots; a scar closes it for good, or a bud of dividing cells grows bone, tendon, skin and nail back; the hand reaches for a pane of glass and touches it, or stops short. | built (`regen`) |
+| Eel-style electrocytes. | change | Story on the real arm: one nerve signal reaches the forearm; muscle twitches, or stacked flat cells switch together and add their voltage; the lamp at the fingertips lights. Experiment: "Fire". | built (`electro`) |
+| Regeneration vs. cancer risk. | trade-off | Story: the fingertip regrows from dividing cells; one of them does not stop, and its clump outgrows the finished finger. `sides: false`. | built (`risk`) |
 
 ### Skin (built, `sections/skin.js`)
 

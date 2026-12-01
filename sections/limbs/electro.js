@@ -73,7 +73,7 @@ export async function electro(ctx) {
   await S.run((mix, i, box) => {
     const t = st.t;
     // which firing is on: the first is drawn out in slow motion, the later ones run at speed
-    let on = smooth(SWITCH, SWITCH + 0.14, t) * (1 - smooth(FIRE[0], FIRE[0] + 0.22, t)), sum = clamp((t - SUM0) / (SUM1 - SUM0)), sig = (t - 1.5) / (SWITCH - 1.5);
+    let on = smooth(SWITCH, SWITCH + 0.14, t) * (1 - smooth(FIRE[0] + 0.05, FIRE[0] + 0.65, t)), sum = clamp((t - SUM0) / (SUM1 - SUM0)), sig = (t - 1.5) / (SWITCH - 1.5);
     let twitch = bump(t - SWITCH) + bump(t - FIRE[0]), flash = 0;
     for (let k = 1; k < FIRE.length; k++) {
       const a = t - (FIRE[k] - 0.5);

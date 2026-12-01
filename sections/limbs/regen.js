@@ -67,7 +67,7 @@ async function wound(ctx) {
   bone2.position.x = 0.0131;
   const tendon = K.lathe(T, { r0: 0.0021, r1: 0.0016, flat: 0.34, cap: 2, color: 0xe6dcc0, fiber: 0.35 });
   tendon.position.y = 0.0039;
-  const nail = K.lathe(T, { r0: 0.0074, r1: 0.0071, cap: 0.3, color: 0xf6dfd8, inner: 0xf0d6ce, arc: Math.cos(0.95), lift: 0.12, order: 8 });
+  const nail = K.lathe(T, { r0: 0.0074, r1: 0.0071, cap: 0.3, color: 0xf8e6e0, inner: 0xf0d6ce, arc: Math.cos(0.95), lift: 0.5, order: 8 });
   nail.position.x = 0.0195;
   const lump = K.lathe(T, { r: 0.004, cap: 1, base: 1, cells: 3, neck: 0.8, face: 0xb060d0, color: 0xb060d0, rim: 0xdcb0f2, inner: 0x6a2c86, glass: 0.3, pow: 1.7, alpha: 0.55, see: true, order: 7 });
   F.at.add(face, clot, bud, bone1, bone2, tendon, nail, lump);
@@ -178,7 +178,7 @@ async function wound(ctx) {
       if (a <= 0.01) return;
       const g = S.over.g, size = clamp(12 * Math.min(box.w, box.h) / 367, 12, 15);
       F.world(at[0], at[1], at[2], a3); S.at(a3, box, pt);
-      const lx = clamp(pt[0] + dx * box.w, box.x + 14, box.x + box.w - 70), ly = clamp(pt[1] + dy * box.h, 60, box.h - 50);
+      const wide = name.length * size * 0.58, lx = dx > 0 ? clamp(pt[0] + dx * box.w, box.x + 14, box.x + box.w - 14 - wide) : clamp(pt[0] + dx * box.w, box.x + 14 + wide, box.x + box.w - 14), ly = clamp(pt[1] + dy * box.h, 60, box.h - 50);
       g.strokeStyle = `rgba(255,255,255,${0.55 * a})`; g.lineWidth = 1; g.beginPath(); g.moveTo(pt[0], pt[1]); g.lineTo(lx - (dx > 0 ? 5 : -5), ly); g.stroke();
       g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.arc(pt[0], pt[1], 2.2, 0, 6.2832); g.fill();
       text(g, kit, name, lx, ly, { size, color: `rgba(226,232,244,${a})`, weight: 600, align: dx > 0 ? 'left' : 'right' });
