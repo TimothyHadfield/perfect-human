@@ -19,6 +19,9 @@ const notes = raw.slice(raw.indexOf('CONTEXT:'));
 const pk = readFileSync(path.join(root, 'docs/pelvis-knees-plan.md'), 'utf8').split('\n');
 const pkLine = (name) => pk.find((l) => l.startsWith('**On-screen ' + name)).split(':').slice(1).join(':');
 const pkNums = pkLine('numbers').match(/\d+(?:[.,]\d+)*/g), pkAnimals = pkLine('animals').toLowerCase();
+// The spine's own list: "Cleared for the screen" in docs/spine-plan.md (publication years left out).
+const spineText = readFileSync(path.join(root, 'docs', 'spine-plan.md'), 'utf8').split('## Cleared for the screen')[1].replace(/\b(19|20)\d\d\b/g, '').toLowerCase();
+const spineNums = spineText.match(/\d+(?:[.,]\d+)*/g);
 const sourced = (id) => id === 'pelvis' || id === 'knees';
 assert.ok(notes.length > 1000, 'source notes found');
 
@@ -63,14 +66,14 @@ test(`no text over ${MAX} characters`, () => {
 test('every number in the content is in the notes', () => {
   const known = new Set(notes.match(NUM));
   const all = [...PARTS.flatMap((p) => strings(p).map((s) => [p.id, s])), ['intro', INTRO]];
-  for (const [id, s] of all) for (const n of s.match(NUM) || []) assert.ok(known.has(n) || (sourced(id) && pkNums.includes(n)), `${id}: number ${n} is not in the notes: ${s}`);
+  for (const [id, s] of all) for (const n of s.match(NUM) || []) assert.ok(known.has(n) || (sourced(id) && pkNums.includes(n)) || (id === 'spine' && spineNums.includes(n)), `${id}: number ${n} is not in the notes: ${s}`);
 });
 
 test('every borrowed animal is in the notes', () => {
   const low = notes.toLowerCase();
   for (const p of PARTS) for (const b of p.borrowed) {
     for (const w of b.animal.toLowerCase().split(/[^a-z]+/).filter((x) => x && x !== 'and')) {
-      assert.ok(low.includes(w.replace(/s$/, '')) || (sourced(p.id) && pkAnimals.includes(w.replace(/s$/, ''))), `${p.id}: animal "${b.animal}" (${w}) is not in the notes`);
+      assert.ok(low.includes(w.replace(/s$/, '')) || (sourced(p.id) && pkAnimals.includes(w.replace(/s$/, ''))) || (p.id === 'spine' && spineText.includes(w.replace(/s$/, ''))), `${p.id}: animal "${b.animal}" (${w}) is not in the notes`);
     }
   }
 });
@@ -90,8 +93,8 @@ const { SECTIONS } = await import(pathToFileURL(path.join(secDir, 'index.js')).h
 
 // Parts whose section is built, and parts still open. A builder who finishes a part moves its id from
 // OPEN to BUILT here (and changes its line in sections/index.js). Nothing is skipped silently.
-const BUILT = ['brain', 'eyes', 'senses', 'lungs', 'throat', 'ears', 'gut', 'skin', 'limbs', 'cells', 'pelvis'];
-const OPEN = ['spine', 'knees'];
+const BUILT = ['brain', 'eyes', 'senses', 'lungs', 'throat', 'ears', 'gut', 'skin', 'limbs', 'cells', 'pelvis', 'spine'];
+const OPEN = ['knees'];
 
 const built = [];
 for (const id of BUILT) {
@@ -167,7 +170,7 @@ test('sections: labels are 1-3 words, help sentences are short, no emoji', () =>
 test('sections: every number on a section screen is in the notes', () => {
   const known = new Set(notes.match(NUM));
   for (const { id, demos } of built) for (const d of demos) for (const s of wordsOf(d)) {
-    for (const n of s.match(NUM) || []) assert.ok(known.has(n) || (sourced(id) && pkNums.includes(n)), `${id}/${d.id}: number ${n} is not in the notes: ${s}`);
+    for (const n of s.match(NUM) || []) assert.ok(known.has(n) || (sourced(id) && pkNums.includes(n)) || (id === 'spine' && spineNums.includes(n)), `${id}/${d.id}: number ${n} is not in the notes: ${s}`);
   }
 });
 

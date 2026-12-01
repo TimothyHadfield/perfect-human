@@ -19,7 +19,7 @@ export const SECTIONS = {
   //
   gut: 'gut.js',
   //
-  spine: null,
+  spine: 'spine.js',
   //
   pelvis: 'pelvis.js',
   //

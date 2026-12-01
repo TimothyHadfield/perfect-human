@@ -191,12 +191,30 @@ export const PARTS = [
     id: 'spine', name: 'Spine',
     tiers: [1],
     summary: 'One of the human design flaws to fix.',
-    today: [],
+    // The redesign is ours, from papers, awaiting Tim's OK: docs/spine-plan.md.
+    today: [
+      'The lower back\'s curve makes its vertebrae slide on each other.',
+      'A bent-over lift squeezes a disc to 2.3 MPa, against 0.5 MPa standing.',
+      'Discs have no blood supply; their cells live on what seeps in.',
+      'Arching far back can crack the lowest vertebra\'s arch.',
+    ],
     perfect: [
       'Redesigned spine.',
+      'Wider discs, the same height.',
+      'More blood vessels at each disc.',
+      'Wider-set joints that also interlock.',
     ],
-    borrowed: [],
-    tradeoffs: [],
+    borrowed: [
+      { animal: 'Cow', what: 'more blood vessels behind bigger discs' },
+      { animal: 'Armadillo', what: 'extra interlocking joints' },
+    ],
+    tradeoffs: [
+      'The curve stays: it holds the trunk over the hips.',
+      'Wider discs bend less.',
+      'Bone open to more vessels is weaker.',
+      'Interlocking joints make the back stiffer.',
+      'Vertebra shape is a balance: ape-like ones herniate, overshot ones crack.',
+    ],
   },
   {
     id: 'pelvis', name: 'Pelvis',

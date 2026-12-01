@@ -188,11 +188,12 @@ async function flow(browser, size) {
     ok(await page.evaluate(() => window.__scene.selected()) === 'skin', 'onSelect alone left the scene on another part');
     ok(await page.evaluate(() => { try { window.__stub.opts.onSelect('tail'); return !!document.querySelector('[data-detail="skin"]'); } catch { return false; } }), 'an unknown id from the scene broke the page');
 
-    // a part the notes say little about: empty sections are hidden
+    // sections with nothing in them are hidden
     await page.evaluate(() => window.__stub.tap('spine'));
     await page.waitForSelector('[data-detail="spine"]', { timeout: 3000 });
     const sh = await page.$$eval('#panel h3', (hs) => hs.map((h) => h.textContent.trim()));
-    ok(JSON.stringify(sh) === JSON.stringify(['Perfect human']), 'spine should show only "Perfect human": ' + sh.join('|'));
+    const wantH = [['today', 'Human today'], ['perfect', 'Perfect human'], ['borrowed', 'Borrowed from'], ['tradeoffs', 'Trade-offs']].filter(([k]) => part('spine')[k].length).map(([, h]) => h);
+    ok(JSON.stringify(sh) === JSON.stringify(wantH), 'spine should show only its filled sections: ' + sh.join('|'));
     await settle(page);
 
     // back
