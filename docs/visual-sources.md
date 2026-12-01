@@ -307,7 +307,7 @@ camera would show it; the large ears are sheets drawn in code, rooted where the 
 | echo | walking speed 1.1 m/s; the fence 7 m ahead; the Perfect stops about 0.9 m short of it | the story |
 | echo | the Original's picture reaches about 8 m and is blurred to blobs; the fence wires (3 cm thick as drawn) and the moth are missing from it | "coarse" hearing. Not a measured limit of human echolocation |
 | echo | click sound: a 2.6 kHz tick of 12 ms (Original); a chirp falling from 9 to 4 kHz (Perfect). Real bat calls are 20 kHz and up, far too high to hear, so the chirp is moved down | the sound of the "Click" button (no sound plays by itself) |
-| echo | seven clicks in the story, at 0.1, 3.2, 5, 6.9, 8.6, 10.6 and 12.2 s | the story |
+| echo | seven clicks in the story, at 0.1, 3.2, 5, 6.9, 8.6, 10.6 and 12.2 s, and one 1.6 s before it opens | the story; the earlier click's echo is still going out, so the screen does not open black |
 | radiator | ear sheet about 10–15 cm from root to rim | the notes give no size |
 | radiator | heat scale 0–1 with no unit: the Original climbs to 1, the Perfect levels off near 0.35 | the "Body heat" gauge and the colours. Not measured temperatures |
 | radiator | the Original's pace falls by four fifths from 8.4 s; 2.8 steps a second at full pace | the story, the "Pace" gauge |

@@ -21,7 +21,8 @@ const moth = (t) => [1.0 + 0.5 * Math.sin(t * 0.9), 1.6 + 0.18 * Math.sin(t * 1.
 const THINGS = [[-0.9, -3.3, 0.5, 0], [1.6, -3, 0.8, 0], [-2.6, -2.5, 1, 0], [-2.6, -5, 1, 0], [-2.6, -7.5, 0.9, 0], [-2.6, -10, 0.8, 0],
   [-1.2, -9.6, 0.8, 0], [2.3, -6, 1, 0], [0, -12, 1.8, 0], [0.2, -7, 0.6, 1]];
 // The story: stand and click, walk on clicking, meet a wire fence across the way.
-const CLICKS = [0.1, 3.2, 5, 6.9, 8.6, 10.6, 12.2];       // story seconds
+// The first one is from just before the story opens: its echo is still on its way out, so the screen never opens black.
+const CLICKS = [-1.6, 0.1, 3.2, 5, 6.9, 8.6, 10.6, 12.2]; // story seconds
 const STRIDE = 1.1;                                       // walking speed, metres a second
 const FENCE = 6.72;                                       // metres walked when the body meets the wires at z = -7
 const gait = (x) => (x < 0 ? 0 : x < 0.8 ? x * x / 1.6 : x - 0.4);
