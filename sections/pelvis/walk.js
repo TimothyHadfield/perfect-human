@@ -32,10 +32,10 @@ export async function walking(ctx) {
       line(midp, mus, '#fff', 3);
       const u = Math.min(box.w, box.h) / 100;
       arrow(midp[0], midp[1], 17 * u, '#ffd27a'); arrow(mus[0], mus[1], 17 * u * w * w * smooth(1.2, 2.2, t), '#ff8a6a');
-      g.fillStyle = '#fff'; g.beginPath(); g.arc(piv[0], piv[1], 6, 0, 6.2832); g.fill();
+      g.fillStyle = '#fff'; g.strokeStyle = '#0a0e16'; g.lineWidth = 3; g.beginPath(); g.arc(piv[0], piv[1], 7, 0, 6.2832); g.fill(); g.stroke();
       g.restore();
-      R.word(g, kit, 'Weight', midp[0] - 8, midp[1] - 14, { size: z, align: 'right', color: '#ffd27a', a: a * smooth(0.6, 1.1, t) });
-      R.word(g, kit, 'Muscle', mus[0] - 8, mus[1] - 14, { size: z, color: '#ffab97', a: a * smooth(1.2, 1.8, t) });
+      R.word(g, kit, 'Weight', midp[0] - 9, midp[1], { size: z, align: 'right', color: '#ffd27a', a: a * smooth(0.6, 1.1, t) });
+      R.word(g, kit, 'Muscle', mus[0] + 9, mus[1], { size: z, color: '#ffab97', a: a * smooth(1.2, 1.8, t) });
     }
     const bw = Math.min(170, box.w * 0.36), y = box.h - 26;
     if (a > 0.01) { g.save(); g.globalAlpha = a * smooth(1.6, 2.2, t); R.bar(g, kit, box.x + box.w / 2 - bw / 2, y, bw, 'Expected cost', 0.5 + 0.4 * wide, '#ff8a6a', z); g.restore(); }

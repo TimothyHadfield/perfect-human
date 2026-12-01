@@ -16,8 +16,8 @@ export const demos = [
     id: 'joint', title: 'Front joint that opens at birth, as in guinea pigs: up to 23 mm.',
     caption: { original: 'The front joint opens only about 3 mm.', perfect: 'While the joint is open, walking hurts, and the pelvic floor is easier to injure.' },
     borrowed: ['Guinea pig'],
-    labels: ['Closed', 'Open', 'Guinea pig', 'Standing', '3 mm', '23 mm', '11 mm', '20 mm', 'Canal', 'Head', 'Painful', 'Firm', 'Speculative'],
-    help: 'The 23 mm is a guinea pig\'s. In people today, a wide gap is an injury.',
+    labels: ['Closed', 'Open', 'Compare', 'Standing', 'Person', 'Guinea pig', 'Joint opens', '9.5 cm', '10.0 cm', '3 mm', '23 mm', '11 mm', '20 mm', 'Canal', 'Head', 'Painful', 'Firm', 'Speculative'],
+    help: 'Guinea pigs open 23 mm. In people today, a wide gap is an injury.',
     mount: from('birth.js', 'joint'),
   },
   {
@@ -29,7 +29,7 @@ export const demos = [
   },
   {
     id: 'limit', title: TIM, sides: false,
-    caption: 'Disputed: the mother\'s energy supply, not the pelvis, may set when birth comes.',
+    caption: 'Disputed: energy supply in pregnancy, not the pelvis, may set when birth comes.',
     labels: ['Full term', 'Wider pelvis', 'Born earlier', 'Smaller head', 'Speculative'],
     help: 'Two ways to make room. Researchers disagree on what sets the limit.',
     mount: from('birth.js', 'limit'),

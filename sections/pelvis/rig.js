@@ -17,7 +17,9 @@ export const GAP = { today: 0.003, open: 0.023 };   // how far the front joint o
 export const MODEL_NARROW = 0.0905;      // between the spines of the sit bones, as the body model has them (a man's pelvis)
 export const SX = NARROW / MODEL_NARROW, SZ = 1.25, Z0 = -0.04;
 export const HINGE = [0.052 * SX, 0.955, Z0 + (-0.1 - Z0) * SZ], FRONT = Z0 + (0.02 - Z0) * SZ;
-export const stretch = (p) => [p[0] * SX, p[1], Z0 + (p[2] - Z0) * SZ];
+// (its lower edge spreads a little more: the published outlet is 11.95 cm wide, this man's is far narrower)
+const low = (y) => { const k = Math.min(1, Math.max(0, (0.888 - y) / 0.05)); return k * k * (3 - 2 * k); };
+export const stretch = (p) => [p[0] * SX * (1 + 0.3 * low(p[1])) , p[1], Z0 + (p[2] - Z0) * SZ];
 // the turn of each hip bone about the joint behind it that opens the front by `gap` metres
 export const turnFor = (gap) => Math.asin(gap / 2 / (FRONT - HINGE[2]));
 
@@ -49,7 +51,7 @@ export function bones(part, { move = null, fine = false } = {}) {
     }
   }
   const list = [...out.values()].sort((a, b) => b.A.length - a.A.length).map((o) => ({ pos: o.P, ao: o.A, idx: o.I, lo: o.lo, hi: o.hi }));
-  return fine ? list.map(finer) : list;
+  return Array.from({ length: +fine }).reduce((l) => l.map(finer), list);
 }
 function normals(pos, idx) {
   const N = new Float32Array(pos.length);
@@ -94,7 +96,7 @@ export function solid(T, o, mat, pivot = [0, 0, 0]) {
   m.position.set(...pivot); m.frustumCulled = false;
   return m;
 }
-export const ivory = (T, glass = 0) => tissue(T, { color: 0xe6dcc6, rim: 0xe8dcc0, glass, double: glass > 0 });
+export const ivory = (T, double = false) => tissue(T, { color: 0xdcd0b8, rim: 0xe8dcc0, double });
 
 // A patch of light on a bone (0 or 1), at a point of the bone's own frame: strain, warmth, a joint waking.
 export function glow(mesh, i, p, r, rgb, a) {
@@ -103,19 +105,22 @@ export function glow(mesh, i, p, r, rgb, a) {
   u.uGlow.value[i].set(rgb[0], rgb[1], rgb[2], a);
 }
 
+// Everything beyond a plane is gone, with a clean edge (the tissue material's own cut).
+export function cut(m, c, d) { const u = m.material.uniforms; u.uClip.value = 1; u.uClipC.value.set(...c); u.uClipD.value.set(...d); u.uClipR.value = 9; }
+
 // The pelvis: hips[0] = the body's right (x < 0), hips[1] = its left. open(gap) turns them apart at the front.
-export function pelvis(T, S, { glass = 0, scale = [1, 1, 1] } = {}) {
+export function pelvis(T, S, { front = null } = {}) {      // front: everything before that z is cut away
   const group = new T.Group(), list = bones(S.body['pelvis.bone'], { move: stretch });
   const hips = [null, null];
   let sacrum = null;
   for (const o of list) {
     const left = o.lo[0] > 0 ? 1 : o.hi[0] < 0 ? 0 : 2, pivot = left === 2 ? [0, HINGE[1], HINGE[2]] : [HINGE[0] * (left ? 1 : -1), HINGE[1], HINGE[2]];
-    const m = solid(T, o, ivory(T, glass), pivot);
+    const m = solid(T, o, ivory(T, front != null), pivot);
+    if (front != null) cut(m, [0, 0, front - pivot[2]], [0, 0, 1]);
     m.userData.at = pivot;
     if (left === 2) sacrum = m; else hips[left] = m;
     group.add(m);
   }
-  group.scale.set(...scale);
   return { group, hips, sacrum, all: [...hips, sacrum], open(gap) { const a = turnFor(gap); hips[0].rotation.y = -a; hips[1].rotation.y = a; }, tail(a) { sacrum.rotation.x = a; } };
 }
 // The thigh bone of each side with the knee end it carries; swing(a, b) turns them in the hip (radians, + forward).
@@ -168,10 +173,14 @@ export function newborn(T, S) {
   g.computeVertexNormals();
   const m = new T.Mesh(g, new T.ShaderMaterial({ vertexShader: HVS, fragmentShader: HFS, side: T.DoubleSide, uniforms: { uMold: { value: 0 }, uPress: { value: 0 } } }));
   m.frustumCulled = false;
+  // what shows through the openings of the face: bone, not the hollow inside
+  const inner = new T.Mesh(new T.SphereGeometry(1, 32, 24), m.material);
+  inner.geometry.setAttribute('shade', new T.BufferAttribute(new Float32Array(inner.geometry.attributes.position.count).fill(0.75), 1));
+  inner.geometry.scale(HEAD * 0.42, HEAD * 0.4, LONG * 0.4); inner.frustumCulled = false; m.add(inner);
   return m;
 }
 // The way through, after the stretch: in over the brim, down between the spines, forward under the front joint.
-export const WAY = [[0, 1.055, 0.075], [0, 1.0, 0.05], [0, 0.945, 0.016], [0, 0.895, -0.02], [0, 0.852, -0.03], [0, 0.8, -0.012], [0, 0.755, 0.03], [0, 0.725, 0.075]];
+export const WAY = [[0, 1.04, 0.105], [0, 0.99, 0.085], [0, 0.945, 0.044], [0, 0.908, -0.012], [0, 0.872, -0.042], [0, 0.835, -0.05], [0, 0.795, -0.035], [0, 0.755, 0.01], [0, 0.73, 0.06]];
 export function way(T) {
   const c = new T.CatmullRomCurve3(WAY.map((p) => new T.Vector3(...p))), p = new T.Vector3(), t = new T.Vector3(), d = new T.Vector3(0, -1, 0), q = new T.Quaternion(), r = new T.Quaternion();
   return {
@@ -180,7 +189,7 @@ export function way(T) {
       s = Math.min(1, Math.max(0, s));
       c.getPoint(s, p); c.getTangent(s, t);
       mesh.position.copy(p);
-      q.setFromUnitVectors(d, t); r.setFromAxisAngle(d, (1 - turn) * 1.25);
+      q.setFromUnitVectors(d, t); r.setFromAxisAngle(d, (1 - turn) * 0.75);
       mesh.quaternion.copy(q).multiply(r);
     },
   };
