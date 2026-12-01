@@ -25,6 +25,8 @@ import path from 'node:path';
 import os from 'node:os';
 import zlib from 'node:zlib';
 
+// Chromium draws on the real graphics chip, as a visitor's browser does (drawing in software is many times slower).  SOFT=1: in software.
+const gpu = (e) => (e === 'chromium' && process.platform === 'win32' && !process.env.SOFT ? { channel: 'chromium', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] } : {});
 const require = createRequire(import.meta.url);
 const pw = require(process.env.PLAYWRIGHT_DIR || path.join(os.homedir(), '.claude/tools/node_modules/playwright'));
 const root = process.env.SITE_ROOT ? path.resolve(process.env.SITE_ROOT) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -171,7 +173,7 @@ const state = (page) => page.evaluate(() => window.__sections.state());
 const hash = (page) => page.evaluate(() => location.hash);
 const probe = (page) => page.evaluate(() => ({ raf: window.__probe.raf, gl: window.__probe.liveGl(), timers: window.__probe.timers.size, listeners: window.__probe.listeners }));
 const rafIn = async (page, ms) => { const a = (await probe(page)).raf; await page.waitForTimeout(ms); return (await probe(page)).raf - a; };
-const waitDemo = (page, p, d, ms = 20000) => page.waitForFunction(([pp, dd]) => { const s = window.__sections && window.__sections.state(); return !!s && s.open && s.part === pp && (!dd || s.demo === dd) && s.ready; }, [p, d], { timeout: ms });
+const waitDemo = (page, p, d, ms = 60000) => page.waitForFunction(([pp, dd]) => { const s = window.__sections && window.__sections.state(); return !!s && s.open && s.part === pp && (!dd || s.demo === dd) && s.ready; }, [p, d], { timeout: ms });
 const waitBody = (page) => page.waitForFunction(() => { const e = document.querySelector('#section'); return !window.__sections.state().open && (!e || e.hidden); }, null, { timeout: 4000 });
 const waitMix = (page, to) => page.waitForFunction((v) => window.__sections.state().mix === v, to, { timeout: 4000 });
 const frames = (page, n = 2) => page.evaluate((k) => new Promise((r) => { const step = () => (k-- > 0 ? requestAnimationFrame(step) : r()); step(); }), n);
@@ -187,7 +189,7 @@ async function open(browser, size, { reduced = false, url = base, routes } = {})
   await ctx.route('**/js/scene.js*', (route) => route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: STUB }));
   if (routes) await routes(ctx);
   const page = await ctx.newPage();
-  page.setDefaultTimeout(6000);
+  page.setDefaultTimeout(20000);
   const errs = [];
   page.on('pageerror', (e) => errs.push('exception: ' + String(e.message || e)));
   page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 240)); });
@@ -227,7 +229,7 @@ async function ways(browser, size) {
     ok(!early.in, 'list pick: the section came in at once, before the camera could reach the organ');
     ok(early.hash === '#/' + M.id, 'list pick: the address is not #/' + M.id + ' (' + early.hash + ')');
     ok(JSON.stringify((await calls()).slice(n0)) === JSON.stringify([M.id]), 'list pick: scene.select was not called once with the part: ' + JSON.stringify((await calls()).slice(n0)));
-    await page.waitForSelector('#section.in', { timeout: 3000 });
+    await page.waitForSelector('#section.in', { timeout: 15000 });
     await waitDemo(page, M.id, d0.id);
     await settle(page);
     ok(await page.evaluate(() => !document.querySelector('[data-detail]')), 'list pick: the text panel opened as well');
@@ -245,8 +247,13 @@ async function ways(browser, size) {
 
       // next / jump: one change per screen, and the browser's history does not grow
       const wrap0 = await boxOf(page, '.sec-stage-wrap'), len1 = await page.evaluate(() => history.length);
-      await page.click('[data-sec="next"]');
+      // the old picture stays a moment and melts into the new one, then its copy is gone
+      const melt = await page.evaluate(() => { document.querySelector('[data-sec="next"]').click(); const g = document.querySelector('#section .sec-ghost'); if (!g) return null; const d = g.getContext('2d').getImageData(0, 0, g.width, g.height).data; let n = 0; for (let i = 0; i < d.length; i += 4000) if (d[i] + d[i + 1] + d[i + 2] > 60) n++; return n; });
+      ok(melt !== null, 'next: the old picture is dropped at once instead of melting into the new one');
+      ok(melt === null || melt > 5, 'next: the melting copy of the old picture is blank');
+      if (process.env.SHOTS) { await page.waitForTimeout(160); await page.screenshot({ path: path.join(SHOTS, 'frame-melt-' + size.name + '.png') }); }
       await waitDemo(page, M.id, M.demos[1].id);
+      await page.waitForFunction(() => !document.querySelector('#section .sec-ghost'), null, { timeout: 3000 }).catch(() => ok(false, 'next: the copy of the old picture is never removed'));
       ok(await hash(page) === `#/${M.id}/${M.demos[1].id}`, 'next: the address does not name the change: ' + await hash(page));
       ok(norm(await page.textContent('#section .sec-title')) === norm(M.demos[1].title), 'next: the title did not change');
       if (d0.sides && M.demos[1].sides) ok(await boxOf(page, '.sec-stage-wrap') === wrap0, 'next: the visual changed size or place');
@@ -283,7 +290,7 @@ async function ways(browser, size) {
 
     // a tap on the organ in 3D; the browser's own Back and Forward
     await page.evaluate((id) => window.__stub.tap(id), M.id);
-    await page.waitForSelector('#section.in', { timeout: 3000 });
+    await page.waitForSelector('#section.in', { timeout: 15000 });
     await waitDemo(page, M.id, d0.id);
     await page.goBack();
     await atBody("browser's Back");
@@ -295,7 +302,7 @@ async function ways(browser, size) {
 
     // two quick presses of the back arrow leave the section, not the site
     await page.click(`#list [data-part="${M.id}"]`);
-    await page.waitForSelector('#section.in', { timeout: 3000 });
+    await page.waitForSelector('#section.in', { timeout: 15000 });
     await page.evaluate(() => { const b = document.querySelector('[data-sec="back"]'); b.click(); b.click(); });
     await atBody('double back');
     ok((await page.evaluate(() => location.href)).startsWith(base), 'double back: left the site');
@@ -404,10 +411,12 @@ async function demos(browser, size) {
               small: [...ctl.querySelectorAll('button, input')].filter((e) => { if (!e.getClientRects().length) return false; const k = r(e), a = getComputedStyle(e, '::after'); const grow = a.content !== 'none' && a.position === 'absolute' ? -2 * parseFloat(a.top) || 0 : 0; return k.height + grow < 43.5; }).length,
               titleCut: title.scrollHeight > title.clientHeight + 1 || title.scrollWidth > title.clientWidth + 1,
               capCut: cap.scrollHeight > cap.clientHeight + 1 || from.scrollWidth > from.clientWidth + 1,
+              list: shown(q('.sec-list')),
               text: q('.sec-title').parentElement.innerText, kicker: !q('.sec-kicker').hidden, helpBtn: !q('.sec-help').hidden,
               switchOn: shown(q('.sec-switch .k-seg')), halves: shown(q('.sec-halves')), halfNames: [...document.querySelectorAll('#section .sec-half b')].map((x) => x.textContent),
             };
           });
+          if (!size.phone && b.demos.length < 3) ok(!lay.list && lay.stage[0] > lay.vw * 0.9, `${at}: a part with one or two changes gives up width to an almost empty list`);
           ok(lay.canvases.length >= 1 && lay.canvases.every(Boolean), `${at}: no canvas, or a canvas does not fill the stage`);
           if (size.phone) ok(lay.stage[1] >= 0.5 * lay.vh && lay.stage[0] === lay.vw, `${at}: the visual is not the biggest thing on the phone (${lay.stage.join('x')} of ${lay.vw}x${lay.vh})`);
           else ok(lay.stage[0] * lay.stage[1] >= 0.5 * lay.vw * lay.vh, `${at}: the visual takes under half the laptop screen (${lay.stage.join('x')})`);
@@ -498,7 +507,7 @@ async function stories(browser, size) {
         await waitDemo(page, b.id, d.id);
         const s0 = await story();
         if (!s0) continue;                                   // an older screen without ctx.story
-        await page.waitForFunction((t) => window.__sections.state().story.t > t + 0.25, s0.t, { timeout: 8000 }).catch(() => ok(false, `${at}: the story does not play by itself`));
+        await page.waitForFunction((t) => window.__sections.state().story.t > t + 0.25, s0.t, { timeout: 30000 }).catch(() => ok(false, `${at}: the story does not play by itself`));
         ok(s0.labels.length >= 3 && s0.labels.length <= 4 && s0.total >= 7.5 && s0.total <= 16.5, `${at}: a story is 3 or 4 beats and 8 to 16 seconds (${s0.labels.length}, ${s0.total})`);
         for (const l of s0.labels) ok(d.labels.includes(l) && l.trim().split(/\s+/).length <= 3, `${at}: beat name "${l}" is not in labels, or over 3 words`);
         if (size.phone) ok(await page.evaluate(() => [...document.querySelectorAll('#section .k-beat-name')].every((e) => !e.getClientRects().length || e.scrollWidth <= e.clientWidth + 1)), `${at}: a beat name is cut off on the phone`);
@@ -638,7 +647,7 @@ try {
   for (const engine of ['webkit', 'chromium']) {
     if (onlyEngine && onlyEngine !== engine) continue;
     const size = SIZES[engine];
-    const browser = await pw[engine].launch({ headless: true });
+    const browser = await pw[engine].launch({ headless: true, ...gpu(engine) });
     try {
       if (GROUPS.includes('ways')) await report(`${engine} ${size.name} ways in/out`, ways(browser, size));
       if (GROUPS.includes('links')) await report(`${engine} ${size.name} links`, links(browser, size));

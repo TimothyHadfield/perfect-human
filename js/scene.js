@@ -682,7 +682,8 @@ export function createScene(container, opts = {}) {
   }
 
   // --- render on demand: frames run only while something is moving ---
-  function invalidate() { if (!raf && !disposed) raf = requestAnimationFrame(frame); }
+  let resting = false;                            // a section covers the body: nothing here is drawn
+  function invalidate() { if (!raf && !disposed && !resting) raf = requestAnimationFrame(frame); }
   function frame(t) {
     raf = 0;
     if (disposed) return;
@@ -954,6 +955,11 @@ export function createScene(container, opts = {}) {
       sph.theta = theta; if (typeof phi === 'number') sph.phi = phi;
       camera.position.setFromSpherical(sph).add(controls.target); camera.lookAt(controls.target);
       controls.update(); invalidate();
+    },
+    rest(on) {
+      if (disposed || resting === !!on) return;
+      resting = !!on;
+      if (resting) { if (raf) cancelAnimationFrame(raf); raf = 0; } else { lastT = 0; invalidate(); }
     },
     dispose,
   };

@@ -132,6 +132,8 @@ if (typeof document !== 'undefined') {
     if (document.hidden) { cancelAnimationFrame(raf); raf = 0; last = 0; } else kick();
   });
 }
+// Draws one frame right now, without moving time on (the frame copies the picture before it swaps screens).
+export const drawNow = () => { for (const l of [...loops]) if (!l.paused) try { l.fn(l.time, 0); } catch { /* a failed visual has nothing to copy */ } };
 // For the tests: what is still alive. After a section closes every count must be 0.
 export const stats = () => ({ loops: loops.size, running: !!raf, ...live });
 
@@ -268,10 +270,13 @@ function glbSubset(buf, want) {
   return out.buffer;
 }
 const bodyKeys = (want) => [...bodyCache.keys()].filter((k) => want.some((w) => k === w || k.startsWith(w + '.')));
+// Let the browser paint and handle taps before the next heavy step (a timer covers a hidden tab).
+export const breathe = () => new Promise((r) => { let t = 0; const go = () => { clearTimeout(t); setTimeout(r, 0); }; t = setTimeout(r, 120); requestAnimationFrame(go); });
 async function loadBodyParts(THREE, want) {
   if (want.every((w) => bodyKeys([w]).length)) return true;
   const here = new URL(import.meta.url), v = here.searchParams.get('v') || '';
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('../vendor/GLTFLoader.js'), import('../vendor/meshopt_decoder.module.js')]);
+  let slice = performance.now();
   for (const name of ['human.glb', 'lungs.glb']) {
     if (want.every((w) => bodyKeys([w]).length)) break;
     const url = new URL('../assets/model/' + name, here);
@@ -280,13 +285,17 @@ async function loadBodyParts(THREE, want) {
     if (!res.ok) throw new Error('model ' + res.status);
     const sub = glbSubset(await res.arrayBuffer(), want);
     if (!sub) continue;
+    await breathe();
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     const gltf = await loader.parseAsync(sub, '');
     gltf.scene.updateMatrixWorld(true);
+    await breathe();
     const p = new THREE.Vector3();
-    gltf.scene.traverse((o) => {
-      if (!o.isMesh || !o.userData || !o.userData.id) return;
+    const found = [];
+    gltf.scene.traverse((o) => { if (o.isMesh && o.userData && o.userData.id) found.push(o); });
+    for (const o of found) {
+      if (performance.now() - slice > 40) { await breathe(); slice = performance.now(); }
       const src = o.geometry.attributes.position, shade = o.geometry.attributes.color;
       const pos = new Float32Array(src.count * 3), ao = new Float32Array(src.count);
       for (let i = 0; i < src.count; i++) {
@@ -296,7 +305,7 @@ async function loadBodyParts(THREE, want) {
       }
       bodyCache.set(o.userData.id + '.' + o.userData.sub, { pos, idx: Uint32Array.from(o.geometry.index.array), ao });
       o.geometry.dispose();
-    });
+    }
   }
   return want.every((w) => bodyKeys([w]).length);
 }
@@ -542,25 +551,40 @@ export function createScope({ stage, controls, side = 'original', split = false,
     const two = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
     const compile = (type, src) => {
       const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('shader: ' + gl.getShaderInfoLog(s));
+      made.push(s);
       return s;
     };
-    let prog = null, buf = null;
-    const texs = [];
+    let prog = null, buf = null, linked = false;
+    const texs = [], made = [];
     try {
       prog = gl.createProgram();
       gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
       gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, GLSL + frag));
       gl.bindAttribLocation(prog, 0, 'p');
       gl.linkProgram(prog);
-      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(prog));
-      gl.useProgram(prog);
       buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0);
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       sh.ok = true;
+      // The driver builds the program in the background. Asking whether it worked makes the page wait for it,
+      // so that is asked only once it says it is done (or straight away where a browser cannot say).
+      const par = gl.getExtension('KHR_parallel_shader_compile'), t0 = performance.now();
+      const finish = () => {
+        linked = true;
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS) && !gl.isContextLost()) {
+          sh.ok = false;
+          console.error('section visual: link: ' + gl.getProgramInfoLog(prog) + made.map((m) => gl.getShaderInfoLog(m)).join(' '));
+        } else gl.useProgram(prog);
+      };
+      const look = () => {
+        if (dead) return;
+        if (par && !gl.isContextLost() && performance.now() - t0 < 8000 && !gl.getProgramParameter(prog, par.COMPLETION_STATUS_KHR)) { setTimeout(look, 16); return; }
+        finish(); pending--; scope.invalidate();
+      };
+      pending++;
+      setTimeout(look, par ? 0 : 60);
     } catch (e) { console.error('section visual: ' + (e.message || e)); }
     const locs = new Map();
     const loc = (n) => { if (!locs.has(n)) locs.set(n, gl.getUniformLocation(prog, n)); return locs.get(n); };
@@ -583,7 +607,7 @@ export function createScope({ stage, controls, side = 'original', split = false,
       values[name + 'Size'] = [img.naturalWidth || img.width, img.naturalHeight || img.height];
     };
     sh.draw = (t = 0) => {
-      if (!sh.ok || gl.isContextLost()) return;
+      if (!sh.ok || !linked || gl.isContextLost()) return;
       gl.viewport(0, 0, el.width, el.height);
       values.uRes = [el.width, el.height]; values.uTime = t; values.uMix = scope.mix; values.uSplit = scope.split ? 1 : 0;
       for (const n in values) {
@@ -631,6 +655,7 @@ export function createScope({ stage, controls, side = 'original', split = false,
     } catch { renderer = null; }
     pending--;
     if (!renderer || dead) { if (renderer) { renderer.dispose(); renderer.forceContextLoss(); } else if (!dead) stage.dataset.nogl = '1'; return null; }
+    renderer.debug.checkShaderErrors = false;            // asking for the log makes the page wait for every shader
     live.gl++; live.canvases++;
     const el = renderer.domElement;
     el.className = 'k-canvas';
@@ -662,7 +687,24 @@ export function createScope({ stage, controls, side = 'original', split = false,
     // Draws each visible side: one view on a phone, Original | Perfect side by side on a wide stage, and a
     // soft wipe between the two while the switch is being flipped. draw(i, aspect) sets the scene (and the
     // camera) up for side i (0 original, 1 perfect); the helper renders it into its box.
+    // The first picture waits for its shaders, built in the background: until then the page stays free to move.
+    let warm = 0;                                          // 0 not asked, 1 building, 2 ready
+    const ready = () => {
+      if (warm === 2) return true;
+      if (warm === 1) return false;
+      warm = 1; pending++;
+      const mats = [...renderer.compile(scene, camera)], t0 = performance.now();
+      const look = () => {
+        if (dead) return;
+        const done = performance.now() - t0 > 8000 || mats.every((m) => { const p = renderer.properties.get(m).currentProgram; return !p || p.isReady(); });
+        if (!done) { setTimeout(look, 16); return; }
+        warm = 2; pending--; scope.invalidate();
+      };
+      setTimeout(look, 0);
+      return false;
+    };
     const sides = (draw) => {
+      if (warm !== 2) { draw(scope.split || scope.mix <= 0.5 ? 0 : 1, scope.w / scope.h); if (!ready()) return; }
       const w = scope.w, hh = scope.h, m = scope.mix;
       const one = (i, vx, vw, sx, sw) => {
         renderer.setViewport(vx, 0, vw, hh); renderer.setScissor(sx, 0, sw, hh);
@@ -675,7 +717,7 @@ export function createScope({ stage, controls, side = 'original', split = false,
       else { one(0, 0, w, w * m, w * (1 - m)); one(1, 0, w, 0, w * m); }
       renderer.setScissorTest(false);
     };
-    return { THREE, renderer, scene, camera, el, render: () => renderer.render(scene, camera), sides };
+    return { THREE, renderer, scene, camera, el, render: () => { if (ready()) renderer.render(scene, camera); }, sides };
   };
 
   // The real anatomical model in a ctx.three stage, lit like the body page. Resolves to null if it cannot load.
@@ -696,7 +738,11 @@ export function createScope({ stage, controls, side = 'original', split = false,
     } catch (e) { console.error('section visual: ' + (e.message || e)); }
     pending--;
     if (!ok || dead) return null;
+    // The heavy steps come one per frame, so the page can paint and answer a tap between them.
+    pending++;
+    const alive = async () => { await breathe(); if (dead) pending--; return !dead; };
     if (lights) {
+      if (!await alive()) return null;
       renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;
       const pm = new THREE.PMREMGenerator(renderer), room = new Room(), rt = pm.fromScene(room, 0.04);
       scene.environment = rt.texture; scene.environmentIntensity = 0.5;
@@ -712,6 +758,7 @@ export function createScope({ stage, controls, side = 'original', split = false,
     const group = new THREE.Group(), mesh = {}, data = {};
     const look = (k) => BODY_LOOK[k] || BODY_LOOK[k.split('.')[0]] || [0xe2d6bd, 0.6, 0];
     for (const [set, solid] of [[S, true], [G, false]]) for (const [name, o] of Object.entries(set)) for (const k of bodyKeys([name])) {
+      if (!await alive()) return null;
       data[k] = bodyCache.get(k);
       const geo = bodyGeometry(THREE, data[k], o), [color, rough, coat, op] = look(k);
       const mat = solid
@@ -726,6 +773,7 @@ export function createScope({ stage, controls, side = 'original', split = false,
       if (!solid) me.renderOrder = 900;
       mesh[k] = me; group.add(me);
     }
+    pending--;
     scene.add(group);
     const box = (name) => { const b = new THREE.Box3(); for (const k in mesh) if (k === name || k.startsWith(name + '.')) { mesh[k].geometry.computeBoundingBox(); b.union(mesh[k].geometry.boundingBox); } return b; };
     return { group, mesh, data, box };
