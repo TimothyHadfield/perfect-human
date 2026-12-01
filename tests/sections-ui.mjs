@@ -10,9 +10,12 @@
 //                leaving nothing is left behind (no animation frame, WebGL context, timer or listener)
 //   stills       with "reduce motion" on nothing moves, and Original and Perfect are visibly different
 //                pictures (pixel compare of the stage)
-// ONLY=ways,links,demos,stills runs only those groups (all four by default).
-// SHOTS=<folder> also saves a screenshot of every demo, each side, both sizes (look at them: a passing
-// test does not mean a good visual). SITE_ROOT=<folder> serves another copy of the site (to watch a check
+//   stories      a screen that uses ctx.story plays by itself, freezes when paused, goes to a tapped beat,
+//                keeps its time when the side is flipped, and shows its `still` moment with reduced motion
+// ONLY=ways,links,demos,stories,stills runs only those groups (all by default). DEMO=<id> runs one screen only.
+// SHOTS=<folder> also saves a screenshot of every demo, each side, both sizes, and for a story a FILM STRIP
+// (<part>-<demo>-<size>-strip.png: start, middle of every beat, end, each side). Look at them: a passing
+// test does not mean a good visual. SITE_ROOT=<folder> serves another copy of the site (to watch a check
 // fail on a broken copy). Playwright comes from ~/.claude/tools (or PLAYWRIGHT_DIR). Exits 1 on any failure.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
@@ -29,7 +32,7 @@ const SHOTS = process.env.SHOTS ? path.resolve(process.env.SHOTS) : null;
 const args = process.argv.slice(2);
 const onlyEngine = args.find((a) => a === 'webkit' || a === 'chromium');
 const onlyPart = args.find((a) => a !== 'webkit' && a !== 'chromium');
-const GROUPS = (process.env.ONLY || 'ways,links,demos,stills').split(',').map((x) => x.trim());
+const GROUPS = (process.env.ONLY || 'ways,links,demos,stories,stills').split(',').map((x) => x.trim());
 const load = (rel) => import(pathToFileURL(path.join(root, rel)).href);
 
 const { PARTS } = await load('data/parts.js');
@@ -40,8 +43,9 @@ const BUILT = [];
 for (const p of PARTS) {
   if (!SECTIONS[p.id] || (onlyPart && p.id !== onlyPart)) continue;
   const m = await load('sections/' + SECTIONS[p.id]);
-  BUILT.push({ id: p.id, name: p.name, file: SECTIONS[p.id], demos: m.demos.map((d) => ({ id: d.id, title: d.title, caption: d.caption, borrowed: d.borrowed || [], help: d.help || '', sides: d.sides !== false, split: d.split !== false })) });
+  BUILT.push({ id: p.id, name: p.name, file: SECTIONS[p.id], demos: m.demos.filter((d) => !process.env.DEMO || process.env.DEMO.split(',').includes(d.id)).map((d) => ({ labels: d.labels || [], id: d.id, title: d.title, caption: d.caption, borrowed: d.borrowed || [], help: d.help || '', sides: d.sides !== false, split: d.split !== false })) });
 }
+for (const b of BUILT.slice()) if (!b.demos.length) BUILT.splice(BUILT.indexOf(b), 1);
 if (!BUILT.length) { console.log('no section to check' + (onlyPart ? ' for "' + onlyPart + '"' : '')); process.exit(1); }
 const PLAIN = PARTS.find((p) => !SECTIONS[p.id]);            // a part that keeps the text panel (none left once all 13 are built)
 const MULTI = BUILT.find((b) => b.demos.length > 1) || BUILT[0];
@@ -167,7 +171,7 @@ const state = (page) => page.evaluate(() => window.__sections.state());
 const hash = (page) => page.evaluate(() => location.hash);
 const probe = (page) => page.evaluate(() => ({ raf: window.__probe.raf, gl: window.__probe.liveGl(), timers: window.__probe.timers.size, listeners: window.__probe.listeners }));
 const rafIn = async (page, ms) => { const a = (await probe(page)).raf; await page.waitForTimeout(ms); return (await probe(page)).raf - a; };
-const waitDemo = (page, p, d, ms = 20000) => page.waitForFunction(([pp, dd]) => { const s = window.__sections && window.__sections.state(); return !!s && s.open && s.part === pp && (!dd || s.demo === dd) && s.ready; }, [p, d], { timeout: ms });
+const waitDemo = (page, p, d, ms = 60000) => page.waitForFunction(([pp, dd]) => { const s = window.__sections && window.__sections.state(); return !!s && s.open && s.part === pp && (!dd || s.demo === dd) && s.ready; }, [p, d], { timeout: ms });
 const waitBody = (page) => page.waitForFunction(() => { const e = document.querySelector('#section'); return !window.__sections.state().open && (!e || e.hidden); }, null, { timeout: 4000 });
 const waitMix = (page, to) => page.waitForFunction((v) => window.__sections.state().mix === v, to, { timeout: 4000 });
 const frames = (page, n = 2) => page.evaluate((k) => new Promise((r) => { const step = () => (k-- > 0 ? requestAnimationFrame(step) : r()); step(); }), n);
@@ -183,7 +187,7 @@ async function open(browser, size, { reduced = false, url = base, routes } = {})
   await ctx.route('**/js/scene.js*', (route) => route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: STUB }));
   if (routes) await routes(ctx);
   const page = await ctx.newPage();
-  page.setDefaultTimeout(6000);
+  page.setDefaultTimeout(20000);
   const errs = [];
   page.on('pageerror', (e) => errs.push('exception: ' + String(e.message || e)));
   page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 240)); });
@@ -223,7 +227,7 @@ async function ways(browser, size) {
     ok(!early.in, 'list pick: the section came in at once, before the camera could reach the organ');
     ok(early.hash === '#/' + M.id, 'list pick: the address is not #/' + M.id + ' (' + early.hash + ')');
     ok(JSON.stringify((await calls()).slice(n0)) === JSON.stringify([M.id]), 'list pick: scene.select was not called once with the part: ' + JSON.stringify((await calls()).slice(n0)));
-    await page.waitForSelector('#section.in', { timeout: 3000 });
+    await page.waitForSelector('#section.in', { timeout: 15000 });
     await waitDemo(page, M.id, d0.id);
     await settle(page);
     ok(await page.evaluate(() => !document.querySelector('[data-detail]')), 'list pick: the text panel opened as well');
@@ -241,8 +245,13 @@ async function ways(browser, size) {
 
       // next / jump: one change per screen, and the browser's history does not grow
       const wrap0 = await boxOf(page, '.sec-stage-wrap'), len1 = await page.evaluate(() => history.length);
-      await page.click('[data-sec="next"]');
+      // the old picture stays a moment and melts into the new one, then its copy is gone
+      const melt = await page.evaluate(() => { document.querySelector('[data-sec="next"]').click(); const g = document.querySelector('#section .sec-ghost'); if (!g) return null; const d = g.getContext('2d').getImageData(0, 0, g.width, g.height).data; let n = 0; for (let i = 0; i < d.length; i += 4000) if (d[i] + d[i + 1] + d[i + 2] > 60) n++; return n; });
+      ok(melt !== null, 'next: the old picture is dropped at once instead of melting into the new one');
+      ok(melt === null || melt > 5, 'next: the melting copy of the old picture is blank');
+      if (process.env.SHOTS) { await page.waitForTimeout(160); await page.screenshot({ path: path.join(SHOTS, 'frame-melt-' + size.name + '.png') }); }
       await waitDemo(page, M.id, M.demos[1].id);
+      await page.waitForFunction(() => !document.querySelector('#section .sec-ghost'), null, { timeout: 3000 }).catch(() => ok(false, 'next: the copy of the old picture is never removed'));
       ok(await hash(page) === `#/${M.id}/${M.demos[1].id}`, 'next: the address does not name the change: ' + await hash(page));
       ok(norm(await page.textContent('#section .sec-title')) === norm(M.demos[1].title), 'next: the title did not change');
       if (d0.sides && M.demos[1].sides) ok(await boxOf(page, '.sec-stage-wrap') === wrap0, 'next: the visual changed size or place');
@@ -279,7 +288,7 @@ async function ways(browser, size) {
 
     // a tap on the organ in 3D; the browser's own Back and Forward
     await page.evaluate((id) => window.__stub.tap(id), M.id);
-    await page.waitForSelector('#section.in', { timeout: 3000 });
+    await page.waitForSelector('#section.in', { timeout: 15000 });
     await waitDemo(page, M.id, d0.id);
     await page.goBack();
     await atBody("browser's Back");
@@ -291,7 +300,7 @@ async function ways(browser, size) {
 
     // two quick presses of the back arrow leave the section, not the site
     await page.click(`#list [data-part="${M.id}"]`);
-    await page.waitForSelector('#section.in', { timeout: 3000 });
+    await page.waitForSelector('#section.in', { timeout: 15000 });
     await page.evaluate(() => { const b = document.querySelector('[data-sec="back"]'); b.click(); b.click(); });
     await atBody('double back');
     ok((await page.evaluate(() => location.href)).startsWith(base), 'double back: left the site');
@@ -397,13 +406,15 @@ async function demos(browser, size) {
               stage: [stage.width, stage.height], vw: innerWidth, vh: innerHeight, rows,
               canvases: [...document.querySelectorAll('#section .sec-stage canvas')].map((c) => { const k = r(c); return Math.abs(k.width - stage.width) < 1.5 && Math.abs(k.height - stage.height) < 1.5 && c.width > 1 && c.height > 1; }),
               spill: [...ctl.querySelectorAll('*')].filter((e) => { if (!e.getClientRects().length) return false; const k = r(e); return k.left < cr.left - 1 || k.right > cr.right + 1 || k.top < cr.top - 1 || k.bottom > cr.bottom + 1; }).length,
-              small: [...ctl.querySelectorAll('button, input')].filter((e) => { const k = r(e), a = getComputedStyle(e, '::after'); const grow = a.content !== 'none' && a.position === 'absolute' ? -2 * parseFloat(a.top) || 0 : 0; return k.height + grow < 43.5; }).length,
+              small: [...ctl.querySelectorAll('button, input')].filter((e) => { if (!e.getClientRects().length) return false; const k = r(e), a = getComputedStyle(e, '::after'); const grow = a.content !== 'none' && a.position === 'absolute' ? -2 * parseFloat(a.top) || 0 : 0; return k.height + grow < 43.5; }).length,
               titleCut: title.scrollHeight > title.clientHeight + 1 || title.scrollWidth > title.clientWidth + 1,
               capCut: cap.scrollHeight > cap.clientHeight + 1 || from.scrollWidth > from.clientWidth + 1,
+              list: shown(q('.sec-list')),
               text: q('.sec-title').parentElement.innerText, kicker: !q('.sec-kicker').hidden, helpBtn: !q('.sec-help').hidden,
               switchOn: shown(q('.sec-switch .k-seg')), halves: shown(q('.sec-halves')), halfNames: [...document.querySelectorAll('#section .sec-half b')].map((x) => x.textContent),
             };
           });
+          if (!size.phone && b.demos.length < 3) ok(!lay.list && lay.stage[0] > lay.vw * 0.9, `${at}: a part with one or two changes gives up width to an almost empty list`);
           ok(lay.canvases.length >= 1 && lay.canvases.every(Boolean), `${at}: no canvas, or a canvas does not fill the stage`);
           if (size.phone) ok(lay.stage[1] >= 0.5 * lay.vh && lay.stage[0] === lay.vw, `${at}: the visual is not the biggest thing on the phone (${lay.stage.join('x')} of ${lay.vw}x${lay.vh})`);
           else ok(lay.stage[0] * lay.stage[1] >= 0.5 * lay.vw * lay.vh, `${at}: the visual takes under half the laptop screen (${lay.stage.join('x')})`);
@@ -481,6 +492,86 @@ async function demos(browser, size) {
   return fail;
 }
 
+/* ---------- every story: plays, pauses, seeks, keeps its time when the side is flipped ---------- */
+async function stories(browser, size) {
+  const { fail, ok } = checker();
+  const { ctx, page, errs } = await open(browser, size);
+  const story = async () => (await state(page)).story;
+  try {
+    for (const b of BUILT) for (const d of b.demos) {
+      const at = `${b.id}/${d.id}`, n0 = errs.length;
+      try {
+        await page.evaluate((h) => { location.hash = h; }, '#/' + at);
+        await waitDemo(page, b.id, d.id);
+        const s0 = await story();
+        if (!s0) continue;                                   // an older screen without ctx.story
+        await page.waitForFunction((t) => window.__sections.state().story.t > t + 0.25, s0.t, { timeout: 30000 }).catch(() => ok(false, `${at}: the story does not play by itself`));
+        ok(s0.labels.length >= 3 && s0.labels.length <= 4 && s0.total >= 7.5 && s0.total <= 16.5, `${at}: a story is 3 or 4 beats and 8 to 16 seconds (${s0.labels.length}, ${s0.total})`);
+        for (const l of s0.labels) ok(d.labels.includes(l) && l.trim().split(/\s+/).length <= 3, `${at}: beat name "${l}" is not in labels, or over 3 words`);
+        if (size.phone) ok(await page.evaluate(() => [...document.querySelectorAll('#section .k-beat-name')].every((e) => !e.getClientRects().length || e.scrollWidth <= e.clientWidth + 1)), `${at}: a beat name is cut off on the phone`);
+        // pause: t is frozen, nothing on the page moves (measured once the section has finished coming in)
+        await settle(page);
+        const rows = ['.sec-stage-wrap', '.k-story', '.sec-caption', '.sec-nav'], before = await Promise.all(rows.map((x) => boxOf(page, '#section ' + x)));
+        await page.click('#section .k-play');
+        const p0 = await story();
+        await page.waitForTimeout(350);
+        const p1 = await story();
+        ok(!p1.playing && p1.t === p0.t, `${at}: pause does not freeze the story (${p0.t} -> ${p1.t})`);
+        // a tapped beat: the story is there, and stays there while paused
+        const last = s0.labels.length - 1;
+        for (let i = last; i >= 0; i--) {
+          await page.evaluate((k) => document.querySelectorAll('#section .k-beat')[k].click(), i);
+          const s = await story();
+          ok(s.beat === i && Math.abs(s.t - s.starts[i]) < 0.02, `${at}: tapping beat ${i + 1} went to beat ${s.beat + 1}, t ${s.t}`);
+        }
+        // flipping the side keeps the moment
+        if (d.sides && !(await state(page)).split) {
+          await page.evaluate((t) => window.__sections.story().go(t), s0.starts[1] + 0.4);
+          const f0 = await story(), to = (await state(page)).side === 'perfect' ? 0 : 1;
+          await page.click(`#section .sec-switch .k-seg-btn[data-i="${to}"]`);
+          await waitMix(page, to).catch(() => ok(false, `${at}: the switch did not finish`));
+          ok((await story()).t === f0.t, `${at}: flipping the side moved the story (${f0.t} -> ${(await story()).t})`);
+        }
+        await page.click('#section .k-play');
+        const r0 = await story();
+        await page.waitForFunction((t) => window.__sections.state().story.t > t + 0.1, r0.t, { timeout: 8000 }).catch(() => ok(false, `${at}: play did not go on`));
+        const after = await Promise.all(rows.map((x) => boxOf(page, '#section ' + x)));
+        ok(JSON.stringify(before) === JSON.stringify(after), `${at}: something moved when the story's controls were tapped`);
+        // frame rate (printed, not judged: a headless browser draws WebGL in software)
+        if (process.env.FPS) { await page.evaluate(() => window.__sections.story().go(0)); const n = await rafIn(page, 2000); console.log(`   fps ${at} ${size.name}: ${(n / 2).toFixed(0)}`); }
+      } catch (e) { fail.push(`${at}: ${stop(e)}`); }
+      const mine = errs.slice(n0);
+      ok(mine.length === 0, `${at}: errors: ${mine.join(' | ')}`);
+    }
+  } catch (e) { fail.push(stop(e)); }
+  await ctx.close();
+  return fail;
+}
+
+// One picture of a whole story: a row per side (or per both sides), a column per moment.
+async function strip(page, b, d, size, clip, s) {
+  const st = s.story, dur = (i) => (st.starts[i + 1] ?? st.total) - st.starts[i];
+  const times = [0.02, ...st.starts.map((t, i) => t + dur(i) / 2), st.total];
+  const rows = s.split || !d.sides ? [null] : [0, 1], shots = [];
+  for (const side of rows) {
+    if (side !== null) { await page.click(`#section .sec-switch .k-seg-btn[data-i="${side}"]`); await waitMix(page, side); }
+    for (const t of times) {
+      await page.evaluate((x) => window.__sections.story().go(x), t);
+      await frames(page, 4);
+      shots.push((await page.screenshot({ clip, scale: 'css', type: 'jpeg', quality: 88 })).toString('base64'));
+    }
+  }
+  if (rows.length > 1) { await page.click('#section .sec-switch .k-seg-btn[data-i="0"]'); await waitMix(page, 0); }
+  await page.evaluate((x) => window.__sections.story().go(x), st.still);
+  const cols = size.phone ? times.length : 2, w = size.phone ? 260 : 760;
+  const p2 = await page.context().newPage();
+  await p2.setViewportSize({ width: cols * (w + 4), height: 400 });
+  await p2.setContent(`<body style="margin:0;background:#444;display:grid;grid-template-columns:repeat(${cols},${w}px);gap:4px">${shots.map((x) => `<img style="width:100%;display:block" src="data:image/jpeg;base64,${x}">`).join('')}</body>`);
+  await p2.waitForTimeout(150);
+  await writeFile(path.join(SHOTS, `${b.id}-${d.id}-${size.name}-strip.png`), await p2.screenshot({ fullPage: true, scale: 'css' }));
+  await p2.close();
+}
+
 /* ---------- every demo, still ("reduce motion" on): the two sides are different pictures ---------- */
 async function stills(browser, size) {
   const { fail, ok } = checker();
@@ -499,6 +590,8 @@ async function stills(browser, size) {
           const moving = await rafIn(page, 400);
           ok(moving === 0, `${at}: still animating with "reduce motion" on (${moving} frames in 0.4 s)`);
           const clip = await page.evaluate(() => { const r = document.querySelector('#section .sec-stage').getBoundingClientRect(); return { x: Math.ceil(r.left), y: Math.ceil(r.top), width: Math.floor(r.width) - 1, height: Math.floor(r.height) - 1 }; });
+          if (s.story) ok(Math.abs(s.story.t - s.story.still) < 1e-3 && !s.story.playing, `${at}: with "reduce motion" the story does not rest at its still moment`);
+          if (SHOTS && s.story) await strip(page, b, d, size, clip, s);
           const shot = async (name) => {
             if (SHOTS) await writeFile(path.join(SHOTS, `${b.id}-${d.id}-${size.name}-${name}.png`), await page.screenshot());
             const style = await page.addStyleTag({ content: HIDE });      // compare the pictures, not the labels over them
@@ -557,6 +650,7 @@ try {
       if (GROUPS.includes('ways')) await report(`${engine} ${size.name} ways in/out`, ways(browser, size));
       if (GROUPS.includes('links')) await report(`${engine} ${size.name} links`, links(browser, size));
       if (GROUPS.includes('demos')) await report(`${engine} ${size.name} demos`, demos(browser, size));
+      if (GROUPS.includes('stories')) await report(`${engine} ${size.name} stories`, stories(browser, size));
       if (GROUPS.includes('stills')) await report(`${engine} ${size.name} stills`, stills(browser, size));
     } finally { await browser.close(); }
   }

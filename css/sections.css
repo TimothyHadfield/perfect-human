@@ -14,11 +14,19 @@
   grid-template-rows: var(--head) 44px minmax(0, 1fr) 48px 56px 52px calc(44px + var(--safe-b));
   grid-template-areas: "top" "title" "stage" "switch" "controls" "caption" "nav";
   background: var(--bg); color: var(--text);
-  opacity: 0; transform: scale(.955); transform-origin: 50% 36%;
-  transition: opacity .22s ease-out, transform .3s cubic-bezier(.2, .8, .2, 1);
+  opacity: 0; transform: scale(.9); transform-origin: 50% 42%;
+  transition: opacity .32s ease-in-out, transform .5s cubic-bezier(.22, .8, .24, 1);
   pointer-events: none;
 }
 .sec.in { opacity: 1; transform: none; pointer-events: auto; }
+/* coming in: the camera has just moved in on the organ, and the picture carries that move on while the rest settles around it */
+.sec .sec-stage { transform: scale(.94); transition: transform .9s cubic-bezier(.16, .8, .2, 1); }
+.sec.in .sec-stage { transform: none; }
+.sec .sec-title, .sec .sec-caption { opacity: 0; transition: opacity .35s ease-out .12s; }
+.sec.in .sec-title, .sec.in .sec-caption { opacity: 1; }
+/* moving between screens: the old picture melts into the new one */
+.sec-ghost { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; animation: sec-melt .55s cubic-bezier(.4, 0, .3, 1) both; }
+@keyframes sec-melt { to { opacity: 0; transform: translateX(calc(var(--dir) * -2.5%)) scale(1.03); } }
 
 /* ---------- top bar: the one back arrow, the part's name ---------- */
 .sec-top { grid-area: top; display: flex; align-items: center; gap: 2px; padding: 0 2px 0 4px; min-width: 0; }
@@ -37,7 +45,7 @@
 .sec-stage-wrap { grid-area: stage; position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--stage); }
 .sec-stage { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
 .k-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.sec-stage.swap > * { animation: sec-fade .24s ease-out both; }
+.sec-stage.swap > * { animation: sec-fade .45s ease-out both; }
 @keyframes sec-fade { from { opacity: 0; } to { opacity: 1; } }
 .sec-stage[data-nogl]::after {
   content: "3D view isn't available on this device";
@@ -166,6 +174,33 @@
 .k-toggle[aria-checked="true"] .k-knob { background: var(--accent); }
 .k-toggle[aria-checked="true"] .k-knob::after { transform: translateX(18px); }
 
+/* ---------- the story bar (ctx.story) and the experiment button (ctx.action) ---------- */
+.k-veil { position: absolute; inset: 0; z-index: 1; background: var(--stage); opacity: 0; pointer-events: none; }
+.sec-stage.swap > .k-veil { animation: none; }
+.sec-controls > .k-story { flex: 3 1 0; display: flex; align-items: center; gap: 6px; min-width: 0; height: 52px; }
+.k-play { flex: none; width: 44px; height: 44px; margin-left: -8px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--text); cursor: pointer; touch-action: manipulation; }
+.k-play svg { width: 24px; height: 24px; fill: currentColor; }
+.k-beats { flex: 1 1 0; display: flex; gap: 5px; min-width: 0; }
+.k-beat { position: relative; flex: 1 1 0; min-width: 0; height: 44px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; text-align: left; touch-action: manipulation; }
+.k-beat-bar { position: absolute; left: 0; right: 0; top: 12px; height: 5px; border-radius: 3px; background: #323a4e; overflow: hidden; }
+.k-beat-fill { position: absolute; inset: 0; background: var(--muted); transform: scaleX(0); transform-origin: 0 50%; }
+.k-beat.turn .k-beat-bar { background: #2b5750; }
+.k-beat.turn .k-beat-fill { background: var(--accent); }
+.k-beat-name { position: absolute; left: 1px; right: 0; top: 21px; font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .2s ease; }
+.k-beat[aria-current="true"] { color: var(--text); }
+.k-beat.turn[aria-current="true"] { color: var(--accent); }
+.k-beat:focus-visible, .k-play:focus-visible { outline-offset: -4px; }
+.sec-controls > .k-action { flex: none; height: 44px; padding: 0 16px; border: 0; border-radius: 13px; background: var(--accent); color: #06231d; font: inherit; font-size: 14px; font-weight: 650; white-space: nowrap; cursor: pointer; touch-action: manipulation; transition: transform .08s ease, opacity .15s ease; }
+.k-action:active { transform: scale(.96); }
+.k-action:disabled { opacity: .4; cursor: default; }
+/* a story next to a slider or stepper on a phone: the beats shrink to one line along the top of the row */
+@media (max-width: 899px) {
+  .sec-controls:has(.k-story):has(.k-slider, .k-seg) { position: relative; gap: 4px; }
+  .sec-controls:has(.k-slider, .k-seg) > .k-story { flex: none; width: 40px; }
+  .sec-controls:has(.k-slider, .k-seg) > .k-story .k-beats { display: none; }
+  .sec-controls:has(.k-slider, .k-seg) > .k-story::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--accent); transform: scaleX(var(--all, 0)); transform-origin: 0 50%; }
+}
+
 /* ---------- laptop: the part's changes at the left, the visual wide ---------- */
 @media (min-width: 900px) {
   .sec {
@@ -173,6 +208,14 @@
     grid-template-rows: var(--head) 54px minmax(0, 1fr) 84px;
     grid-template-areas: "top top top top" "list title title title" "list stage stage stage" "nav switch controls caption";
   }
+  .sec.few {
+    grid-template-columns: auto minmax(280px, 520px) minmax(0, 1fr) auto;
+    grid-template-areas: "top top top top" "title title title title" "stage stage stage stage" "switch controls caption nav";
+  }
+  .sec.few .sec-list { display: none; }
+  .sec.few .sec-nav { background: none; padding: 0 16px 0 0; }
+  .sec.few .sec-dots { display: flex; }
+  .sec.few.single .sec-nav { display: none; }
   .sec-top { padding: 0 8px 0 10px; }
   .sec-part { font-size: 18px; }
   .sec-title, .sec-title.long { padding: 0 24px; font-size: 19px; line-height: 24px; max-height: 48px; white-space: nowrap; text-overflow: ellipsis; }
@@ -204,5 +247,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sec { transition: none; }
+  .sec, .sec .sec-stage, .sec .sec-title, .sec .sec-caption { transition: none; }
+  .sec-ghost { display: none; }
 }

@@ -177,6 +177,20 @@ async function nerve(ctx) {
 
 At most **two WebGL contexts per demo** (the body's own scene holds one more; iPhones give a page only a few).
 
+### Stories (since 2026-11-30: every screen; the standard is [story-plan.md](story-plan.md))
+
+| Call | Use |
+|---|---|
+| `ctx.story([{ label, s, turn }], { hold, still, veil })` | One clock for both sides, with its play button and beats in the control row. **Call it before `ctx.canvas2d` / `ctx.loop`.** Fields: `t, beat, k, seed, playing, total, starts`; `at(i, easing)`, `span(a, b, easing)`, `seek(i)`, `go(seconds)`, `play()`, `pause()`, `hold(seconds)`. 3 or 4 beats, 8 to 16 s. Beat names go in `labels`; they must fit their segment on a phone (about 8 letters with 4 beats). `still`: where it rests with reduced motion (pick a moment after the turning point). The loop's seam is a short dip to dark, done for you (`veil: false` if the end meets the start). The clock waits until the demo is ready. `mount` may stay `async`: call `ctx.story` first, then load. |
+| `ctx.action({ label, onPress })` | The one experiment button. Returns `{ el, set(label), enabled(on) }`. |
+| `ctx.cam2d([{ at, x, y, zoom }])` | `apply(g, view, t)` moves the 2D drawing (inside your own `g.save()`/`g.restore()`); `(x, y)` is the point to centre as a share of the view; `at(t)`, `point(view, t, px, py)`. It glides through keys; two equal keys hold still. |
+| `ctx.cam3(camera, [{ at, pos, look, fov }], { turn, yaw, pitch })` | `apply(t, aspect)`. Frame keys for a square view; a narrower one widens the lens. Dragging the stage turns the view and it swings back (do not add your own orbit; `turn: false` to switch off). |
+| `await ctx.body(s3, { show, ghost, lights })` | The real anatomical model (`human.glb`, `lungs.glb`), lit like the body page; `null` if it cannot load. Each list is names (`'eyes'` or `'eyes.iris'`; `skin`, `skull`, `ribs`, `girdle`, `organs` too) or `{ name: { color, rough, coat, opacity, gain, base, power, floor, keep(x,y,z), move(p) } }`. Returns `{ group, mesh, box(name), data }`. Metres, y up, feet at 0, z to the front, +x the body's left. |
+| `s3.sides((i, aspect) => ...)` | Renders the 3D stage once per visible side (side by side on a wide stage, a wipe while the switch is flipped), so a 3D demo needs no `split: false`. Set the scene and camera up for side `i` inside. |
+
+With a slider or stepper next to a story, a phone shows only the play button and one thin line; a laptop shows everything. Tests: the `stories` group, and `SHOTS` writes a film strip per screen; `DEMO=<id>` runs one screen.
+Draw from `st.t` only (seed random things once): with reduced motion, and in the film strip, `dt` is 0.
+
 ### Controls and input
 
 | Call | Use |
@@ -268,6 +282,8 @@ Known gaps in the frame and kit, not blockers: the control row takes one main co
 Status: **built** or **open**. The idea column is a starting point, not an order; the rules of section 5 are. "Caption" means a line that is shown as a caption rather than given its own screen.
 
 ### Eyes (built, `sections/eyes.js`)
+
+Rebuilt as stories on 2026-11-30 (scripts in [story-plan.md](story-plan.md)); Lungs too. The Visual column describes the first versions.
 
 | Line | Kind | Visual | Status |
 |---|---|---|---|

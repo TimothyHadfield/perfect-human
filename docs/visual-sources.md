@@ -13,7 +13,11 @@ A builder who adds a section adds a block here, in the same shape.
 
 ---
 
-## Eyes (`sections/eyes.js`, `sections/eyes/eye.js`, `sections/eyes/photo.js`)
+## Eyes (`sections/eyes.js`, `sections/eyes/globe.js`, `sections/eyes/photo.js`, `sections/eyes/scenes.js`)
+
+Rebuilt as stories on 2026-11-30. Where a block below describes an older picture (schematic eye, dragged
+dot, field map, rainbow), the science and the source still hold; the picture is now the story in
+[story-plan.md](story-plan.md).
 
 ### Photos
 
@@ -22,7 +26,10 @@ required by any of these licences; none is shown on the site.
 
 | File | Used in | Source | Author | Licence |
 |---|---|---|---|---|
-| `assets/sections/eyes/valley.jpg` | acuity | https://commons.wikimedia.org/wiki/File:Leutasch_Kirchplatzl_pano.jpg | Dirk Schmidt | CC0 |
+| `assets/sections/eyes/vista.jpg` | acuity, lungs (the run) | https://commons.wikimedia.org/wiki/File:View_of_Arapaho_National_Wildlife_Refuge_(5982766788).jpg | U.S. Fish and Wildlife Service | Public domain (U.S. federal work) |
+| `assets/sections/eyes/hare.jpg` | acuity (the far animal) | https://commons.wikimedia.org/wiki/File:White-tailed_jackrabbit_at_Arapaho_National_Wildlife_Refuge_(48249785181).jpg | USFWS Mountain-Prairie | Public domain (U.S. federal work) |
+| `assets/sections/eyes/sky.jpg` | blind-spot, underwater, options | https://commons.wikimedia.org/wiki/File:The_sky_is_beautiful_with_cumulus_clouds.jpg | Nana Hemaa N.A | CC0 |
+| `assets/sections/eyes/eagle.webp` | blind-spot, options (cut out) | https://commons.wikimedia.org/wiki/File:Golden_Eagle_Soaring_on_Seedskadee_NWR_(12780167083).jpg | USFWS Mountain-Prairie | Public domain (U.S. federal work) |
 | `assets/sections/eyes/flower.jpg` | uv (UV view) | https://commons.wikimedia.org/wiki/File:Black-eyed_Susan_-_DPLA_-_8745e1e892bf83ea3a16411f4d8b179f.jpg | U.S. Fish and Wildlife Service, National Conservation Training Center | Public domain (U.S. federal work) |
 | `assets/sections/eyes/shallows.jpg` | uv (polarization view) | https://commons.wikimedia.org/wiki/File:Reef_fish,_trevally_at_Midway_coral_(53968211907).jpg | USFWS Pacific | Public domain (U.S. federal work) |
 | `assets/sections/eyes/clearing.jpg` | night | https://commons.wikimedia.org/wiki/File:Serene_Deer_Grazing_in_a_Woodland_Clearing.jpg | Kikod91670 | CC0 |
@@ -87,21 +94,21 @@ Every simulation is an illustration of a mechanism, not a measurement. What is s
 
 | Demo | Value | Used for |
 |---|---|---|
-| blind-spot | optic disc at 15° from the centre of gaze, about 3° half-width | where the dot vanishes |
-| acuity | 5.0 vs 2.0 photo pixels per receptor (a factor of 2.5; the notes say ~2–3x) | sharpness of each side |
-| flicker | fusion at 60 Hz (in the notes) vs 140 Hz; slider range 10–160 Hz; on-screen rate 0.7–2.1 flashes a second | when the lamp looks steady |
-| lens | focus needed 4.6 to 0.25 dioptres by distance; focus available 12 down to 0.7 dioptres with age (Original), 12 at every age (Perfect) | blur of the page |
-| uv | bullseye radius 0.27–0.36 of the flower; glare strength 0.36–0.8 | false-colour UV pattern, glare |
-| night | brightness at the darkest setting 0.17 (Original) vs 0.66 (Perfect); gamma 0.62 | how much is seen |
-| underwater | blur radius 13 px below the waterline (Original) | blur |
-| options | each human eye about 155° with 120° shared; side-facing eyes 182° each with a 24° overlap in front; independent eyes 160° each | the field map |
-| mantis | 3 nm (human) vs 22 nm (mantis shrimp) apart before two colours look different; receptor peaks 420/534/564 nm; twelve peaks 25 nm apart | "Same" or "Different" |
+| blind-spot | optic disc drawn about 24° round the back, larger than life; the blind patch in the sky is drawn many times its real size (about 5° across) so that a bird fits inside it | where the bird vanishes |
+| acuity | 2.1 vs 0.84 photo pixels per receptor (a factor of 2.5; the notes say ~2–3x); the animal is about 80 photo pixels long, larger than at its real distance | sharpness of each side |
+| flicker | fusion at 60 Hz (in the notes) vs 140 Hz; slider range 10–160 Hz; the light on screen swells about once a second and never flashes | when the blades fuse |
+| lens | the old lens keeps about an eighth of its bulge (Original); the focus then falls about one eye radius behind the retina | focus point, blur of the page |
+| uv | bullseye radius 0.27–0.36 of the flower | false-colour UV pattern |
+| night | brightness in the dark 0.6 (Original) vs 0.86 (Perfect); a sixth of the light caught on the first pass | how much is seen |
+| underwater | blur radius 26 px (Original); before the lens squeezes, the Perfect side has about half of it | blur |
+| options | each human eye about 155° with 120° shared; side-facing eyes 182° each with a 24° overlap in front; independent eyes 160° each | the sheets of light |
+| mantis | the beads are 568 and 588 nm, the experiment's odd one 7 nm off; receptor peaks 420/534/564 nm; twelve peaks 25 nm apart | the tubes' fill |
 
 ---
 
 ## Lungs (`sections/lungs.js`)
 
-No photos: everything is drawn in code.
+No photos of its own: the real anatomical model, plus `vista.jpg` (listed under Eyes) behind the runner.
 
 ### Science
 
@@ -118,7 +125,7 @@ No photos: everything is drawn in code.
 
 | Demo | Value | Used for |
 |---|---|---|
-| one-way | breathing rate 0.11–0.5 breaths a second | the "Breathing" slider |
-| one-way | 60 particles per breath | drawing density |
-| one-way | about a fifth of each air sac's air leaves per breath (Original) | how slowly used air clears |
-| one-way | half of each breath goes to the rear air sac, half straight through the lung (Perfect) | the two-breath path |
+| one-way | one breath every 6.4 s; 560 grains of air | the pace and density of the drawing |
+| one-way | about 60% of the new air leaves again on the same breath (Original) | used air left behind |
+| one-way | the blood reddens to about a third of the Perfect side's change (Original) | the exchange surface |
+| one-way | the runner's stride slows by about a third over five seconds (Original) | the run |
