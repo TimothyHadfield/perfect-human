@@ -382,7 +382,11 @@ async function nerve(ctx) {
   const s3 = await ctx.three({ fov: 26 });
   if (!s3) return null;
   const { THREE, scene, camera, renderer } = s3;
-  const body = await M.loadBody(ctx, THREE, ['throat.cartilage', 'throat.windpipe', 'throat.foodpipe', 'lungs.airways', 'organs.heart', 'spine.bone', 'spine.disc', 'brain.stem', 'skull.bone', 'skin.skin']);
+  // the heavy steps come in pieces, so the page can paint and answer a tap between them
+  const pause = await M.kitBreathe(import.meta.url);
+  let slice = performance.now();
+  const alive = async () => { if (performance.now() - slice > 30) { await pause(); slice = performance.now(); } return !ctx.dead; };
+  const body = await M.loadBody(ctx, THREE, ['throat.cartilage', 'throat.windpipe', 'throat.foodpipe', 'lungs.airways', 'organs.heart', 'spine.bone', 'spine.disc', 'brain.stem', 'skull.bone', 'skin.skin'], pause);
   if (!body) { if (!ctx.dead) ctx.stage.dataset.nogl = '1'; return null; }
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x1c1620, 1.5));
@@ -392,15 +396,20 @@ async function nerve(ctx) {
   const add = (name, mat, opt) => { const m = new THREE.Mesh(M.geometry(THREE, body[name], opt), mat); scene.add(m); return m; };
   const chest = (lo) => ({ keep: (x, y) => y > lo });
   add('skin.skin', M.glass(THREE, 0x8fb4e8, 0.5), { keep: (x, y) => y > 1.2 && Math.abs(x) < 0.21 }).renderOrder = 5;
+  if (!await alive()) return null;
   add('skull.bone', M.glass(THREE, 0xe8dcc0, 0.3, 1.8)).renderOrder = 4;
+  if (!await alive()) return null;
   add('spine.bone', M.tissue(THREE, 0x8e8a80, { roughness: 0.75 }), chest(1.235));
   add('spine.disc', M.tissue(THREE, 0x6f7c86, { roughness: 0.7 }), chest(1.235));
+  if (!await alive()) return null;
   add('brain.stem', M.tissue(THREE, 0xe0c2ad));
   add('throat.foodpipe', M.tissue(THREE, 0xa9645c), chest(1.235));
   add('throat.windpipe', M.tissue(THREE, 0xdcbcb0));
+  if (!await alive()) return null;
   add('lungs.airways', M.tissue(THREE, 0xd9c6bd), chest(1.3));
   add('organs.heart', M.tissue(THREE, 0xa0504e));
   const box = add('throat.cartilage', M.tissue(THREE, 0xd4dcdc, { emissive: 0xffe9a0, emissiveIntensity: 0 }));
+  if (!await alive()) return null;
 
   const curve = (pts) => new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])), false, 'centripetal');
   const artery = new THREE.MeshStandardMaterial({ color: 0xb23a42, roughness: 0.42 });

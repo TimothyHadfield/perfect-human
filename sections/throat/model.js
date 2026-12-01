@@ -25,9 +25,15 @@ function subset(buf, want) {
   return out.buffer;
 }
 
-// loadBody(ctx, THREE, ['throat.cartilage', 'organs.heart']) -> { 'throat.cartilage': part, ... } or null.
-// A part is plain arrays; make a mesh from it with geometry().
-export async function loadBody(ctx, THREE, want) {
+// The kit's own breathe() ("let the page paint and answer a tap before the next heavy step"), taken from the
+// copy of the kit the page already runs: the same address and version as the section that asks.
+//   const pause = await kitBreathe(import.meta.url);  await pause();
+export const kitBreathe = (from) => { const u = new URL(from); return import(new URL('../js/kit.js' + u.search, u).href).then((k) => k.breathe); };
+
+// loadBody(ctx, THREE, ['throat.cartilage', 'organs.heart'], pause) -> { 'throat.cartilage': part, ... } or null.
+// A part is plain arrays; make a mesh from it with geometry(). pause = the kit's breathe: the heavy steps
+// then come in pieces, so the page never stands still while a screen opens.
+export async function loadBody(ctx, THREE, want, pause = null) {
   const need = want.filter((k) => !cache.has(k));
   if (need.length) {
     try {
@@ -38,11 +44,16 @@ export async function loadBody(ctx, THREE, want) {
       if (!res.ok) throw new Error('model ' + res.status);
       const loader = new GLTFLoader();
       loader.setMeshoptDecoder(MeshoptDecoder);
-      const gltf = await loader.parseAsync(subset(await res.arrayBuffer(), need), '');
+      const buf = subset(await res.arrayBuffer(), need);
+      if (pause) await pause();
+      const gltf = await loader.parseAsync(buf, '');
       gltf.scene.updateMatrixWorld(true);
-      const p = new THREE.Vector3();
-      gltf.scene.traverse((o) => {
-        if (!o.isMesh || !o.userData || !o.userData.id) return;
+      if (pause) await pause();
+      const p = new THREE.Vector3(), found = [];
+      gltf.scene.traverse((o) => { if (o.isMesh && o.userData && o.userData.id) found.push(o); });
+      let slice = performance.now();
+      for (const o of found) {
+        if (pause && performance.now() - slice > 40) { await pause(); slice = performance.now(); }
         const src = o.geometry.attributes.position, shade = o.geometry.attributes.color;
         const pos = new Float32Array(src.count * 3), ao = new Float32Array(src.count);
         for (let i = 0; i < src.count; i++) {
@@ -52,7 +63,7 @@ export async function loadBody(ctx, THREE, want) {
         }
         cache.set(o.userData.id + '.' + o.userData.sub, { pos, idx: Uint32Array.from(o.geometry.index.array), ao });
         o.geometry.dispose();
-      });
+      }
     } catch (e) { console.error('section visual: ' + (e.message || e)); return null; }
   }
   if (ctx.dead) return null;
@@ -122,58 +133,6 @@ export function glowTexture(THREE, stops = [[0, 'rgba(255,255,255,1)'], [0.25, '
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
-}
-
-// Turning the view with a finger. The camera circles `target`; a touch that hardly moves is a tap.
-//   const view = orbit(ctx, camera, { target: [0, 1.4, 0], size: [0.3, 0.4], yaw: 0.3, onTap(p) {} });
-//   view.place(aspect)   before each render: puts the camera so a box of `size` (metres) fills the view
-export function orbit(ctx, camera, { target, size, yaw = 0, pitch = 0.05, yawRange = [-1.3, 1.3], pitchRange = [-0.35, 0.5], sway = 0.1, onTap = null, margin = 1.08 }) {
-  const { clamp } = ctx.kit;
-  const st = { yaw, pitch, held: false, idle: 0 };
-  let from = null, moved = 0;
-  ctx.drag(ctx.stage, {
-    start: (p) => { from = { x: p.x, y: p.y, yaw: st.yaw, pitch: st.pitch }; moved = 0; st.held = true; },
-    move: (p) => {
-      moved = Math.max(moved, Math.hypot(p.x - from.x, p.y - from.y));
-      st.yaw = clamp(from.yaw - (p.x - from.x) * 0.008, yawRange[0], yawRange[1]);
-      st.pitch = clamp(from.pitch + (p.y - from.y) * 0.006, pitchRange[0], pitchRange[1]);
-    },
-    end: (p) => { st.held = false; st.idle = 0; if (moved < 7 && onTap) onTap(p); },
-  });
-  const tanF = Math.tan(camera.fov * Math.PI / 360);
-  return {
-    st,
-    place(aspect, t = 0) {
-      const a = st.yaw + (ctx.reducedMotion ? 0 : sway * Math.sin(t * 0.35)), b = st.pitch;
-      const d = margin * Math.max(size[1] / 2 / tanF, size[0] / 2 / (tanF * aspect)) + size[0] * 0.5;
-      camera.aspect = aspect;
-      camera.position.set(target[0] + d * Math.sin(a) * Math.cos(b), target[1] + d * Math.sin(b), target[2] + d * Math.cos(a) * Math.cos(b));
-      camera.lookAt(target[0], target[1], target[2]);
-      camera.updateProjectionMatrix();
-      camera.updateMatrixWorld();
-    },
-  };
-}
-
-// Draws the stage once per visible side: one view on a phone, Original | Perfect side by side on a wide
-// stage. draw(mix, i, aspect) sets the scene up for that side (mix 0 = original ... 1 = perfect, eased
-// when the switch is flipped) and the helper renders it into its half.
-export function renderSides(ctx, s3, draw) {
-  const { renderer, scene, camera } = s3;
-  const w = ctx.w, h = ctx.h;
-  if (!ctx.split) {
-    renderer.setScissorTest(false); renderer.setViewport(0, 0, w, h);
-    draw(ctx.mix, ctx.mix > 0.5 ? 1 : 0, w / h);
-    renderer.render(scene, camera);
-    return;
-  }
-  renderer.setScissorTest(true);
-  for (let i = 0; i < 2; i++) {
-    renderer.setViewport(i * w / 2, 0, w / 2, h); renderer.setScissor(i * w / 2, 0, w / 2, h);
-    draw(i, i, w / 2 / h);
-    renderer.render(scene, camera);
-  }
-  renderer.setScissorTest(false);
 }
 
 // Where a point of the 3D scene is on the stage, in CSS px (for a label drawn on a 2D canvas over it).

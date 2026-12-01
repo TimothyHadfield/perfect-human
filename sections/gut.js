@@ -203,8 +203,12 @@ async function fat(ctx) {
   // Which skin is arm? Below the armpit an arm is a piece of its own: cut the mesh at a height, and the pieces
   // that never come near the middle of the body and reach down past the waist are the two arms.
   const gp = skin.geometry.attributes.position, gi = skin.geometry.index ? skin.geometry.index.array : null, nv = gp.count, isArm = new Float32Array(nv);
-  let cut = 0, armX = 0.2;
+  // (each cut is a pass over the whole skin: the page gets to paint and answer a tap between them)
+  const pause = await M.kitBreathe(import.meta.url);
+  let cut = 0, armX = 0.2, slice = performance.now();
+  const alive = async () => { if (performance.now() - slice > 30) { await pause(); slice = performance.now(); } return !ctx.dead; };
   for (let c = 1.42; gi && c > 1.18 && !cut; c -= 0.01) {
+    if (!await alive()) return null;
     const par = new Int32Array(nv);
     for (let i = 0; i < nv; i++) par[i] = i;
     const find = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
@@ -223,6 +227,7 @@ async function fat(ctx) {
   // right up to its inner side; above it the two sides blend across the middle of the body.
   const crotch = { value: 0.81 };
   for (let c = 0.92, done = false; gi && c > 0.7 && !done; c -= 0.01) {
+    if (!await alive()) return null;
     const par = new Int32Array(nv);
     for (let i = 0; i < nv; i++) par[i] = i;
     const find = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };

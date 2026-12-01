@@ -348,7 +348,7 @@ async function radiator(ctx) {
   const s3 = await ctx.three({ fov: 24 });
   if (!s3) return null;
   const { THREE, scene, camera, renderer } = s3;
-  const body = await M.loadBody(ctx, THREE, ['skin.skin', 'ears.ear']);
+  const body = await M.loadBody(ctx, THREE, ['skin.skin', 'ears.ear'], await M.kitBreathe(import.meta.url));   // loaded in pieces: the page stays free
   if (!body) { if (!ctx.dead) ctx.stage.dataset.nogl = '1'; return null; }
   renderer.setClearColor(0x06031a, 1);
   const END = st.total + 0.5;
