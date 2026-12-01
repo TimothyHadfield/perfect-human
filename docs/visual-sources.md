@@ -258,7 +258,7 @@ liver-cell screen is drawn in code.
 | fat | the belly, hips and thighs swell by up to 5 cm (carbohydrate) or 4 mm (fat) | the picture of bulk. Not a measured body shape |
 | fat | eleven stairs of 17 cm; the heavy climber's pace falls by about three quarters from 6.4 s | the story |
 | vitamin-c | the line is drawn with four enzymes; the real pathway has more steps | the picture |
-| vitamin-c | a new piece every 1.25 s | the story |
+| vitamin-c | a new piece every 1 s | the story |
 | power | heat made: 1 piece of 10 at rest, 10 at full effort (the notes' 10x) | the "Heat made" bar |
 | power | heat shed tops out at 5.5 pieces of 10 | the "Heat shed" bar. Not a measured limit: the notes say only that heat is the limit |
 | power | heat scale 0–1 with no unit; breathing 0.25 a second at rest, about 1 at full effort; 1.5 leg strokes a second | the colours, the chest and the rocking trunk |

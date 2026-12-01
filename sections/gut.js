@@ -219,16 +219,28 @@ async function fat(ctx) {
   if (cut) for (let i = 0; i < nv; i++) if (gp.getY(i) >= cut) isArm[i] = smooth(armX - 0.05, armX - 0.01, Math.abs(gp.getX(i))) * (1 - smooth(cut + 0.1, cut + 0.16, gp.getY(i)));   // the shoulder, above the cut
   skin.geometry.setAttribute('aArm', new THREE.BufferAttribute(isArm, 1));
   const shoulder = { value: new THREE.Vector3(armX + 0.03, (cut || 1.36) + 0.07, hi[1]) };
+  // Where do the legs part? The highest cut below which two pieces reach the floor. Under it a leg is all leg,
+  // right up to its inner side; above it the two sides blend across the middle of the body.
+  const crotch = { value: 0.81 };
+  for (let c = 0.92, done = false; gi && c > 0.7 && !done; c -= 0.01) {
+    const par = new Int32Array(nv);
+    for (let i = 0; i < nv; i++) par[i] = i;
+    const find = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+    for (let k = 0; k < gi.length; k += 3) if (gp.getY(gi[k]) < c && gp.getY(gi[k + 1]) < c && gp.getY(gi[k + 2]) < c) { par[find(gi[k])] = find(gi[k + 1]); par[find(gi[k + 1])] = find(gi[k + 2]); }
+    const feet = new Set();
+    for (let i = 0; i < nv; i++) if (gp.getY(i) < 0.2) feet.add(find(i));
+    if (feet.size >= 2) { crotch.value = c; done = true; }
+  }
   skin.material.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uSwell: swell, uGlowing: glowing, uLegs: legs, uArms: arms, uHip: hip, uKnee: knee, uShoulder: shoulder });
-    sh.vertexShader = `attribute float aArm; uniform float uSwell; uniform vec4 uLegs; uniform float uArms; uniform vec3 uHip; uniform vec3 uKnee; uniform vec3 uShoulder; varying float vStore;
+    Object.assign(sh.uniforms, { uSwell: swell, uGlowing: glowing, uLegs: legs, uArms: arms, uHip: hip, uKnee: knee, uShoulder: shoulder, uCrotch: crotch });
+    sh.vertexShader = `attribute float aArm; uniform float uSwell; uniform vec4 uLegs; uniform float uArms; uniform vec3 uHip; uniform vec3 uKnee; uniform vec3 uShoulder; uniform float uCrotch; varying float vStore;
       vec3 rx(vec3 d, float a) { float c = cos(a), s = sin(a); return vec3(d.x, c * d.y - s * d.z, s * d.y + c * d.z); }
       // v = a point of the resting body (pt 1) or a direction at it (pt 0), moved to where the stride puts it
       vec3 pose(vec3 p, vec3 v, float pt) {
         float sd = p.x < 0.0 ? -1.0 : 1.0;
         vec2 bend = sd > 0.0 ? uLegs.xy : uLegs.zw;                              // this leg: thigh forward, knee folded
         float arm = aArm * (1.0 - smoothstep(uShoulder.y - 0.2, uShoulder.y + 0.02, p.y));
-        float leg = smoothstep(0.0, 0.04, abs(p.x)) * (1.0 - aArm);
+        float leg = mix(1.0, smoothstep(0.0, 0.04, abs(p.x)), smoothstep(uCrotch - 0.04, uCrotch + 0.02, p.y)) * (1.0 - aArm);
         float wk = (1.0 - smoothstep(uKnee.y - 0.07, uKnee.y + 0.07, p.y)) * leg, wh = (1.0 - smoothstep(uHip.y - 0.1, uHip.y + 0.05, p.y)) * leg;
         vec3 kp = pt * vec3(sd * uKnee.x, uKnee.y, uKnee.z), hp = pt * vec3(sd * uHip.x, uHip.y, uHip.z), sp = pt * vec3(sd * uShoulder.x, uShoulder.y, uShoulder.z);
         v = kp + rx(v - kp, bend.y * wk);
