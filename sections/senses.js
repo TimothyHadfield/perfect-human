@@ -528,7 +528,7 @@ export const demos = [
     id: 'righting', title: 'Cat righting reflex.',
     borrowed: ['Cat'],
     help: 'Drag to look from another side.',
-    labels: ['Slip', 'Twist', 'Landing', 'Slow motion'],
+    labels: ['Slip', 'Shoulders', 'Hips', 'Landing', 'Slow motion'],
     mount: righting,
   },
   {
