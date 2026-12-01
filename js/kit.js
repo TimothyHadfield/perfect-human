@@ -551,25 +551,40 @@ export function createScope({ stage, controls, side = 'original', split = false,
     const two = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
     const compile = (type, src) => {
       const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('shader: ' + gl.getShaderInfoLog(s));
+      made.push(s);
       return s;
     };
-    let prog = null, buf = null;
-    const texs = [];
+    let prog = null, buf = null, linked = false;
+    const texs = [], made = [];
     try {
       prog = gl.createProgram();
       gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
       gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, GLSL + frag));
       gl.bindAttribLocation(prog, 0, 'p');
       gl.linkProgram(prog);
-      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(prog));
-      gl.useProgram(prog);
       buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0);
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       sh.ok = true;
+      // The driver builds the program in the background. Asking whether it worked makes the page wait for it,
+      // so that is asked only once it says it is done (or straight away where a browser cannot say).
+      const par = gl.getExtension('KHR_parallel_shader_compile'), t0 = performance.now();
+      const finish = () => {
+        linked = true;
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS) && !gl.isContextLost()) {
+          sh.ok = false;
+          console.error('section visual: link: ' + gl.getProgramInfoLog(prog) + made.map((m) => gl.getShaderInfoLog(m)).join(' '));
+        } else gl.useProgram(prog);
+      };
+      const look = () => {
+        if (dead) return;
+        if (par && !gl.isContextLost() && performance.now() - t0 < 8000 && !gl.getProgramParameter(prog, par.COMPLETION_STATUS_KHR)) { setTimeout(look, 16); return; }
+        finish(); pending--; scope.invalidate();
+      };
+      pending++;
+      setTimeout(look, par ? 0 : 60);
     } catch (e) { console.error('section visual: ' + (e.message || e)); }
     const locs = new Map();
     const loc = (n) => { if (!locs.has(n)) locs.set(n, gl.getUniformLocation(prog, n)); return locs.get(n); };
@@ -592,7 +607,7 @@ export function createScope({ stage, controls, side = 'original', split = false,
       values[name + 'Size'] = [img.naturalWidth || img.width, img.naturalHeight || img.height];
     };
     sh.draw = (t = 0) => {
-      if (!sh.ok || gl.isContextLost()) return;
+      if (!sh.ok || !linked || gl.isContextLost()) return;
       gl.viewport(0, 0, el.width, el.height);
       values.uRes = [el.width, el.height]; values.uTime = t; values.uMix = scope.mix; values.uSplit = scope.split ? 1 : 0;
       for (const n in values) {
