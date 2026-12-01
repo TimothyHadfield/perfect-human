@@ -156,7 +156,10 @@ jigsaw picture are drawn in code.
   fast impulse conduction of shrimp myelinated axons", *Journal of Experimental Biology* 202:1979–1989;
   Hartline & Colman 2007, *Current Biology* 17:R29–R35). In ordinary vertebrate myelin the distance
   between nodes shrinks with the fiber's width, so a thin fiber is slow (Waxman 1980, *Muscle & Nerve*
-  3:141–150).
+  3:141–150). The fiber is drawn inside the real arm, from the shoulder to the palm; a flame is
+  lit under the hand, the signal to pull away runs down the fiber, and the arm moves when it arrives
+  (the withdrawal reflex, Kandel et al.; only its last leg, to the muscle, is drawn, and the bend is
+  drawn at the elbow).
 - **organs** — About two thirds of an octopus's neurons are in its arms, which work out much of their
   own movement and touch (Hochner 2012, "An embodied view of octopus neurobiology", *Current Biology*
   22:R887–R892). The human routes drawn are the textbook ones: eye to the back of the cortex, ear to
@@ -166,6 +169,8 @@ jigsaw picture are drawn in code.
   (Taylor & Lyman 1972, "Heat storage in running antelopes: independence of brain and body
   temperatures", *American Journal of Physiology* 222:114–117; Mitchell et al. 2002, *Comparative
   Biochemistry and Physiology B* 131:571–585). Humans have no such net. The 40°C line is Tim's.
+  The vessels are drawn as tubes with the blood moving inside; a vessel's colour is its blood's
+  temperature.
 - **power** — A picture of Tim's line, not a measurement: both brains repeat the same loop per jigsaw
   piece (see at the back of the cortex, compare at the top and side, decide in front, move the hand),
   the Perfect one 2.5 times as often. Where those jobs sit is textbook (Kandel et al.).
@@ -177,7 +182,9 @@ jigsaw picture are drawn in code.
   al. 1994, *Cerebral Cortex* 4:331–343).
 - **noise** — Below about 0.1 µm across, the chance opening of a single sodium channel is enough to
   start a spike (Faisal, White & Laughlin 2005, "Ion-channel noise places limits on the miniaturization
-  of the brain's wiring", *Current Biology* 15:1143–1149).
+  of the brain's wiring", *Current Biology* 15:1143–1149). The fiber is drawn as a cut-open tube with
+  its channels as rings through the membrane, each with a plug that lifts when it opens; a thinner
+  fiber has fewer channels, so one opening counts for more.
 - **heat** — The heat a brain makes goes with its number of working cells while its ability to lose it
   goes with its blood flow (Karbowski 2009, "Thermodynamic constraints on neural dimensions, firing
   rates, brain temperature and size", *Journal of Computational Neuroscience* 27:415–436). The picture
@@ -190,14 +197,17 @@ jigsaw picture are drawn in code.
 | every 3D screen | the Perfect braincase is 1.04 times as wide (about +12% volume, a Neanderthal's size); its folds are 2.2 mm deeper | "slightly larger", and the look of the Perfect brain everywhere |
 | skull | the face below the brow does not grow | "still looking human" |
 | density | 15 cells in the Original cube and 30 in the Perfect one; cell bodies 27% smaller | the count and the tally of dots |
-| myelin | the signal crosses in 5.4 s (Original, 18 jumps) and 1.5 s (Perfect, 5 jumps); both fibers the same width | the race; drawing values |
+| myelin | the signal crosses in 5.4 s (Original, 18 jumps) and 1.5 s (Perfect, 5 jumps); both fibers the same outer width | the race; drawing values |
+| myelin | the fiber is drawn 11 mm across so it can be seen in the arm; the axon is 0.34 of that (Original) or 0.2 (Perfect, in its gel) | drawing |
+| myelin | the elbow is held bent 1.35 rad and bends 0.5 rad more in the flinch | the hand over the flame, and pulling away |
 | organs | one sorted pulse goes up for every nine raw ones; the lit cortex area is 0.42 times as wide | how little the Perfect brain has to take in |
 | cooling | body 37 to 40.6 °C on the run; the net takes up to 2.7 °C off; brain 37.2 to 40.8 (Original) or 38.1 (Perfect) | the thermometers and the colour of the blood |
-| cooling | seven strands in the net | drawing |
+| cooling | seven strands in the net, each 1.7 mm across; the artery 5.6 mm and the cold vein 10.4 mm; the blood runs up to twice as fast on the run | drawing |
 | power | 24 pieces; Original places 1.13 a second, Perfect 2.82 (2.5 times) | "Roughly 2–3x" |
 | grow | four new senses, each +1.65% width of cortex; the skull ends 1.121 times as wide (1,900 / 1,350 cc) | when the skull gives |
 | wiring | 24 to 420 neurons, each with its 2 nearest neighbours and one far link; wiring volume as (neurons)^(4/3); message time = path length x brain width + 0.07 s a hop | the bars and the late message |
 | noise | the 0.1 µm mark is reached 76% of the way through the thinning; chance openings every 0.37 s | when false spikes begin |
+| noise | 110 channels on the thick fiber, 30% of them left on the thin one; the fiber is drawn 3.4 times thinner while each channel is drawn 3.6 times bigger (the camera going in) | drawing |
 | heat | 37.3 °C at rest, 40.6 with twice the cells, back to 37.6 with cool blood | the thermometer |
 
 ---

@@ -110,7 +110,7 @@ export async function myelin(ctx) {
     for (let j = 0; j <= n; j++) {
       const x = j / n, a = since >= 0 && s >= x - 1e-4 && arrived < 0.4 ? Math.max(0, 1 - (s - x) / (1.5 / n)) : 0;
       onArmAt(x, a3);
-      dots.put(a3[0], a3[1], a3[2], WARM, RAD * (0.3 + 0.75 * a), 0.12 + 0.5 * a);
+      dots.put(a3[0], a3[1], a3[2], WARM, RAD * (0.3 + 0.6 * a), 0.12 + 0.34 * a);
     }
     if (since >= 0 && arrived < 0) { P.bent(q, bend, ELBOW, a3); dots.put(a3[0], a3[1], a3[2], [1, 0.97, 0.82], RAD * 0.7, 0.7); }
     // the flame under the hand
