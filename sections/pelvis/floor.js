@@ -58,7 +58,7 @@ export async function floor(ctx) {
     S.look(box, path(t));
     const g = S.over.g, w = (a, b) => smooth(a, a + 0.5, t) * (1 - smooth(b, b + 0.5, t));
     R.pointer(S, kit, box, [0.04, 1.02 - 0.8 * sag, 0.06], 'Organs', w(0.4, 1.9), 0.14, -0.1);
-    R.pointer(S, kit, box, [0.012, 0.868 - sag, CUT], 'Pelvic floor', w(2.2, 5.6), 0.16, 0.16);
+    R.pointer(S, kit, box, [0.006, 0.877 - sag, CUT], 'Pelvic floor', w(2.2, 5.6), 0.16, 0.16);
     const z = kit.clamp(12 * Math.min(box.w, box.h) / 367, 12, 15), bw = Math.min(150, box.w * 0.38), bx = box.x + box.w - bw - 16;
     g.save(); g.globalAlpha = w(3.2, 6.8); R.bar(g, kit, bx, box.h - 22, bw, 'Sag', (sag / 0.021), i ? '#56c7b0' : '#ff8a6a', z); g.restore();
     g.save(); g.globalAlpha = w(8, 99); R.bar(g, kit, bx, box.h - 22, bw, 'Push needed', push * (i ? 0.9 : 0.6), i ? '#ff8a6a' : '#56c7b0', z); g.restore();
