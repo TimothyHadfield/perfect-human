@@ -22,7 +22,7 @@ export const demos = [{
 }, {
   id: 'feed',
   title: 'More blood vessels at each disc.',
-  caption: { original: 'Discs have no blood supply; their cells live on what seeps in.', perfect: 'Bone open to more vessels is weaker.' },
+  caption: { original: 'No blood supply: cells live on what seeps in.', perfect: 'Bone open to more vessels is weaker.' },
   borrowed: ['Cow'],
   labels: ['Cut', 'Feed', 'Years', 'Press', 'Disc', 'Vessels', 'Cells', 'Untested in people', 'Exaggerated'],
   help: 'One disc, cut through the middle. Drag to turn the view.',
