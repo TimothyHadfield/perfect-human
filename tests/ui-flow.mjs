@@ -234,6 +234,28 @@ async function flow(browser, size) {
     }
     ok(await page.evaluate(() => document.activeElement?.dataset?.action) === 'help', 'help: focus did not return to the ? button');
 
+    // Back closes help and stays on the site, with the picked part still picked; a reload with help open leaves no dead step
+    await page.waitForTimeout(150);
+    ok(await page.evaluate(() => history.state) === null, 'help: closing it left its history step behind (the next Back would do nothing)');
+    await page.evaluate(() => window.__stub.tap('gut'));
+    await page.waitForSelector('[data-detail="gut"]', { timeout: 3000 });
+    await settle(page);
+    await page.click('[data-action="help"]');
+    await page.waitForSelector('#help .sheet', { state: 'visible', timeout: 3000 });
+    await page.goBack({ timeout: 3000 }).catch(() => {});
+    ok(page.url() === base, "help: the browser's Back left the site: " + page.url());
+    await page.waitForSelector('#help', { state: 'hidden', timeout: 3000 }).catch(() => ok(false, "help: the browser's Back did not close it"));
+    ok(await seen(page, '[data-detail="gut"]'), 'help: Back also dropped the picked part');
+    await page.click('[data-action="help"]');
+    await page.reload();
+    await page.waitForFunction(() => '__scene' in window, null, { timeout: 8000 });
+    await page.waitForTimeout(300);
+    ok(await page.evaluate(() => history.state) === null && !(await seen(page, '#help .sheet')), 'help: a reload with help open left a dead Back step');
+    await settle(page);
+    await page.click('[data-action="back"]');
+    await page.waitForFunction(() => !document.querySelector('[data-detail]'), null, { timeout: 3000 });
+    await settle(page);
+
     // keyboard: the list works without a pointer
     await page.focus('#list [data-part="brain"]');
     await page.keyboard.press('ArrowDown');

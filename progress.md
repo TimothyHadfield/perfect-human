@@ -1,7 +1,7 @@
 # The Perfect Human — progress (handoff for Claude)
 
 ## START HERE
-_Last updated 2026-12-01 (all 13 sections live: version 2026-12-01.9; polish done). For Claude only; Tim doesn't read this. Catch-up authorizes nothing: only "Authorized next steps" below is approved work._
+_Last updated 2026-12-30 (all 13 sections live; Back closes Help: version 2026-12-30.1). For Claude only; Tim doesn't read this. Catch-up authorizes nothing: only "Authorized next steps" below is approved work._
 1. Read this file (it's short on purpose).
 2. Read `direction.md` (it overrules everything; note the 2026-11-30 block).
 3. Skim the last 3 entries of `chat.md`. Older history: `docs/archive/`.
@@ -23,6 +23,7 @@ Turn the site from "pick a part, read text" into **a section per body part full 
 | **Spine (5) stories** | **live, version 2026-12-01.7** | designed from published sources (ours, awaiting Tim's OK): quotes, rejected ideas, what is speculation: [docs/spine-plan.md](docs/spine-plan.md), whose "Cleared for the screen" list the data test enforces. Drawn values: `node tests/spine.test.mjs` |
 | **Pelvis (5) stories** | **live, version 2026-12-01.6** | designed from published sources, speculation marked; quotes, whose line is whose, weakest claims: [docs/pelvis-knees-plan.md](docs/pelvis-knees-plan.md) (the data test allows its numbers and animals on these two parts only) |
 | **Knees (4) stories** | **live, version 2026-12-01.9** | same plan file as the pelvis; cartilage, menisci and ligaments are modelled on the model's own bones (it has none); every knee number is sourced there |
+| Back closes Help | version 2026-12-30.1 | the open `?` sheet is one history step (`{ phHelp: true }`, `helpStep` in js/app.js), beside the sections' own (`phSection`); found by the new-user test. Checked in `tests/ui-flow.mjs` |
 | Prior-art notes (`docs/research.md`) | written | nothing equivalent exists; closest: Meet Graham, Alice Roberts' Perfect Body |
 
 ## Authorized next steps

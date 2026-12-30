@@ -138,10 +138,24 @@ function pick(id, fromScene) {
   }
 }
 
+// The open help sheet is one step in the browser's history ({ phHelp: true }), so Back closes it instead of
+// leaving the site; closing it any other way takes that step back. Sections have their own step (js/sections.js).
+let steppingBack = false;
+const onHelpStep = () => !!(history.state && history.state.phHelp);
+function helpStep() {
+  if (state.help) { if (!onHelpStep()) history.pushState({ phHelp: true }, ''); }
+  else if (onHelpStep() && !steppingBack) { steppingBack = true; history.back(); }
+}
+addEventListener('popstate', () => {
+  if (steppingBack) { steppingBack = false; helpStep(); }   // reopened while its last step was still going back: a new step
+  else if (!onHelpStep()) setHelp(false);
+});
+
 function setHelp(open) {
   if (state.help === open) return;
   state.help = open;
   renderHelp();
+  helpStep();
   if (open) el.help.querySelector('[data-action="close-help"].icon-btn')?.focus({ preventScroll: true });
   else document.querySelector('[data-action="help"]')?.focus({ preventScroll: true });
 }
@@ -196,6 +210,7 @@ renderList();
 renderPanel();
 renderStage();
 renderHelp();
+helpStep(); // reloaded with help open: it starts closed, so drop its step
 if (sections) sections.start(); // a link or a reload with #/eyes in the address goes straight into that section
 
 // The stamp Tim reads to know his phone has the new build. Fetched once, never from a render.
