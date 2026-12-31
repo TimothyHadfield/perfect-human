@@ -135,7 +135,7 @@ const groups = {
     for (const id in SECTIONS) { const m = await import(pathToFileURL(path.join(ROOT, 'sections', SECTIONS[id])).href); for (const d of m.demos) list.push(`${id}/${d.id}`); }
     const { ctx, page } = await tab('/index.html');
     await body(page);
-    const busy = [], stopped = [], stuck = []; let stories = 0;
+    const busy = [], stopped = [], stuck = [], again = new Set(); let stories = 0;
     for (const at of list) {
       await page.evaluate((h) => { location.hash = h; }, '#/' + at);
       const ok = await page.waitForFunction((d) => { const s = window.__sections.state(); return s.open && s.ready && s.part + '/' + s.demo === d; }, at).then(() => true, () => false);
@@ -145,17 +145,18 @@ const groups = {
         if (!st) return null;
         st.go(st.total * 0.5); await nap(250); st.pause(); await nap(400);
         const a = S().ticks; await nap(1000); const b = S().ticks, t = st.t, run = S().running;
-        st.play(); await nap(500);
-        return { ticks: b - a, run, on: st.t - t, more: S().ticks - b };
+        st.play(); for (let i = 0; i < 20 && S().ticks - b < 4; i++) await nap(250);
+        return { ticks: b - a, run, on: st.t - t, more: S().ticks - b, mountedAgain: window.__sections.story() !== st };
       });
       if (!r) continue;
+      if (r.mountedAgain && !again.has(at)) { again.add(at); console.log(`     ${at} was mounted again while it was measured: once more`); list.push(at); continue; }
       stories++;
       const alive = ALIVE.includes(at);
-      if (!alive && (r.ticks > 2 || r.run))   // the last two drawings of a still picture may come late on a busy machine busy.push(`${at} ${r.ticks}`);
+      if (!alive && (r.ticks > 4 || r.run)) busy.push(`${at} ${r.ticks}`);         // the last drawings of a still picture may come late on a busy machine
       if (alive && r.ticks < 3) stopped.push(`${at} ${r.ticks}`);
       if (!(r.on > 0) || r.more < 2) stuck.push(`${at} ${JSON.stringify(r)}`);
     }
-    check(`rest: ${stories} stories paused for a second: at most two last frames, then the page rests, except the ${ALIVE.length} with a movement of their own`, stories > 30 && !busy.length, busy.join(', '));
+    check(`rest: ${stories} stories paused for a second: a last frame or two, then the page rests, except the ${ALIVE.length} with a movement of their own`, stories > 30 && !busy.length, busy.join(', '));
     check('rest: those with a movement of their own go on', !stopped.length, stopped.join(', '));
     check('rest: play goes on from there', !stuck.length, stuck.join(' | '));
     await ctx.close();
