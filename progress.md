@@ -1,7 +1,7 @@
 # The Perfect Human — progress (handoff for Claude)
 
 ## START HERE
-_Last updated 2026-12-30 (all 13 sections live; Back closes Help: version 2026-12-30.1). For Claude only; Tim doesn't read this. Catch-up authorizes nothing: only "Authorized next steps" below is approved work._
+_Last updated 2026-12-31 (all 13 sections live; code review fixes, faster touch, paused stories rest: version 2026-12-31.1). For Claude only; Tim doesn't read this. Catch-up authorizes nothing: only "Authorized next steps" below is approved work._
 1. Read this file (it's short on purpose).
 2. Read `direction.md` (it overrules everything; note the 2026-11-30 block).
 3. Skim the last 3 entries of `chat.md`. Older history: `docs/archive/`.
@@ -24,6 +24,7 @@ Turn the site from "pick a part, read text" into **a section per body part full 
 | **Pelvis (5) stories** | **live, version 2026-12-01.6** | designed from published sources, speculation marked; quotes, whose line is whose, weakest claims: [docs/pelvis-knees-plan.md](docs/pelvis-knees-plan.md) (the data test allows its numbers and animals on these two parts only) |
 | **Knees (4) stories** | **live, version 2026-12-01.9** | same plan file as the pelvis; cartilage, menisci and ligaments are modelled on the model's own bones (it has none); every knee number is sourced there |
 | Back closes Help | version 2026-12-30.1 | the open `?` sheet is one history step (`{ phHelp: true }`, `helpStep` in js/app.js), beside the sections' own (`phSection`); found by the new-user test. Checked in `tests/ui-flow.mjs` |
+| Code review fixes | version 2026-12-31.1 | Nothing in the look or wording changed. The room light is made again after the phone takes its graphics memory back (`makeRoomLight`); dropped model downloads are asked for twice more (`js/again.js`), and a section whose model never comes shows the note; a section file that dropped is tried again 10 s later or when the signal is back; a paused story stops drawing; a touch finds its spot through a triangle grid (`js/touch-grid.js`, built in 6 ms slices after the distance field). Tests: `tests/kit.test.mjs` (Node), `tests/recover-ui.mjs` (browser) |
 | Prior-art notes (`docs/research.md`) | written | nothing equivalent exists; closest: Meet Graham, Alice Roberts' Perfect Body |
 
 ## Authorized next steps
@@ -68,7 +69,8 @@ Turn the site from "pick a part, read text" into **a section per body part full 
 - **Licences:** `human.glb` is BodyParts3D 4.0, CC BY 4.0; `lungs.glb` is BodyParts3D 3.0, **CC BY-SA 2.1 Japan (share-alike)**, so it stays a separate file and must never be merged into `human.glb`. Credit lives in the `?` sheet and `assets/model/LICENSE.txt`; keep both when touching either.
 - `tests/ui-flow.mjs` swaps `js/scene.js` for a stub; the real 3D inside the real page is only covered by `tests/scene-ui.mjs` (its own test page) plus a look at screenshots. After changing either side, screenshot the real page (phone-view, WebKit has WebGL headless).
 - `js/app.js` waits on the scene's `ready` promise (true = model on screen, false = could not load).
-- The page loads `scene.js` and `parts.js` with `?v=<version.json>`; bump `version.json` on every change Tim will look at (now 2026-11-30.1).
+- The page loads `scene.js` and `parts.js` with `?v=<version.json>`; bump `version.json` and the three stamps in `index.html` on every change Tim will look at. `js/again.js` and `js/touch-grid.js` are imported without a stamp, like `vendor/` (Pages caches ten minutes): when their exports change, give the file a new name.
+- **While a story is paused its loops rest** (kit `scope.loop`, `canvas2d`). A visual that moves by the loop's own `t` or `dt` instead of the story's time must say `{ alive: true }`, or it freezes on pause. Today: senses infrared, magnetic, electric; skin color, sweat; the brain stage while it swings back. `tests/recover-ui.mjs --only rest` checks every story and keeps the list (`ALIVE`).
 - Headless WebKit draws the model at about 17–24 frames a second (Chrome 60); a real iPhone is unmeasured.
 
 ## Decisions
@@ -94,5 +96,5 @@ Turn the site from "pick a part, read text" into **a section per body part full 
 - `data/parts.js` · all content
 - `vendor/` · three.js 0.170.0 + GLTFLoader, meshopt decoder, BufferGeometryUtils, RoomEnvironment
 - `js/sections.js` + `css/sections.css` · the section frame; `js/kit.js` · shared drawing/controls kit; `sections/index.js` + `sections/<part>.js` · one lazy-loaded module per part; `assets/sections/` · photos
-- Tests (Playwright from `~/.claude/tools/node_modules`): `node tests/sections-ui.mjs` (726 checks: every demo mounts, switches sides to a different picture, resizes, stops; WebKit 393×659 + Chromium 1440×900; `ONLY=demos,stills SHOTS=<folder> node tests/sections-ui.mjs webkit <part>` while building) · `node tests/data.test.mjs` (16 now, includes section strings and the list of still-open parts) · `node tests/ui-flow.mjs` (20 scenarios, WebKit + Chromium, 393×659 and 1440×900, stub scene) · `node tests/scene-ui.mjs` (114 checks per engine, real WebGL; `--mutate` runs seven deliberately broken copies)
+- Tests (Playwright from `~/.claude/tools/node_modules`): `node tests/sections-ui.mjs` (726 checks: every demo mounts, switches sides to a different picture, resizes, stops; WebKit 393×659 + Chromium 1440×900; `ONLY=demos,stills SHOTS=<folder> node tests/sections-ui.mjs webkit <part>` while building) · `node tests/data.test.mjs` (16 now, includes section strings and the list of still-open parts) · `node tests/ui-flow.mjs` (20 scenarios, WebKit + Chromium, 393×659 and 1440×900, stub scene) · `node tests/scene-ui.mjs` (114 checks per engine, real WebGL; `--mutate` runs seven deliberately broken copies) · `node --test tests/kit.test.mjs` (`JS_DIR=<folder>/js` tests another copy; naming the folder `tests/` alone fails) · `node tests/recover-ui.mjs` (dropped downloads, lost graphics memory, paused stories, touch speed; `--root <dir>` runs it on another checkout)
 - Live: https://timothyhadfield.github.io/perfect-human/ · hosting: GitHub Pages

@@ -5,6 +5,8 @@
 // Tim, 2026-11-30: "i really don't like the 3D design of the human ... entirely custome by hand won't be
 // enough" -> where a section shows an organ in 3D it shows the real scanned one, not a primitive.
 
+import { fetchModel } from '../../js/again.js';
+
 const HERE = new URL(import.meta.url);
 const cache = new Map();            // 'gut.small' -> { pos, idx, ao } in metres, y up, z to the front, +x = the body's left
 
@@ -40,11 +42,9 @@ export async function loadBody(ctx, THREE, want, pause = null) {
       const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('../../vendor/GLTFLoader.js'), import('../../vendor/meshopt_decoder.module.js')]);
       const url = new URL('../../assets/model/human.glb', HERE), v = HERE.searchParams.get('v');
       if (v) url.searchParams.set('v', v);            // the same address js/scene.js used: served from the browser's cache
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('model ' + res.status);
       const loader = new GLTFLoader();
       loader.setMeshoptDecoder(MeshoptDecoder);
-      const buf = subset(await res.arrayBuffer(), need);
+      const buf = subset(await fetchModel(url, () => ctx.dead), need);
       if (pause) await pause();
       const gltf = await loader.parseAsync(buf, '');
       gltf.scene.updateMatrixWorld(true);
@@ -64,7 +64,7 @@ export async function loadBody(ctx, THREE, want, pause = null) {
         cache.set(o.userData.id + '.' + o.userData.sub, { pos, idx: Uint32Array.from(o.geometry.index.array), ao });
         o.geometry.dispose();
       }
-    } catch (e) { console.error('section visual: ' + (e.message || e)); return null; }
+    } catch (e) { if (!ctx.dead) console.error('section visual: ' + (e.message || e)); return null; }
   }
   if (ctx.dead) return null;
   const out = {};

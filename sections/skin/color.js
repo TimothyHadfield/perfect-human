@@ -221,7 +221,7 @@ float sSac(vec2 p, float c, float amt, float seed, out float rays, out float glo
       N.set(x, 0, 0).lerp(M, near);
       camera.position.add(N); camera.updateMatrixWorld();
     });
-  });
+  }, { alive: true });                                         // the water goes on while the story is paused
 
   return { destroy() { tex.forEach((q) => q.dispose()); } };
 }

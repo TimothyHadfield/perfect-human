@@ -274,10 +274,11 @@ export function grow(cells0, events, { total, radius = null, rogue = null, fps =
 // Slow machines draw fewer pixels while the story plays (never in Safari, where a canvas that changes size can go black).
 export function pace(renderer, st, { slow = 42, least = 0.45 } = {}) {
   if (/applewebkit/i.test(navigator.userAgent) && !/chrome|chromium/i.test(navigator.userAgent)) return () => {};
-  let last = 0, t0 = -1, n = 0;
+  let last = 0, t0 = -1, n = 0, was = false;               // was: it played at the last call (the wait of a pause is no slow frame)
   return () => {
-    const now = performance.now(), gap = now - last, t = st.t;
-    if (last && (t !== t0 || t < 0.05) && gap < 8000) { n = gap > slow ? n + (gap > 300 ? 9 : gap > 150 ? 3 : 1) : Math.max(0, n - 1); if (n > 8) { n = 0; const pr = renderer.getPixelRatio(); if (pr > least) renderer.setPixelRatio(Math.max(least, pr * (gap > 300 ? 0.5 : 0.75))); } }
+    const now = performance.now(), gap = now - last, t = st.t, ran = was;
+    was = st.playing;
+    if (last && ran && (t !== t0 || t < 0.05) && gap < 8000) { n = gap > slow ? n + (gap > 300 ? 9 : gap > 150 ? 3 : 1) : Math.max(0, n - 1); if (n > 8) { n = 0; const pr = renderer.getPixelRatio(); if (pr > least) renderer.setPixelRatio(Math.max(least, pr * (gap > 300 ? 0.5 : 0.75))); } }
     last = now; t0 = t;
   };
 }

@@ -120,7 +120,10 @@ function renderHelp() {
 // The one way a part gets picked, from the list (fromScene false) or from a tap in 3D (fromScene true).
 function pick(id, fromScene) {
   if (id !== null && !byId.has(id)) return;
-  if (id === state.picked) return; // picking the picked part changes nothing
+  if (id === state.picked) { // picking the picked part changes nothing, unless its section could not load before: try again
+    if (hasSection(id) && !sections.part) { savePick(); renderPanel(); sections.sync(id); }
+    return;
+  }
   const before = state.picked;
   state.picked = id;
   savePick();

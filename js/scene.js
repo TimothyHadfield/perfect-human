@@ -37,6 +37,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { MeshoptDecoder } from '../vendor/meshopt_decoder.module.js';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
+import { again } from './again.js';
+import { gridSteps, rayGrid } from './touch-grid.js';
 
 export const PART_IDS = [
   'brain', 'eyes', 'senses', 'ears', 'throat', 'lungs', 'gut',
@@ -485,16 +487,23 @@ export function createScene(container, opts = {}) {
   // Light: a soft studio room all around (reflections and fill), a key light from the upper left,
   // a weak fill from the right and a rim light from behind. They ride with the camera, so the
   // back is lit as well as the front.
-  let envRT = null;
-  try {
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const room = new RoomEnvironment();
-    envRT = pmrem.fromScene(room, 0.04);
-    scene.environment = envRT.texture;
-    scene.environmentIntensity = 0.5;
-    room.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
-    pmrem.dispose();
-  } catch (e) { scene.add(new THREE.HemisphereLight(0xe4ecff, 0x20242e, 1.2)); }
+  // The room's light is a picture drawn on the graphics chip and kept only there: when a phone takes its
+  // graphics memory back it is gone, so it is made again when the canvas comes back (see onRestored).
+  let envRT = null, plain = null;
+  function makeRoomLight() {
+    if (envRT) envRT.dispose();
+    envRT = null;
+    try {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const room = new RoomEnvironment();
+      envRT = pmrem.fromScene(room, 0.04);
+      scene.environment = envRT.texture;
+      scene.environmentIntensity = 0.5;
+      room.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      pmrem.dispose();
+    } catch (e) { if (!plain) scene.add(plain = new THREE.HemisphereLight(0xe4ecff, 0x20242e, 1.2)); }
+  }
+  makeRoomLight();
   const light = (color, power, x, y, z) => {
     const l = new THREE.DirectionalLight(color, power);
     l.position.set(x, y, z); camera.add(l); camera.add(l.target); l.target.position.set(0, 0, -1);
@@ -752,7 +761,28 @@ export function createScene(container, opts = {}) {
     const t0 = performance.now();
     let ms = 0;
     while (!field && (all || ms < 6)) { fieldWork.next(); ms = performance.now() - t0; }
-    if (!field) { clearTimeout(fieldTimer); fieldTimer = setTimeout(buildField, 4); } else fieldWork = null;
+    if (!field) { clearTimeout(fieldTimer); fieldTimer = setTimeout(buildField, 4); } else { fieldWork = null; gridTimer = setTimeout(buildGrids, 4); }
+  }
+  // The triangles of every big piece, sorted into a coarse grid (js/touch-grid.js), so a finger's spot on the body
+  // is found at once: testing all 280,000 took 30 to 50 ms at every new touch. Also in slices, after the field;
+  // a piece that is not sorted yet is tested the slow way.
+  const grids = new Map();                        // geometry -> grid
+  let gridTimer = 0, gridWork = null;
+  function* allGrids() {
+    const here = new THREE.Matrix4();              // the anatomy lies in world metres; the cell's small pieces do not
+    for (const r of fig.recs) {
+      const g = r.mesh.geometry;
+      if (!g.index || g.index.count < 900 || grids.has(g) || !r.mesh.matrixWorld.equals(here)) continue;
+      grids.set(g, yield* gridSteps(g.attributes.position.array, g.index.array));
+    }
+  }
+  function buildGrids(all) {
+    if (!fig || disposed) return;
+    if (!gridWork) gridWork = allGrids();
+    clearTimeout(gridTimer);
+    const t0 = performance.now();
+    while (all === true || performance.now() - t0 < 6) if (gridWork.next().done) return;
+    gridTimer = setTimeout(buildGrids, 4);
   }
   function* fieldSteps() {
     const h = 0.02, pad = 0.12;
@@ -829,15 +859,26 @@ export function createScene(container, opts = {}) {
 
   // --- the point of the body under a spot of the canvas: the nearest piece that can be seen, and where there
   //     is only glass (the skin, the cell's membrane), that ---
-  function surfaceAt(x, y) {
+  function nearest(meshes, slow) {                // how far along the raycaster's ray the first of these is, or Infinity
+    const { origin: o, direction: d } = raycaster.ray, rest = [];
+    let t = Infinity;
+    for (const m of meshes) {
+      const g = slow ? null : grids.get(m.geometry);
+      if (g) t = Math.min(t, rayGrid(g, o.x, o.y, o.z, d.x, d.y, d.z, t)); else rest.push(m);
+    }
+    const hit = raycaster.intersectObjects(rest, false)[0];
+    return hit ? Math.min(t, hit.distance) : t;
+  }
+  function surfaceAt(x, y, slow = false) {
     if (!W || !fig) return null;
     camera.updateMatrixWorld();
     ndc.set((x / W) * 2 - 1, -(y / H) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
     const inner = [], glass = [];
     for (const r of fig.recs) if (r.kind === 'shell') glass.push(r.mesh); else if ((r.op === undefined ? r.op0 : r.op) >= GHOST) inner.push(r.mesh);
-    const hit = raycaster.intersectObjects(inner, false)[0] || raycaster.intersectObjects(glass, false)[0];
-    return hit ? hit.point.clone() : null;
+    let t = nearest(inner, slow);
+    if (t === Infinity) t = nearest(glass, slow);
+    return t < Infinity ? raycaster.ray.at(t, new THREE.Vector3()) : null;
   }
   // A point straight under (x, y) as deep as what is being looked at.
   const depthOf = (p) => v3.copy(camera.position).sub(p).dot(back);
@@ -1081,7 +1122,7 @@ export function createScene(container, opts = {}) {
   for (const [el, type, fn, o] of wired) el.addEventListener(type, fn, o);
 
   const onLost = (e) => { e.preventDefault(); };
-  const onRestored = () => { invalidate(); };
+  const onRestored = () => { makeRoomLight(); invalidate(); };   // three.js has already started afresh: its listener is older
   canvas.addEventListener('webglcontextlost', onLost);
   canvas.addEventListener('webglcontextrestored', onRestored);
   const onVisible = () => { if (!document.hidden) { lastT = 0; invalidate(); } };
@@ -1102,7 +1143,7 @@ export function createScene(container, opts = {}) {
     if (observer) observer.disconnect();
     window.removeEventListener('resize', queueSize);
     document.removeEventListener('visibilitychange', onVisible);
-    clearTimeout(fieldTimer); stopMotion(); pts.clear(); hold = down = null;
+    clearTimeout(fieldTimer); clearTimeout(gridTimer); stopMotion(); pts.clear(); hold = down = null;
     for (const [el, type, fn, o] of wired) el.removeEventListener(type, fn, o);
     canvas.removeEventListener('webglcontextlost', onLost);
     canvas.removeEventListener('webglcontextrestored', onRestored);
@@ -1119,7 +1160,7 @@ export function createScene(container, opts = {}) {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   const urls = Array.isArray(opts.models) && opts.models.length ? opts.models : MODEL_FILES.map(modelUrl);
-  const ready = Promise.all(urls.map((u) => loader.loadAsync(u))).then((gltfs) => {
+  const ready = Promise.all(urls.map((u) => again(() => loader.loadAsync(u), () => disposed))).then((gltfs) => {
     if (disposed) return false;
     stats.loadMs = performance.now() - tLoad;
     const tBuild = performance.now();
@@ -1251,7 +1292,9 @@ export function createScene(container, opts = {}) {
     },
     // For tests and screenshots only: the point of the body under a spot of the container, where a point is on
     // screen, where the camera is, and a direct placement of it.
-    _hit(x, y) { const p = surfaceAt(x, y); return p ? p.toArray() : null; },
+    // (slow: every triangle, without the grids. _grids: finishes the sorting, returns how many pieces are sorted.)
+    _hit(x, y, slow) { const p = surfaceAt(x, y, slow); return p ? p.toArray() : null; },
+    _grids() { buildGrids(true); return grids.size; },
     _project(p) { camera.updateMatrixWorld(); return project(new THREE.Vector3(...p)); },
     _cam() { return { pos: camera.position.toArray(), target: cam.target.toArray(), radius: cam.radius, theta: cam.theta, phi: cam.phi, gap: bodyGap(camera.position), pivot: lastPivot ? lastPivot.toArray() : null, near: camera.near, fit }; },
     _place(target, radius, theta, phi) { ease = null; stopMotion(); buildField(true); placeCamera({ target: new THREE.Vector3(...target), radius, theta, phi }); invalidate(); },

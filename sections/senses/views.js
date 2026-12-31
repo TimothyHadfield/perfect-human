@@ -180,7 +180,7 @@ export async function infrared(ctx) {
     sh.set('uPrey0', P[0]); sh.set('uPrey1', P[1]); sh.set('uStep', step); sh.set('uHand0', H[0]); sh.set('uHand1', H[1]);
     sh.set('uDark', dark); sh.set('uZoom', zoom); sh.set('uCam', cam);
   }
-  ctx.loop((t) => { frame(); sh.draw(t); });
+  ctx.loop((t) => { frame(); sh.draw(t); }, { alive: true });   // stars, clouds and grain go on while the story is paused
 
   // How it is sensed: heat warms a thin membrane, and TRPA1 channels in its nerve endings open.
   ctx.canvas2d((g, v, t) => {
@@ -230,7 +230,7 @@ export async function infrared(ctx) {
     g.restore();
     label(g, ctx.kit, 'Heat', ix + 10, iy + 11, { size: fs, color: '#ffa25e', weight: 600 });
     label(g, ctx.kit, 'TRPA1 channel', ix + iw / 2, iy + ih - 10, { size: fs, color: '#cdb8ee', align: 'center', weight: 600 });
-  });
+  }, { alive: true });
   // the hand that strikes: the body's own arm, cool in moonlight for the eye, glowing in the heat picture
   const arm = await reachArm(ctx);
   if (arm) ctx.loop(() => arm.frame((i, a) => {
@@ -352,7 +352,7 @@ export function magnetic(ctx) {
     sh.set('uYaw', yaw); sh.set('uPos0', pos[0]); sh.set('uPos1', pos[1]); sh.set('uNear', closer);
     sh.set('uPitch', 0.1 + 0.006 * Math.sin(T * 10.5)); sh.set('uFog', fog());
     sh.draw(t);
-  });
+  }, { alive: true });                                         // the fog drifts on while the story is paused
   ctx.canvas2d((g, v, t) => {
     const T = st.t, i = v.i, a = facing(i, T);
     // the walk seen from above: the hut at the top, the start at the bottom
@@ -516,12 +516,12 @@ export async function electric(ctx) {
     felt = (0.75 + 0.25 * Math.sin(t * 4.6)) / (1 + (Math.hypot(H[1][0] - fishAt[0], H[1][1] - fishAt[1]) / 0.21) ** 3);     // how strongly the field reaches the hand
     sh.set('uShow', st.span(5.4, 6.4) * (1 - st.span(8.6, 10))); sh.set('uZoom', zoom); sh.set('uCam', cam);
     sh.draw(t);
-  });
+  }, { alive: true });                                         // the water and the fish's pulse go on while the story is paused
   // the hand: the body's own arm, in the green light of shallow water; the perfect one glows where it feels the field
   const arm = await reachArm(ctx);
   if (arm) ctx.loop(() => arm.frame((i, a) => ({
     x: H[i][0], y: H[i][1], fromX: -0.3 * a, fromY: 1.6, unit: HAND * 0.2 * (1 - 0.07 * H[i][2]), dip: 0.12 + 0.3 * H[i][2],
     cx: cam[0], cy: cam[1], zoom, key: [0.72, 0.86, 0.84], fill: [0.36, 0.5, 0.52], glow: i ? [0.08 * felt, 0.3 * felt, 0.26 * felt] : [0, 0, 0],
-  })));
+  })), { alive: true });
   return null;
 }

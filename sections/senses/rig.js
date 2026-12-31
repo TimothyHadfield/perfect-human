@@ -4,6 +4,8 @@
 // hung on a joint; the skin follows the bones under it. Used by the fall, the two swims and the reaching arm.
 // Part of sections/senses.js. Numbers in here drive the picture and are never printed.
 
+import { fetchModel } from '../../js/again.js';
+
 const HERE = new URL(import.meta.url);
 const KEEP = ['spine.bone', 'spine.disc', 'pelvis.bone', 'knees.bone', 'limbs.leg', 'limbs.arm', 'limbs.hand', 'limbs.foot', 'skull.bone', 'skull.teeth', 'ribs.bone', 'ribs.cartilage', 'girdle.bone'];
 // The joints. An arm is ARM + 3 * side (upper arm, then forearm, then hand); a leg is LEG + 3 * side (thigh, shank, foot).
@@ -316,7 +318,7 @@ export async function loadBody(ctx, THREE, opts) {
       loader.setMeshoptDecoder(MeshoptDecoder);
       const url = new URL('../../assets/model/human.glb', HERE), stamp = HERE.searchParams.get('v');
       if (stamp) url.searchParams.set('v', stamp);
-      const gltf = await loader.loadAsync(url.href);
+      const gltf = await loader.parseAsync(await fetchModel(url), '');
       // the slow sorting, once, in two goes with a breath between them so the page can still answer a touch
       const breath = () => new Promise((r) => setTimeout(r, 0));
       await breath();

@@ -8,6 +8,8 @@
 // scope the frame hands it (ctx.loop, ctx.canvas2d, ctx.shader, ctx.three, ctx.on, ctx.slider ...), and
 // the frame disposes the scope when the visitor moves on. That is what keeps 45 demos from leaking.
 
+import { fetchModel } from './again.js';
+
 /* ---------- small maths ---------- */
 export const TAU = Math.PI * 2;
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -102,7 +104,7 @@ let raf = 0, last = 0;
 const live = { gl: 0, listeners: 0, canvases: 0, observers: 0, scopes: 0, ticks: 0 };
 const STILL_FRAMES = 2;
 
-const wants = (l) => !l.paused && (!l.still || l.dirty > 0) && (!l.gate || l.gate());
+const wants = (l) => !l.paused && (!l.still() || l.dirty > 0) && (!l.gate || l.gate());
 function shouldRun() {
   if (typeof document !== 'undefined' && document.hidden) return false;
   for (const l of loops) if (wants(l)) return true;
@@ -116,8 +118,9 @@ function tick(now) {
   live.ticks++;
   for (const l of [...loops]) {
     if (!loops.has(l) || !wants(l)) continue;
-    if (l.still) l.dirty--; else l.time += dt;
-    try { l.fn(l.time, l.still ? 0 : dt); } catch (e) { console.error('section visual failed', e); loops.delete(l); }
+    const still = l.still();
+    if (still) l.dirty--; else l.time += dt;
+    try { l.fn(l.time, still ? 0 : dt); } catch (e) { console.error('section visual failed', e); loops.delete(l); }
     l.frames++;
   }
   // A visual may have asked for another frame while drawing (invalidate): never book a second one.
@@ -292,7 +295,7 @@ async function warmEnvironment(THREE, renderer, pm, room, gone) {
   } catch { /* fromScene builds what it needs */ }
   return () => { for (const o of [rt, box, plane, back]) if (o) o.dispose(); };   // after fromScene: a material let go takes its shader along
 }
-async function loadBodyParts(THREE, want) {
+async function loadBodyParts(THREE, want, gone) {
   if (want.every((w) => bodyKeys([w]).length)) return true;
   const here = new URL(import.meta.url), v = here.searchParams.get('v') || '';
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('../vendor/GLTFLoader.js'), import('../vendor/meshopt_decoder.module.js')]);
@@ -301,9 +304,7 @@ async function loadBodyParts(THREE, want) {
     if (want.every((w) => bodyKeys([w]).length)) break;
     const url = new URL('../assets/model/' + name, here);
     if (v) url.searchParams.set('v', v);              // the address js/scene.js used: it comes from the browser's cache
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('model ' + res.status);
-    const sub = glbSubset(await res.arrayBuffer(), want);
+    const sub = glbSubset(await fetchModel(url, gone), want);
     if (!sub) continue;
     await breathe();
     const loader = new GLTFLoader();
@@ -416,8 +417,12 @@ export function createScope({ stage, controls, side = 'original', split = false,
   // With reduced motion the loop is "still": it draws now and again after every invalidate().
   // A still picture is drawn twice (STILL_FRAMES): Safari's engine shows a WebGL canvas one draw late
   // when nothing else is moving, so a single draw left the old picture on screen (measured 2026-11-30).
-  scope.loop = (fn, { still = reducedMotion, stillAt = 0, gate = null } = {}) => {
-    const l = { fn, gate, time: stillAt, still, dirty: STILL_FRAMES, paused: false, frames: 0 };
+  // While the story is paused every loop is still too: its picture depends on the story's time, so drawing it again
+  // only costs battery. A visual with a movement of its own (it uses t, and goes on while paused) says { alive: true },
+  // or gives a function that says when. { still: false } = never still (a change of sides).
+  scope.loop = (fn, { still, stillAt = 0, gate = null, alive = false } = {}) => {
+    const rests = () => reducedMotion || (!!scope.storyState && !scope.storyState.playing && !(typeof alive === 'function' ? alive() : alive));
+    const l = { fn, gate, time: stillAt, still: still === undefined ? rests : () => still, dirty: STILL_FRAMES, paused: false, frames: 0 };
     loops.add(l); mine.add(l); kick();
     return { stop() { loops.delete(l); mine.delete(l); }, invalidate() { l.dirty = STILL_FRAMES; kick(); } };
   };
@@ -491,7 +496,7 @@ export function createScope({ stage, controls, side = 'original', split = false,
   // draw() works in its own box (0,0)-(view.w,view.h) and is called once per visible side.
   // { still: true } for a picture that only changes when the visitor does something: it is then drawn
   // once, and again after every control, drag, side switch or resize (saves the battery).
-  scope.canvas2d = (draw, { maxDpr = 3, stillAt = 0, still } = {}) => {
+  scope.canvas2d = (draw, { maxDpr = 3, stillAt = 0, still, alive } = {}) => {
     const cv = scope.canvas({ maxDpr });
     let back = null;   // second bitmap, only while two sides cross-fade
     const one = (g, x, w, hh, i, t, dt) => {
@@ -516,7 +521,7 @@ export function createScope({ stage, controls, side = 'original', split = false,
       bg.clearRect(0, 0, w, hh);
       one(bg, 0, w, hh, 1, t, dt);
       g.save(); g.globalAlpha = m; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(back, 0, 0); g.restore();
-    }, still == null ? { stillAt } : { stillAt, still });
+    }, still == null ? { stillAt, alive } : { stillAt, still });
     return { cv, loop: lp };
   };
 
@@ -753,10 +758,11 @@ export function createScope({ stage, controls, side = 'original', split = false,
     pending++;
     let ok = false, Room = null;
     try {
-      ok = !want.length || await loadBodyParts(THREE, want);
+      ok = !want.length || await loadBodyParts(THREE, want, () => dead);
       if (lights) ({ RoomEnvironment: Room } = await import('../vendor/RoomEnvironment.js'));
-    } catch (e) { console.error('section visual: ' + (e.message || e)); }
+    } catch (e) { ok = false; if (!dead) console.error('section visual: ' + (e.message || e)); }
     pending--;
+    if (!ok && !dead) stage.dataset.nogl = '1';          // a note instead of an empty stage
     if (!ok || dead) return null;
     // The heavy steps come one per frame, so the page can paint and answer a tap between them.
     pending++;
@@ -1016,7 +1022,7 @@ export function createScope({ stage, controls, side = 'original', split = false,
       if (c >= total + hold) { c = 0; st.seed++; looped = true; }
       paint();
       if (reducedMotion) scope.invalidate();
-    }, { still: false, gate: () => on || !reducedMotion });
+    }, { still: false, gate: () => on });
     paint();
     undo.push(() => { el.remove(); dim.remove(); });
     scope.storyState = st;

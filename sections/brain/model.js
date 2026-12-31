@@ -5,6 +5,8 @@
 // The figure faces +z, y is up, +x is its left, in metres. The brain sits at x +-0.07, y 1.59..1.71,
 // z -0.11..0.07. Yaw 0 looks at the head from its left side (face to the left of the picture).
 
+import { fetchModel } from '../../js/again.js';
+
 const HERE = new URL(import.meta.url);
 const { BEND } = await import('./tube.js' + HERE.search);
 const cache = new Map();            // part key -> { pos, idx, ao }
@@ -40,9 +42,7 @@ async function loadBody(ctx, THREE, want, rest) {
       const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('../../vendor/GLTFLoader.js'), import('../../vendor/meshopt_decoder.module.js')]);
       const url = new URL('../../assets/model/human.glb', HERE), v = HERE.searchParams.get('v');
       if (v) url.searchParams.set('v', v);            // the same address js/scene.js used: served from the browser's cache
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('model ' + res.status);
-      const sub = subset(await res.arrayBuffer(), need);
+      const sub = subset(await fetchModel(url, () => ctx.dead), need);
       await rest(true);
       const loader = new GLTFLoader();
       loader.setMeshoptDecoder(MeshoptDecoder);
@@ -63,7 +63,7 @@ async function loadBody(ctx, THREE, want, rest) {
         cache.set(o.userData.id + '.' + o.userData.sub, { pos, idx: Uint32Array.from(o.geometry.index.array), ao });
         o.geometry.dispose();
       }
-    } catch (e) { console.error('section visual: ' + (e.message || e)); return null; }
+    } catch (e) { if (!ctx.dead) console.error('section visual: ' + (e.message || e)); return null; }
   }
   if (ctx.dead) return null;
   const out = {};
@@ -334,6 +334,8 @@ export async function stage(ctx, want, { fov = 24, cut = {} } = {}) {
       const first = new Promise((r) => { const timer = setTimeout(r, 5000); done = () => { clearTimeout(timer); r(); }; });
       const setSize = renderer.setSize.bind(renderer);
       renderer.setSize = (...a) => { sized++; setSize(...a); };
+      // while the story is paused the picture rests, except while a turned view is still swinging back
+      const swings = () => !turn.held && Math.hypot(turn.yaw, turn.pitch) > 1e-3;
       ctx.loop((t, dt) => {
         const now = performance.now(), took = began ? now - began : 0;      // the last drawn frame, from its start to this call
         began = 0;
@@ -362,7 +364,7 @@ export async function stage(ctx, want, { fov = 24, cut = {} } = {}) {
         });
         if (renderer.info.render.frame === before) { g.clearRect(0, 0, over.w, over.h); shown = ''; began = 0; return; }   // the shaders are not built yet: no picture, so no words either
         if (++drawn === 2) requestAnimationFrame(done);
-      }, opts);
+      }, { alive: swings, ...opts });
       return first;
     },
   };

@@ -318,6 +318,6 @@ vec2 sWetF(vec2 p) { vec2 g = p / 0.15; vec2 n = floor(g); float m = 0.0, po = 9
       scene.updateMatrixWorld();
       if (inside) { camIn.turn.yaw = cam.turn.yaw; camIn.turn.pitch = cam.turn.pitch; camIn.apply(s, aspect); } else cam.apply(s, aspect);
     });
-  });
+  }, { alive: true });                                         // the air and the vessels go on while the story is paused
   return { destroy() { tis.dispose(); skinTop.dispose(); } };
 }

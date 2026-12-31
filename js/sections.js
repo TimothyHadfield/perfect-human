@@ -19,6 +19,7 @@ const SIDES = ['original', 'perfect'];
 const SIDE_NAMES = ['Original', 'Perfect'];
 const ENTER_MS = 500;     // the camera eases to the organ first (js/scene.js takes about 0.6 s), then the section comes in
 const LEAVE_MS = 340;
+const RETRY_MS = 10000;   // a section whose file could not be loaded shows the text panel this long, or until the signal is back
 const ICON = {
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
   next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
@@ -301,6 +302,7 @@ export function createSections(opts) {
     if (my !== seq) return;
     if (!demos) {                                             // the module is missing or broken: this part goes back to the text panel
       broken.add(part);
+      setTimeout(() => broken.delete(part), RETRY_MS);       // it may only have been the signal: the next tap tries again
       mods.delete(part);
       hide(true);
       history.replaceState(null, '', location.pathname + location.search);
@@ -372,6 +374,7 @@ export function createSections(opts) {
 
   addEventListener('popstate', () => { leaving = false; fromUrl(false); });
   addEventListener('hashchange', () => fromUrl(false));
+  addEventListener('online', () => broken.clear());
   document.addEventListener('keydown', (e) => {
     if (!st.open) return;
     if (e.key === 'Escape' && st.tip) { setTip(false); e.stopImmediatePropagation(); return; }
@@ -384,6 +387,7 @@ export function createSections(opts) {
     has, sync, back,
     start: () => fromUrl(true),
     get open() { return st.open; },
+    get part() { return st.part; },      // the section that is open or on its way in
     // for headless tests
     story: () => (st.scope && st.scope.storyState) || null,
     state: () => ({ part: st.part, demo: st.demos && st.i >= 0 ? st.demos[st.i].id : null, i: st.i, count: st.demos ? st.demos.length : 0, side: SIDES[st.side], mix: st.scope ? st.scope.mix : null, split: st.split, open: st.open, ready: st.ready, story: (() => { const s = st.scope && st.scope.storyState; return s ? { t: s.t, beat: s.beat, playing: s.playing, total: s.total, starts: s.starts, still: s.still, labels: s.beats.map((b) => b.label) } : null; })(), ...kit.stats() }),
