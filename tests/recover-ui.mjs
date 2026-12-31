@@ -141,7 +141,9 @@ const groups = {
       const ok = await page.waitForFunction((d) => { const s = window.__sections.state(); return s.open && s.ready && s.part + '/' + s.demo === d; }, at).then(() => true, () => false);
       if (!ok) { stuck.push(at + ' never ready'); continue; }
       const r = await page.evaluate(async () => {
-        const st = window.__sections.story(), S = () => window.__sections.state(), nap = (ms) => new Promise((f) => setTimeout(f, ms));
+        let st = null; const S = () => window.__sections.state(), nap = (ms) => new Promise((f) => setTimeout(f, ms));
+        // a jump by address reaches the page as two events (popstate, hashchange), so the screen may mount twice: wait for the last one
+        for (let same = 0, i = 0; same < 3 && i < 60; i++) { const s = window.__sections.story(); same = s === st && S().ready ? same + 1 : 0; st = s; await nap(150); }
         if (!st) return null;
         st.go(st.total * 0.5); await nap(250); st.pause(); await nap(400);
         const a = S().ticks; await nap(1000); const b = S().ticks, t = st.t, run = S().running;
